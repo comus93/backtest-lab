@@ -287,3 +287,5 @@ The active multi-asset trend research universe is ten candidates from
 reference and domestic snapshots exclude the eight removed mappings.
 Archived 18-asset runs are not rewritten; reporting uses the manifest
 of the selected run rather than assuming a fixed asset count.
+
+- Trend Research r01 mode `gold_cash_monthly`: frozen GLD input, standalone monthly 80/20 benchmark, separate Run outputs.

@@ -145,3 +145,22 @@ strategy selectors. Do not serialize unused strategies or load/render the
 Heikin Ashi layer. The five native layers are raw close, raw candles,
 SMA105, 3LB extended and execution/holding. Existing archived strategy
 names, results, computation and the separate sensitivity Run remain unchanged.
+
+### GLD 80 / Cash 20 monthly benchmark (approved 2026-11-29)
+
+An independent comparison case, not a change to the existing trend rules.
+Reuse the frozen GLD adjusted OHLC input from expanded run 20261128-0002;
+same active period 2016-11-21 through 2026-11-20, initial USD 1,000,000,
+0.015% fee per side, zero slippage, zero cash yield, fractional shares,
+no external flows or terminal liquidation. At first active Close and
+first observed trading Close of each subsequent calendar month, target
+80% of pre-trade NAV in GLD, trading only the quantity difference;
+remaining cash stays in Portfolio, not a synthetic security. Fees are
+applied by Runtime so post-trade weight may differ slightly from 80%.
+Between rebalances weights drift. Compare canonical FFN metrics and
+turnover against the archived controls from the same snapshot.
+Explicit dispatcher mode gold_cash_monthly; new immutable Run stores
+gold_cash_monthly/ standard outputs and position_weights.csv with daily
+NAV, cash, quantity, asset value and weights. Existing full-rotation
+chart adapter is not used for partial rebalancing fills; no change to
+the active Trend Research dashboard or revision.

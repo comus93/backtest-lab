@@ -158,3 +158,38 @@ def test_line_break_sensitivity_reproduces_archived_control():
         assert (decisions.signal_date<decisions.execution_date).all()
         assert set(out.tables[prefix+"fills.csv"].symbol)=={("GLD" if asset=="gold" else "SPY")}
     assert not any("silver" in name for name in out.tables)
+
+
+def test_monthly_gold_cash_rebalance_trades_only_weight_difference():
+    from backtest_lab.core import Runtime, RuntimeConfig
+    from backtest_lab.strategies.gold_trend_research.r01 import GoldCashMonthly80
+    dates=pd.to_datetime(["2024-01-16","2024-01-31","2024-02-01","2024-02-02","2024-03-01"])
+    prices=pd.DataFrame({"GLD":[100.,125.,125.,100.,100.]},index=dates)
+    result=Runtime(GoldCashMonthly80(),1000,RuntimeConfig()).run(prices)
+    assert [f.timestamp for f in result.fills]==list(dates[[0,2,4]])
+    assert [f.side for f in result.fills]==["buy","sell","buy"]
+    assert [f.quantity for f in result.fills]==pytest.approx([8,.32,.384])
+    assert result.equity.tolist()==pytest.approx([1000,1200,1200,1008,1008])
+    assert result.portfolio.cash==pytest.approx(201.6)
+    assert result.portfolio.quantity("GLD")==pytest.approx(8.064)
+
+
+def test_gold_cash_monthly_snapshot_comparable():
+    from backtest_lab.strategies.gold_trend_research.r01 import load_gold_cash_snapshot, run_gold_cash_monthly
+    raw=load_gold_cash_snapshot()
+    out=run_gold_cash_monthly(raw)
+    summary=out.tables["gold_cash_monthly/performance_summary.csv"]
+    assert summary.strategy.tolist()==["GLD 80 / Cash 20 Monthly"]
+    assert str(summary.start_date.iloc[0])=="2016-11-21"
+    assert str(summary.end_date.iloc[0])=="2026-11-20"
+    fills=out.tables["gold_cash_monthly/fills.csv"]
+    weights=out.tables["gold_cash_monthly/position_weights.csv"]
+    dates=pd.to_datetime(fills.timestamp)
+    assert dates.dt.to_period("M").is_unique
+    assert len(fills)==121
+    assert set(fills.side)=={"buy","sell"}
+    at_rebalance=weights.set_index("timestamp").loc[list(fills.timestamp)]
+    assert np.allclose(at_rebalance.gold_weight,.8,atol=.0002)
+    assert (weights.cash>=0).all()
+    assert np.allclose(weights.gold_weight+weights.cash_weight,1.)
+    assert weights.equity.iloc[-1]/1_000_000-1==pytest.approx(summary.total_return.iloc[0])

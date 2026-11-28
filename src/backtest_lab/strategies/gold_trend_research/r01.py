@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from backtest_lab.analysis import average_monthly_turnover, ffn_stats_table
-from backtest_lab.core import Runtime, RuntimeConfig
+from backtest_lab.core import Runtime, RuntimeConfig, Order, StrategyContext
 from backtest_lab.strategies.multi_asset_weekly_sma.r01 import (
     AssetInput, SMARegimeStrategy, run_asset, daily_sma_signals, START, END,
     INITIAL_CASH, SUMMARY_COLUMNS,
@@ -262,3 +262,73 @@ def run_line_break_sensitivity(prices, start=START, end=END, config=None):
         tables[root+"equity_curves.csv"] = pd.concat(curves,axis=1).reset_index(names="timestamp")
         tables[root+"ffn_stats.csv"] = pd.concat(stats,axis=1).reset_index(names="metric")
     return GoldOutputs(tables)
+
+
+GOLD_CASH_NAME = "GLD 80 / Cash 20 Monthly"
+GOLD_CASH_OUTPUT_FILES = ("performance_summary.csv", "ffn_stats.csv",
+    "equity_curves.csv", "fills.csv", "yearly_performance.csv",
+    "monthly_performance.csv", "position_weights.csv")
+
+
+class GoldCashMonthly80:
+    """Target 80% GLD on first active close and first close of each month."""
+    def __init__(self):
+        self.last_month = None
+
+    def on_step(self, context: StrategyContext):
+        month = pd.Timestamp(context.timestamp).to_period("M")
+        if month == self.last_month:
+            return []
+        self.last_month = month
+        price = context.prices["GLD"]
+        target = .8 * context.portfolio.value(context.prices) / price
+        delta = target - context.portfolio.quantity("GLD")
+        if abs(delta) <= 1e-9:
+            return []
+        return [Order("GLD", "buy" if delta > 0 else "sell", abs(delta))]
+
+
+def load_gold_cash_snapshot():
+    return pd.read_csv(LB_SNAPSHOT/"gold"/"input_prices.csv",
+        parse_dates=["timestamp"], float_precision="round_trip").set_index("timestamp")
+
+
+def run_gold_cash_monthly(prices, start=START, end=END, config=None):
+    config = config or RuntimeConfig(fee_rate=.00015)
+    raw = validate_ohlc(prices)
+    active = raw.Close.loc[(raw.index >= pd.Timestamp(start)) &
+                           (raw.index < pd.Timestamp(end))].rename("GLD").to_frame()
+    name = GOLD_CASH_NAME
+    result = Runtime(GoldCashMonthly80(), INITIAL_CASH, config).run(active)
+    stats, metrics = ffn_stats_table({name: result})
+    stat = metrics[name]
+    fills = pd.DataFrame([dict(asset="gold", strategy=name, timestamp=f.timestamp,
+        symbol=f.symbol, side=f.side, quantity=f.quantity, reference_price=f.reference_price,
+        fill_price=f.fill_price, fee=f.fee) for f in result.fills])
+    by_date = {f.timestamp: f for f in result.fills}
+    qty = 0.
+    cash = INITIAL_CASH
+    weights = []
+    for ts, price in active.GLD.items():
+        f = by_date.get(ts)
+        if f is not None:
+            signed_qty = f.quantity if f.side == "buy" else -f.quantity
+            qty += signed_qty
+            cash -= signed_qty*f.fill_price + f.fee
+        nav = result.equity.loc[ts]
+        weights.append(dict(timestamp=ts, equity=nav, cash=cash, gold_quantity=qty,
+            gold_value=qty*price, gold_weight=qty*price/nav, cash_weight=cash/nav))
+    weights = pd.DataFrame(weights)
+    summary = pd.DataFrame([dict(strategy=name, start_date=result.equity.index[0].date(),
+        end_date=result.equity.index[-1].date(), total_return=stat["total_return"],
+        cagr=stat["cagr"], volatility=stat["daily_vol"], sharpe=stat["daily_sharpe"],
+        max_drawdown=stat["max_drawdown"], avg_monthly_turnover=average_monthly_turnover(result),
+        avg_exposure=weights.gold_weight.mean())],columns=SUMMARY_COLUMNS)
+    returns = result.performance.pct_change().dropna()
+    yearly = pd.DataFrame([{"strategy":name,"year":int(y),"return":(1+g).prod()-1}
+        for y,g in returns.groupby(returns.index.year)])
+    monthly = pd.DataFrame([{"strategy":name,"month":str(m),"return":(1+g).prod()-1}
+        for m,g in returns.groupby(returns.index.to_period("M"))])
+    tables = dict(zip(GOLD_CASH_OUTPUT_FILES, (summary, stats.reset_index(names="metric"),
+        result.performance.rename(name).rename_axis("timestamp").reset_index(), fills, yearly, monthly, weights)))
+    return GoldOutputs({"gold_cash_monthly/"+k:v for k,v in tables.items()})
