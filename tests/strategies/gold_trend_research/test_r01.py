@@ -193,3 +193,48 @@ def test_gold_cash_monthly_snapshot_comparable():
     assert (weights.cash>=0).all()
     assert np.allclose(weights.gold_weight+weights.cash_weight,1.)
     assert weights.equity.iloc[-1]/1_000_000-1==pytest.approx(summary.total_return.iloc[0])
+
+
+def test_monthly_trend_weight_simple_return_and_boundary_recovery():
+    from backtest_lab.core import Runtime, RuntimeConfig
+    from backtest_lab.strategies.gold_trend_research.r01 import MonthlyTrendWeight
+    dates=pd.to_datetime(["2024-01-15","2024-01-31","2024-02-01","2024-03-01",
+        "2024-04-01","2024-05-01","2024-06-03","2024-07-01","2024-08-01"])
+    prices=pd.DataFrame({"SPY":[100.,110.,120.,100.,200.,220.,22.,11.,13.2]},index=dates)
+    strategy=MonthlyTrendWeight("SPY")
+    result=Runtime(strategy,1000,RuntimeConfig()).run(prices)
+    assert [x["target_weight"] for x in strategy.decisions]==pytest.approx(
+        [.6,.8,.8-1/6,1.,1.,.1,0.,.2])
+    assert [x["timestamp"] for x in strategy.decisions]==list(dates.delete(1))
+    assert all(f.symbol=="SPY" for f in result.fills)
+    assert result.portfolio.quantity("SPY")*13.2/result.equity.iloc[-1]==pytest.approx(.2)
+    assert result.portfolio.cash>=0
+
+
+def test_monthly_trend_weight_snapshot_comparison():
+    from backtest_lab.strategies.gold_trend_research.r01 import (
+        load_monthly_trend_snapshot, run_monthly_trend_comparison)
+    out=run_monthly_trend_comparison(load_monthly_trend_snapshot())
+    for key,symbol in (("gold","GLD"),("sp500","SPY"),("silver","SLV")):
+        root=f"monthly_trend/{key}/"
+        summary=out.tables[root+"performance_summary.csv"]
+        assert len(summary)==2
+        assert set(summary.strategy)=={"Monthly Trend 60 k=1","Monthly Fixed 80/20"}
+        assert set(summary.start_date.astype(str))=={"2016-11-21"}
+        assert set(summary.end_date.astype(str))=={"2026-11-20"}
+        fills=out.tables[root+"fills.csv"]
+        assert set(fills.symbol)=={symbol}
+        weights=out.tables[root+"position_weights.csv"]
+        assert np.allclose(weights.asset_weight+weights.cash_weight,1.)
+        assert (weights.cash>=-1e-7).all()
+        assert weights.asset_weight.between(-1e-9,1+1e-9).all()
+        for name,g in weights.groupby("strategy"):
+            assert g.equity.iloc[-1]/1_000_000-1==pytest.approx(
+                summary.set_index("strategy").loc[name,"total_return"])
+        decisions=out.tables[root+"rebalance_targets.csv"]
+        assert len(decisions)==121
+        assert decisions.target_weight.iloc[0]==pytest.approx(.6)
+        assert decisions.target_weight.between(0,1).all()
+        assert pd.to_datetime(decisions.timestamp).dt.to_period("M").is_unique
+        assert np.allclose(decisions.target_weight.iloc[1:],
+            np.clip(decisions.target_weight.shift().iloc[1:]+decisions.price_return.iloc[1:],0,1))

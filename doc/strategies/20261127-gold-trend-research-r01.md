@@ -164,3 +164,22 @@ gold_cash_monthly/ standard outputs and position_weights.csv with daily
 NAV, cash, quantity, asset value and weights. Existing full-rotation
 chart adapter is not used for partial rebalancing fills; no change to
 the active Trend Research dashboard or revision.
+
+### Monthly price-linked trend allocation (2026-11-29)
+
+Initial target 60%, k=1, independent GLD/SPY/SLV, frozen expanded
+20261128-0002 adjusted OHLC, same active period and Runtime settings.
+At first active close buy toward 60%; thereafter at first trading close
+of each calendar month update target from the previous target plus the
+simple return between consecutive rebalancing closes, clipped to [0,1].
+Use the previous target, not drifted actual weight. At boundaries keep
+updating the previous reference price, allowing recovery on reversal.
+Trade only the target quantity difference; Runtime handles cost and
+cash constraint. No future price band, log return, optimization, or
+additional signal. Same-close execution assumption as the static
+monthly benchmark; the first interval may be shorter than a month.
+Keep a separate fixed 80/20 comparator for each asset, plus standard
+Runtime/FFN outputs, daily position weights and monthly trend target
+audit in monthly_trend/<asset>/ in a new immutable r01 Run.
+The mode is monthly_trend. Existing reports and archived runs are
+unchanged; partial fills are not sent to the full-rotation renderer.

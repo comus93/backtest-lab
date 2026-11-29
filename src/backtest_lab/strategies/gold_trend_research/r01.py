@@ -272,7 +272,8 @@ GOLD_CASH_OUTPUT_FILES = ("performance_summary.csv", "ffn_stats.csv",
 
 class GoldCashMonthly80:
     """Target 80% GLD on first active close and first close of each month."""
-    def __init__(self):
+    def __init__(self, symbol="GLD"):
+        self.symbol = symbol
         self.last_month = None
 
     def on_step(self, context: StrategyContext):
@@ -280,12 +281,12 @@ class GoldCashMonthly80:
         if month == self.last_month:
             return []
         self.last_month = month
-        price = context.prices["GLD"]
+        price = context.prices[self.symbol]
         target = .8 * context.portfolio.value(context.prices) / price
-        delta = target - context.portfolio.quantity("GLD")
+        delta = target - context.portfolio.quantity(self.symbol)
         if abs(delta) <= 1e-9:
             return []
-        return [Order("GLD", "buy" if delta > 0 else "sell", abs(delta))]
+        return [Order(self.symbol, "buy" if delta > 0 else "sell", abs(delta))]
 
 
 def load_gold_cash_snapshot():
@@ -298,18 +299,23 @@ def run_gold_cash_monthly(prices, start=START, end=END, config=None):
     raw = validate_ohlc(prices)
     active = raw.Close.loc[(raw.index >= pd.Timestamp(start)) &
                            (raw.index < pd.Timestamp(end))].rename("GLD").to_frame()
-    name = GOLD_CASH_NAME
-    result = Runtime(GoldCashMonthly80(), INITIAL_CASH, config).run(active)
+    tables = _monthly_cash_tables(active, "GLD", "gold", GOLD_CASH_NAME,
+                                  GoldCashMonthly80(), config)
+    return GoldOutputs({"gold_cash_monthly/"+k:v for k,v in tables.items()})
+
+
+def _monthly_cash_tables(active, symbol, asset, name, strategy, config):
+    result = Runtime(strategy, INITIAL_CASH, config).run(active)
     stats, metrics = ffn_stats_table({name: result})
     stat = metrics[name]
-    fills = pd.DataFrame([dict(asset="gold", strategy=name, timestamp=f.timestamp,
+    fills = pd.DataFrame([dict(asset=asset, strategy=name, timestamp=f.timestamp,
         symbol=f.symbol, side=f.side, quantity=f.quantity, reference_price=f.reference_price,
         fill_price=f.fill_price, fee=f.fee) for f in result.fills])
     by_date = {f.timestamp: f for f in result.fills}
     qty = 0.
     cash = INITIAL_CASH
     weights = []
-    for ts, price in active.GLD.items():
+    for ts, price in active[symbol].items():
         f = by_date.get(ts)
         if f is not None:
             signed_qty = f.quantity if f.side == "buy" else -f.quantity
@@ -331,4 +337,78 @@ def run_gold_cash_monthly(prices, start=START, end=END, config=None):
         for m,g in returns.groupby(returns.index.to_period("M"))])
     tables = dict(zip(GOLD_CASH_OUTPUT_FILES, (summary, stats.reset_index(names="metric"),
         result.performance.rename(name).rename_axis("timestamp").reset_index(), fills, yearly, monthly, weights)))
-    return GoldOutputs({"gold_cash_monthly/"+k:v for k,v in tables.items()})
+    return tables
+
+
+MONTHLY_TREND_ASSETS = (("gold","GLD"),("sp500","SPY"),("silver","SLV"))
+MONTHLY_TREND_OUTPUT_FILES = (*GOLD_CASH_OUTPUT_FILES, "rebalance_targets.csv")
+MONTHLY_TREND_NAME = "Monthly Trend 60 k=1"
+MONTHLY_FIXED_NAME = "Monthly Fixed 80/20"
+
+
+class MonthlyTrendWeight:
+    """Update previous target by simple first-close to first-close return."""
+    def __init__(self, symbol):
+        self.symbol = symbol
+        self.target_weight = .6
+        self.last_month = None
+        self.last_price = None
+        self.decisions = []
+
+    def on_step(self, context: StrategyContext):
+        month = pd.Timestamp(context.timestamp).to_period("M")
+        if month == self.last_month:
+            return []
+        price = context.prices[self.symbol]
+        change = 0. if self.last_price is None else price / self.last_price - 1.
+        self.target_weight = min(1., max(0., self.target_weight + change))
+        self.last_month = month
+        self.last_price = price
+        nav = context.portfolio.value(context.prices)
+        quantity = context.portfolio.quantity(self.symbol)
+        self.decisions.append(dict(timestamp=context.timestamp, price=price,
+            price_return=change, target_weight=self.target_weight,
+            pretrade_weight=quantity*price/nav))
+        delta = self.target_weight*nav/price - quantity
+        if abs(delta) <= 1e-9:
+            return []
+        return [Order(self.symbol, "buy" if delta>0 else "sell", abs(delta))]
+
+
+def load_monthly_trend_snapshot():
+    frames = []
+    for key,_ in MONTHLY_TREND_ASSETS:
+        raw = pd.read_csv(LB_SNAPSHOT/key/"input_prices.csv",
+            parse_dates=["timestamp"],float_precision="round_trip").set_index("timestamp")
+        frames.append(raw[OHLC].add_prefix(key+"__"))
+    return pd.concat(frames,axis=1).sort_index().rename_axis("timestamp")
+
+
+def run_monthly_trend_comparison(prices, start=START, end=END, config=None):
+    config = config or RuntimeConfig(fee_rate=.00015)
+    tables = {}
+    for key,symbol in MONTHLY_TREND_ASSETS:
+        raw = prices[[key+"__"+c for c in OHLC]].copy()
+        raw.columns = OHLC
+        raw = validate_ohlc(raw.dropna(subset=OHLC))
+        active = raw.Close.loc[(raw.index>=pd.Timestamp(start)) &
+                               (raw.index<pd.Timestamp(end))].rename(symbol).to_frame()
+        dynamic = MonthlyTrendWeight(symbol)
+        cases = []
+        for name,strategy in ((MONTHLY_TREND_NAME,dynamic),
+                              (MONTHLY_FIXED_NAME,GoldCashMonthly80(symbol))):
+            case = _monthly_cash_tables(active,symbol,key,name,strategy,config)
+            case["position_weights.csv"] = case["position_weights.csv"].rename(columns={
+                "gold_quantity":"asset_quantity","gold_value":"asset_value","gold_weight":"asset_weight"
+            }).assign(strategy=name)
+            cases.append(case)
+        root = f"monthly_trend/{key}/"
+        for filename in GOLD_CASH_OUTPUT_FILES:
+            if filename in ("equity_curves.csv","ffn_stats.csv"):
+                index = "timestamp" if filename=="equity_curves.csv" else "metric"
+                frame = cases[0][filename].merge(cases[1][filename],on=index,validate="one_to_one")
+            else:
+                frame = pd.concat([case[filename] for case in cases],ignore_index=True)
+            tables[root+filename] = frame
+        tables[root+"rebalance_targets.csv"] = pd.DataFrame(dynamic.decisions)
+    return GoldOutputs(tables)
