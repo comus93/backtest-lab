@@ -1,6 +1,6 @@
-# Backtest-Lab DB 정의서 (Baseline v2)
+# Backtest-Lab DB 정의서 (Baseline v2, revision 2.1)
 
-작성: 2026-11-30. 상태: 설계 정의 / 구현 및 실험 검증 대기. 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. 기존 run-output-contract.md, AGENTS.md의 v1/미검증 v2 내용과 충돌하면 신규 Baseline 구현에는 본 문서를 우선 적용하며, OMP가 구현 승인 후 관련 명세를 정합화한다.
+작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 설계 정의 / 구현 및 실험 검증 대기. 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. 기존 run-output-contract.md, AGENTS.md의 v1/미검증 v2 내용과 충돌하면 신규 Baseline 구현에는 본 문서를 우선 적용하며, OMP가 구현 승인 후 관련 명세를 정합화한다.
 
 ## 1. 범위 및 역할
 
@@ -23,15 +23,15 @@ Catalog와 Run 파일은 로컬 보존, Git에는 승인된 요약/게시용 산
 
 Run = 한 연구 실행; Case = 독립 초기 자금·기간·전략/파라미터·회계·성과를 갖는 포트폴리오. 하나의 Run에 여러 Case, 하나의 Case에 여러 자산. 자산별 독립 투자 실험은 별도 Case, 함께 자금을 운용하면 하나의 Case. Cash는 자산으로 만들지 않고 case_state.cash에 보존한다. QQQ 신호→QLD/PSQ 거래, 동일 자산의 signal+trade 역할, SPY+GLD 동시 보유, 각 5년 독립 초기화, warm-up, 복수 Benchmark를 지원한다.
 
-Run ID는 기존 YYYYMMDD-NNNN 규칙 유지. Catalog run_key = strategy_id/revision/run_id. Case ID는 Run 내부 안정 식별자; 전체 식별자는 (run_key,case_id). asset_key는 시장+종목의 안정 식별자, asset_id는 Run 내부 정확한 입력 시리즈 식별자(가격 출처/기준이 다르면 별도 ID). role: signal/trade/reference. 벤치마크 자체는 독립 Case이며 case_benchmarks로 연결한다. Catalog case_assets는 요약 등록 관계이며 Run DB의 asset_id에 직접 FK를 걸지 않는다.
+Run ID는 기존 YYYYMMDD-NNNN 규칙 유지. Catalog run_key = strategy_id/revision/run_id. Case ID는 Run 내부 안정 식별자; 전체 식별자는 (run_key,case_id). asset_key는 시장+종목의 안정 식별자, asset_id는 Run 내부 정확한 입력 시리즈 식별자(가격 출처/기준이 다르면 별도 ID). role: signal/trade/reference. 논리 ID는 기존 문자열을 유지하되 신규 물리 참조는 INTEGER run_pk/case_pk/asset_pk 사용. Run 내부 case_pk/asset_pk는 Run 로컬 키; Catalog는 (run_pk,case_pk)로 구별하고 기존 요약에도 결정적으로 할당. Reader는 논리 ID를 최초 1회 매핑하고 CSV/리포트의 기존 문자열 ID 유지. 단일 INTEGER PK는 rowid alias, 복합 PK는 WITHOUT ROWID. 날짜는 ISO TEXT 유지. 미검증 이전 초안과 구별하기 위해 Catalog user_version=2, Run user_version=3으로 구분한다. 기존 archive는 변경하지 않는다. 벤치마크 자체는 독립 Case이며 case_benchmarks로 연결한다. Catalog case_assets는 요약 등록 관계이며 Run DB의 asset_id에 직접 FK를 걸지 않는다.
 
 날짜/시각은 정규 ISO 8601 TEXT(일봉 YYYY-MM-DD, 시간봉 등 시각 사용 시 일관된 timezone/basis 선언), 비율 0.1=10%, 금액/수량/가격 REAL 원래 정밀도 보존, 숫자 없는 경우 NULL, JSON TEXT. MDD는 음수 또는 0. SQLite FK ON을 연결마다 설정. writer는 타입/유한값/JSON/필수성/중복·시점·자산 역할 및 회계 규칙을 검증한다. DDL의 nullable은 레거시/비적용 metric 또는 실제 미제공 값을 위한 것이며 신규 실행의 필수 정보 누락을 허용하지 않는다. 모든 신규 Run에는 View를 만들지 않는다.
 
-## 4. Catalog DDL (schema version 1)
+## 4. Catalog DDL (schema version 2)
 
 ```sql
 PRAGMA foreign_keys=ON;
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE strategies(
  strategy_id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT
 ) WITHOUT ROWID;
@@ -41,54 +41,53 @@ CREATE TABLE strategy_revisions(
  FOREIGN KEY(strategy_id) REFERENCES strategies(strategy_id)
 ) WITHOUT ROWID;
 CREATE TABLE runs(
- run_key TEXT PRIMARY KEY, strategy_id TEXT NOT NULL, revision TEXT NOT NULL,
+ run_pk INTEGER PRIMARY KEY, run_key TEXT NOT NULL UNIQUE, strategy_id TEXT NOT NULL, revision TEXT NOT NULL,
  run_id TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('LITE','FULL')),
  status TEXT NOT NULL CHECK(status IN ('staging','completed','failed','blocked','unknown')),
- purpose TEXT, execution_kind TEXT NOT NULL, parent_run_key TEXT,
+ purpose TEXT, execution_kind TEXT NOT NULL, parent_run_pk INTEGER,
  started_at TEXT, finished_at TEXT, start_date TEXT, end_date TEXT,
  git_sha TEXT, input_hash TEXT, schema_version INTEGER, archive_path TEXT,
  manifest_hash TEXT, settings_json TEXT, registration_kind TEXT NOT NULL
  CHECK(registration_kind IN ('native','legacy_summary','lite_summary')),
  UNIQUE(strategy_id,revision,run_id),
  FOREIGN KEY(strategy_id,revision) REFERENCES strategy_revisions(strategy_id,revision),
- FOREIGN KEY(parent_run_key) REFERENCES runs(run_key)
-) WITHOUT ROWID;
+ FOREIGN KEY(parent_run_pk) REFERENCES runs(run_pk)
+);
 CREATE TABLE cases(
- run_key TEXT NOT NULL, case_id TEXT NOT NULL, label TEXT NOT NULL, kind TEXT,
+ run_pk INTEGER NOT NULL, case_pk INTEGER NOT NULL, case_id TEXT NOT NULL, label TEXT NOT NULL, kind TEXT,
  parameters_json TEXT, start_date TEXT, end_date TEXT, currency TEXT,
  metric_basis TEXT, initial_cash REAL, total_return REAL, cagr REAL,
  max_drawdown REAL, sharpe REAL, volatility REAL, calmar REAL,
  avg_exposure REAL, turnover REAL, cost_total REAL, metrics_json TEXT,
- PRIMARY KEY(run_key,case_id), FOREIGN KEY(run_key) REFERENCES runs(run_key)
+ PRIMARY KEY(run_pk,case_pk), UNIQUE(run_pk,case_id), FOREIGN KEY(run_pk) REFERENCES runs(run_pk)
 ) WITHOUT ROWID;
 CREATE TABLE case_assets(
- run_key TEXT NOT NULL, case_id TEXT NOT NULL, asset_key TEXT NOT NULL,
+ run_pk INTEGER NOT NULL, case_pk INTEGER NOT NULL, asset_key TEXT NOT NULL,
  symbol TEXT NOT NULL, market TEXT, role TEXT NOT NULL
  CHECK(role IN ('signal','trade','reference')),
- PRIMARY KEY(run_key,case_id,asset_key,role),
- FOREIGN KEY(run_key,case_id) REFERENCES cases(run_key,case_id)
+ PRIMARY KEY(run_pk,case_pk,asset_key,role),
+ FOREIGN KEY(run_pk,case_pk) REFERENCES cases(run_pk,case_pk)
 ) WITHOUT ROWID;
 CREATE TABLE artifacts(
- run_key TEXT NOT NULL, artifact_path TEXT NOT NULL, kind TEXT NOT NULL,
+ run_pk INTEGER NOT NULL, artifact_path TEXT NOT NULL, kind TEXT NOT NULL,
  bytes INTEGER CHECK(bytes>=0), sha256 TEXT,
- PRIMARY KEY(run_key,artifact_path), FOREIGN KEY(run_key) REFERENCES runs(run_key)
+ PRIMARY KEY(run_pk,artifact_path), FOREIGN KEY(run_pk) REFERENCES runs(run_pk)
 ) WITHOUT ROWID;
-CREATE INDEX runs_strategy_date ON runs(strategy_id,revision,run_id);
-CREATE INDEX case_assets_lookup ON case_assets(symbol,role,run_key,case_id);
+CREATE INDEX case_assets_lookup ON case_assets(symbol,role);
 ```
 
-runs.settings_json에 입력 범위, warm-up, 실행 설정 및 출처 요약; parent_run_key는 재실행/계승 관계이며 과거 원본이 없으면 NULL과 별도 출처 기록. 과거 Run 등록은 manifest와 제한된 요약 자료를 결정적 프로그램으로 처리하고 불명확한 필드는 NULL/unknown으로 기록한다. 완료·실패·blocked를 혼동하지 않는다. 기존 기록의 run_key가 중복되면 동일 manifest/hash는 no-op, 불일치는 충돌로 보고한다. 신규 완료 Run 등록은 모든 cases/assets/artifacts를 한 Catalog 트랜잭션으로 기록한다. Run DB 확정 이후 등록 실패 시 재시도 가능해야 하며 원본을 수정하지 않는다. 과거 Run의 상세 시계열을 Catalog에 적재하지 않는다. LITE는 완료 후 필요에 따라 MCSVR에서 요약 등록; 기존 Actions에 로컬 DB 연결을 강제하지 않는다. Catalog의 성과 정의와 기간/통화/basis가 다른 Case는 동등 비교로 간주하지 않는다.
+runs.settings_json에 입력 범위, warm-up, 실행 설정 및 출처 요약; parent_run_pk는 Catalog 내부 재실행/계승 관계이며 논리 parent_run_key는 등록 시 매핑. 과거 원본이 없으면 NULL과 별도 출처 기록. 과거 Run 등록은 manifest와 제한된 요약 자료를 결정적 프로그램으로 처리하고 불명확한 필드는 NULL/unknown으로 기록한다. 완료·실패·blocked를 혼동하지 않는다. 기존 기록의 run_key가 중복되면 동일 manifest/hash는 no-op, 불일치는 충돌로 보고한다. 신규 완료 Run 등록은 모든 cases/assets/artifacts를 한 Catalog 트랜잭션으로 기록한다. Run DB 확정 이후 등록 실패 시 재시도 가능해야 하며 원본을 수정하지 않는다. 과거 Run의 상세 시계열을 Catalog에 적재하지 않는다. LITE는 완료 후 필요에 따라 MCSVR에서 요약 등록; 기존 Actions에 로컬 DB 연결을 강제하지 않는다. Catalog의 성과 정의와 기간/통화/basis가 다른 Case는 동등 비교로 간주하지 않는다.
 
-## 5. Run DDL (schema version 2)
+## 5. Run DDL (schema version 3)
 
 ```sql
 PRAGMA foreign_keys=ON;
-PRAGMA user_version=2;
+PRAGMA user_version=3;
 CREATE TABLE run_metadata(
  key TEXT PRIMARY KEY, value_json TEXT NOT NULL
 ) WITHOUT ROWID;
 CREATE TABLE cases(
- case_id TEXT PRIMARY KEY, label TEXT NOT NULL, kind TEXT NOT NULL,
+ case_pk INTEGER PRIMARY KEY, case_id TEXT NOT NULL UNIQUE, label TEXT NOT NULL, kind TEXT NOT NULL,
  strategy_id TEXT NOT NULL, revision TEXT NOT NULL, parameters_json TEXT NOT NULL,
  start_date TEXT NOT NULL, end_date TEXT NOT NULL CHECK(end_date>=start_date),
  currency TEXT NOT NULL, initial_cash REAL NOT NULL CHECK(initial_cash>0),
@@ -96,76 +95,76 @@ CREATE TABLE cases(
  metric_basis TEXT NOT NULL, total_return REAL, cagr REAL, max_drawdown REAL,
  sharpe REAL, volatility REAL, calmar REAL, avg_exposure REAL, turnover REAL,
  cost_total REAL, metrics_json TEXT NOT NULL DEFAULT '{}'
-) WITHOUT ROWID;
+);
 CREATE TABLE assets(
- asset_id TEXT PRIMARY KEY, asset_key TEXT NOT NULL, symbol TEXT NOT NULL,
+ asset_pk INTEGER PRIMARY KEY, asset_id TEXT NOT NULL UNIQUE, asset_key TEXT NOT NULL, symbol TEXT NOT NULL,
  market TEXT NOT NULL, currency TEXT NOT NULL, source TEXT NOT NULL,
  source_symbol TEXT NOT NULL, price_basis TEXT NOT NULL, calendar TEXT,
  UNIQUE(asset_key,source,source_symbol,price_basis)
-) WITHOUT ROWID;
+);
 CREATE TABLE case_assets(
- case_id TEXT NOT NULL, asset_id TEXT NOT NULL, role TEXT NOT NULL
+ case_pk INTEGER NOT NULL, asset_pk INTEGER NOT NULL, role TEXT NOT NULL
  CHECK(role IN ('signal','trade','reference')),
- PRIMARY KEY(case_id,asset_id,role),
- FOREIGN KEY(case_id) REFERENCES cases(case_id),
- FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ PRIMARY KEY(case_pk,asset_pk,role),
+ FOREIGN KEY(case_pk) REFERENCES cases(case_pk),
+ FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
 ) WITHOUT ROWID;
 CREATE TABLE input_prices(
- asset_id TEXT NOT NULL, timestamp TEXT NOT NULL, close REAL NOT NULL,
+ asset_pk INTEGER NOT NULL, timestamp TEXT NOT NULL, close REAL NOT NULL,
  open REAL, high REAL, low REAL, volume REAL, adj_close REAL,
  dividends REAL, stock_splits REAL, capital_gains REAL, extras_json TEXT,
- PRIMARY KEY(asset_id,timestamp), FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ PRIMARY KEY(asset_pk,timestamp), FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
 ) WITHOUT ROWID;
 CREATE TABLE case_state(
- case_id TEXT NOT NULL, timestamp TEXT NOT NULL, is_prestart INTEGER NOT NULL
+ case_pk INTEGER NOT NULL, timestamp TEXT NOT NULL, is_prestart INTEGER NOT NULL
  CHECK(is_prestart IN (0,1)), nav REAL NOT NULL, cash REAL NOT NULL,
  performance_index REAL NOT NULL, external_flow REAL NOT NULL DEFAULT 0,
  actual_exposure REAL NOT NULL, target_exposure REAL,
- PRIMARY KEY(case_id,timestamp), FOREIGN KEY(case_id) REFERENCES cases(case_id)
+ PRIMARY KEY(case_pk,timestamp), FOREIGN KEY(case_pk) REFERENCES cases(case_pk)
 ) WITHOUT ROWID;
-CREATE UNIQUE INDEX case_state_prestart ON case_state(case_id) WHERE is_prestart=1;
+CREATE UNIQUE INDEX case_state_prestart ON case_state(case_pk) WHERE is_prestart=1;
 CREATE TABLE asset_holdings(
- case_id TEXT NOT NULL, timestamp TEXT NOT NULL, asset_id TEXT NOT NULL,
- quantity REAL NOT NULL, valuation_price REAL NOT NULL, market_value REAL NOT NULL,
- actual_weight REAL NOT NULL, target_weight REAL,
- PRIMARY KEY(case_id,timestamp,asset_id),
- FOREIGN KEY(case_id,timestamp) REFERENCES case_state(case_id,timestamp),
- FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ case_pk INTEGER NOT NULL, timestamp TEXT NOT NULL, asset_pk INTEGER NOT NULL,
+ quantity REAL NOT NULL CHECK(quantity<>0), market_value REAL NOT NULL,
+ actual_weight REAL NOT NULL, valuation_price_override REAL,
+ PRIMARY KEY(case_pk,timestamp,asset_pk),
+ FOREIGN KEY(case_pk,timestamp) REFERENCES case_state(case_pk,timestamp),
+ FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
 ) WITHOUT ROWID;
 CREATE TABLE decisions(
- case_id TEXT NOT NULL, decision_id INTEGER NOT NULL, timestamp TEXT NOT NULL,
+ case_pk INTEGER NOT NULL, decision_id INTEGER NOT NULL, timestamp TEXT NOT NULL,
  decision_type TEXT NOT NULL, reason TEXT, target_exposure REAL,
  details_json TEXT NOT NULL DEFAULT '{}',
- PRIMARY KEY(case_id,decision_id), FOREIGN KEY(case_id) REFERENCES cases(case_id)
+ PRIMARY KEY(case_pk,decision_id), FOREIGN KEY(case_pk) REFERENCES cases(case_pk)
 ) WITHOUT ROWID;
-CREATE INDEX decisions_case_time ON decisions(case_id,timestamp,decision_id);
+CREATE INDEX decisions_case_time ON decisions(case_pk,timestamp,decision_id);
 CREATE TABLE decision_targets(
- case_id TEXT NOT NULL, decision_id INTEGER NOT NULL, asset_id TEXT NOT NULL,
+ case_pk INTEGER NOT NULL, decision_id INTEGER NOT NULL, asset_pk INTEGER NOT NULL,
  target_weight REAL NOT NULL,
- PRIMARY KEY(case_id,decision_id,asset_id),
- FOREIGN KEY(case_id,decision_id) REFERENCES decisions(case_id,decision_id),
- FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ PRIMARY KEY(case_pk,decision_id,asset_pk),
+ FOREIGN KEY(case_pk,decision_id) REFERENCES decisions(case_pk,decision_id),
+ FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
 ) WITHOUT ROWID;
 CREATE TABLE fills(
- case_id TEXT NOT NULL, fill_id INTEGER NOT NULL, decision_id INTEGER,
- timestamp TEXT NOT NULL, asset_id TEXT NOT NULL,
+ case_pk INTEGER NOT NULL, fill_id INTEGER NOT NULL, decision_id INTEGER,
+ timestamp TEXT NOT NULL, asset_pk INTEGER NOT NULL,
  side TEXT NOT NULL CHECK(side IN ('buy','sell')),
  quantity REAL NOT NULL CHECK(quantity>0), reference_price REAL NOT NULL,
  fill_price REAL NOT NULL, notional REAL NOT NULL, fee REAL NOT NULL,
  slippage REAL NOT NULL, cost REAL NOT NULL,
- PRIMARY KEY(case_id,fill_id),
- FOREIGN KEY(case_id) REFERENCES cases(case_id),
- FOREIGN KEY(case_id,decision_id) REFERENCES decisions(case_id,decision_id),
- FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ PRIMARY KEY(case_pk,fill_id),
+ FOREIGN KEY(case_pk) REFERENCES cases(case_pk),
+ FOREIGN KEY(case_pk,decision_id) REFERENCES decisions(case_pk,decision_id),
+ FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
 ) WITHOUT ROWID;
-CREATE INDEX fills_case_time ON fills(case_id,timestamp,fill_id);
+CREATE INDEX fills_case_time ON fills(case_pk,timestamp,fill_id);
 CREATE TABLE case_benchmarks(
- case_id TEXT NOT NULL, benchmark_case_id TEXT NOT NULL, benchmark_type TEXT NOT NULL,
+ case_pk INTEGER NOT NULL, benchmark_case_pk INTEGER NOT NULL, benchmark_type TEXT NOT NULL,
  is_ex_post INTEGER NOT NULL DEFAULT 0 CHECK(is_ex_post IN (0,1)),
- CHECK(case_id<>benchmark_case_id),
- PRIMARY KEY(case_id,benchmark_case_id,benchmark_type),
- FOREIGN KEY(case_id) REFERENCES cases(case_id),
- FOREIGN KEY(benchmark_case_id) REFERENCES cases(case_id)
+ CHECK(case_pk<>benchmark_case_pk),
+ PRIMARY KEY(case_pk,benchmark_case_pk,benchmark_type),
+ FOREIGN KEY(case_pk) REFERENCES cases(case_pk),
+ FOREIGN KEY(benchmark_case_pk) REFERENCES cases(case_pk)
 ) WITHOUT ROWID;
 CREATE TABLE source_files(
  source_id TEXT PRIMARY KEY, locator TEXT NOT NULL, role TEXT NOT NULL,
@@ -181,11 +180,11 @@ CREATE TABLE verification(
 ### 핵심 테이블 계약
 
 - run_metadata: run_key, schema/contract version, strategy/revision, execution_kind, parent_run_key, code SHA 및 dirty source hash, dependency versions, initial settings, input fingerprint, source/price basis, calendar/timezone, fee/slippage/flow timing, metric definition, execution status 등 필수 키. DB 내부 자기 해시 저장 금지; 닫힌 DB 해시는 외부 manifest에 기록.
-- cases: 독립 투자 구간과 공통 핵심 성과. 추가 FFN/전략별 성과는 metrics_json에 원래 이름·값·단위를 보존(예: turnover basis, fee/slippage totals, calibration). 기존 결과의 모든 필수 지표를 손실시키지 않는다. benchmark 및 ex-post 여부는 case_benchmarks/parameters_json에 명시.
+- cases: 독립 투자 구간과 공통 핵심 성과. 정형 공통 컬럼과 JSON의 중복을 금지하며 추가 FFN/전략별 성과만 metrics_json에 원래 이름·값·단위를 보존(예: turnover basis, fee/slippage totals, calibration). 기존 결과의 모든 필수 지표를 손실시키지 않는다. benchmark 및 ex-post 여부는 case_benchmarks/parameters_json에 명시.
 - assets/input_prices: 실제 Runtime에 전달한 가격 시리즈 단위, Case마다 복제하지 않는다. close는 실제 사용 가격, adj_close 등 원본 제공 항목과 basis를 명시. 원본 OHLC와 사용 close가 다른 기준이면 구분하여 보존하며 혼합 계산 금지. extras_json은 원본 추가 필드에 한정. warm-up 포함.
 - case_state: 한 Case·한 평가 시점의 post-trade/post-flow 실제 상태. prestart 행 정확히 1개(기존 Runtime의 기준 시점/initial_cash/initial_performance, 외부 flow 0, exposure 0); 거래일 행과 구분한다. authoritative performance_index를 직접 저장, NAV로 재구성하지 않는다. 실제 투자 노출은 ETF 시장가치 기준(레버리지 ETF 내부 배수와 별개); 현재 long-only 현금/ETF 모델은 sum(market_value)/NAV. target_exposure는 실제 정의된 목표가 있을 때만 저장.
-- asset_holdings: 평가 시점·거래 자산별 실제 수량/평가가격/평가금액/비중. active 거래 universe의 0보유도 저장하여 0과 미관측을 구분(단일 자산 0007의 날짜별 0 포함 기록 보존). 동적 universe는 해당 시점의 active/보유/목표 자산 기록, 부재를 임의 0으로 해석하지 않는다. signal 전용 자산은 holdings에 강제하지 않는다. 초기 기준점은 현금뿐이므로 holdings 불필요. target_weight는 정의된 경우 carry-forward 값. aggregate state와 개별 holdings의 중복처럼 보이는 금액/비중은 서로 다른 grain의 확정 결과.
-- decisions: 전략의 실제 판단 시점과 순번. 체결 없이 유지된 판단도 보존. JSON에는 월간 기준가격, sampled_return, previous_target, pretrade_weight, target_change 등 기존 Momentum 필드를 보존. decision_targets는 판단 당시 자산별 목표 비중이며 0도 명시. 목표 전체 합/현금 의미는 전략 계약에 정의. 주문 생성 시각과 체결 시각을 혼동하지 않음.
+- asset_holdings: 평가 시점에 실제 보유한 자산의 수량(0 아닌 값), 평가금액, 실제 비중을 저장하는 sparse snapshot. valuation_price_override는 실제 평가가격이 input_prices.close와 다르거나 매핑 불가능할 때만 저장(NULL=공통 입력 가격과 일치). 수량/평가금액/비중은 직접 조회 및 정합성 검증을 위해 유지. 일별 자산별 target_weight 제거, decision_targets에서 복원. case_state.target_exposure는 유지. 완료된 case_state는 해당 시점 전체 실제 holdings snapshot 수집/검증 완료를 의미하며 없는 자산은 보유량 0(가격 관측/거래 후보 여부는 별개). 누락/미수집을 정상 완료로 기록 금지. 시점별 거래 후보 변화를 연구하는 전략은 필요 시 universe membership 확장 이력에 기록하며 0행 강제 생성 금지. prestart는 현금뿐이므로 holdings 불필요. 기존 dense 결과와 비교할 때 프로그램이 거래자산 기준 0행을 복원하되 영구 저장/호환 View 금지.
+- decisions: 전략의 실제 판단 시점과 순번. 체결 없이 유지된 판단도 보존. JSON에는 월간 기준가격, sampled_return, previous_target, pretrade_weight, target_change 등 기존 Momentum 필드를 보존. decision_targets는 판단 당시 자산별 목표 비중이며 0도 명시. 기본은 결정 시점 발효 자산별 변경값(carry-forward), 목표 해제는 명시적 0, 최초 결정 전/비적용은 NULL. 다른 발효 시점/전체 snapshot 방식은 전략 계약에서 구별하여 원래 결과를 검증한다. 동일 시점 결정 순번 유지. 조회 기간 시작 직전 목표 포함, 결정 목록을 1회 읽어 as-of 전개하고 매일 상관 서브쿼리 반복 금지. 공통 정형 컬럼의 내용을 details_json에 재저장하지 않는다. 목표 전체 합/현금 의미는 전략 계약에 정의. 주문 생성 시각과 체결 시각을 혼동하지 않음.
 - fills: 실제 순번·자산·체결 시각·수량·reference/fill price·notional·fee·slippage/cost. 현재 비용 산식/단위를 유지(금액, 절댓값 notional 등), 새 산식 도입 금지. decision_id는 실제 연결 가능한 경우에만 기록. 체결 순번은 같은 날 순서를 유지. 소스가 연결을 지원하면 반드시 연결.
 - case_benchmarks: Buy & Hold, Matched Exposure 등 복수 비교군; ex-post match는 사후 비교로 표시. 원래 평가 기간과 basis 검증.
 - source_files/verification: 출처와 hash 및 검증 요약. 기존 원본 자체를 DB에 blob으로 중복 보관하지 않는다. 검증 결과는 실제 실행/비교 근거.
@@ -194,16 +193,31 @@ CREATE TABLE verification(
 ### 전략 확장: PSAR 예
 
 ```sql
+-- Optional typed extension, created only when required.
+CREATE TABLE indicator_series(
+ series_pk INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE,
+ asset_pk INTEGER NOT NULL, indicator_name TEXT NOT NULL,
+ parameters_json TEXT NOT NULL, input_hash TEXT NOT NULL,
+ warmup_start TEXT NOT NULL, calculation_start TEXT NOT NULL,
+ calculation_end TEXT NOT NULL, algorithm_version TEXT NOT NULL,
+ FOREIGN KEY(asset_pk) REFERENCES assets(asset_pk)
+);
+CREATE TABLE case_indicator_series(
+ case_pk INTEGER NOT NULL, series_pk INTEGER NOT NULL,
+ PRIMARY KEY(case_pk,series_pk),
+ FOREIGN KEY(case_pk) REFERENCES cases(case_pk),
+ FOREIGN KEY(series_pk) REFERENCES indicator_series(series_pk)
+) WITHOUT ROWID;
 CREATE TABLE psar_indicators(
- case_id TEXT NOT NULL, timestamp TEXT NOT NULL, asset_id TEXT NOT NULL,
+ series_pk INTEGER NOT NULL, timestamp TEXT NOT NULL,
  psar_value REAL, direction TEXT, current_len INTEGER,
  previous_opposite_len INTEGER, entry_eligible INTEGER CHECK(entry_eligible IN (0,1)),
- PRIMARY KEY(case_id,timestamp,asset_id),
- FOREIGN KEY(case_id) REFERENCES cases(case_id), FOREIGN KEY(asset_id) REFERENCES assets(asset_id)
+ PRIMARY KEY(series_pk,timestamp),
+ FOREIGN KEY(series_pk) REFERENCES indicator_series(series_pk)
 ) WITHOUT ROWID;
 ```
 
-PSAR의 방향·기간·진입 가능 여부는 실제 계산 결과 보존; action/bias_note는 decisions/details_json. 동일 QQQ 지표라도 Case별 warm-up/파라미터가 다르면 별도 행. 기타 전략도 반복적으로 사용하는 지표는 typed 확장 테이블, 드문 상세 판단 근거는 JSON. 모든 전략의 지표를 공통 핵심 테이블에 추가하거나 범용 EAV로 강제하지 않는다. PSAR Golden Master는 long-only 보고서이며 일반 전략의 QLD/PSQ 지원과 구분한다. PSAR는 모델 수용성·회귀 테스트 reference이며 기존 Golden Master 재실행/수정은 필수 범위 아님.
+PSAR의 방향·기간·진입 가능 여부는 실제 계산 결과 보존; action/bias_note는 decisions/details_json. 동일 입력 내용/가격 기준/파라미터/알고리즘 버전/계산 범위/warm-up이 모두 같을 때만 fingerprint로 시리즈 공유. 포트폴리오 상태에 종속된 entry_eligible 등은 공유 시리즈가 아닌 Case별 decisions에 보존. 동일성 미확인 시 공유 금지. 실제 필요한 전략에만 확장 테이블 생성. 기타 전략도 반복적으로 사용하는 지표는 typed 확장 테이블, 드문 상세 판단 근거는 JSON. 모든 전략의 지표를 공통 핵심 테이블에 추가하거나 범용 EAV로 강제하지 않는다. PSAR Golden Master는 long-only 보고서이며 일반 전략의 QLD/PSQ 지원과 구분한다. PSAR는 모델 수용성·회귀 테스트 reference이며 기존 Golden Master 재실행/수정은 필수 범위 아님.
 
 ## 6. stock.db 연동 계약
 
@@ -232,19 +246,19 @@ ORDER BY Date;
 ```sql
 -- 성과 / 투자 비중: 단일 물리 테이블
 SELECT timestamp,nav,cash,performance_index,external_flow,actual_exposure,target_exposure
-FROM case_state WHERE case_id=? ORDER BY timestamp;
+FROM case_state WHERE case_pk=? ORDER BY timestamp;
 -- 보유 자산 비중: 기간 내 실제 상태
-SELECT timestamp,asset_id,quantity,valuation_price,market_value,actual_weight,target_weight
-FROM asset_holdings WHERE case_id=? AND timestamp BETWEEN ? AND ?
-ORDER BY timestamp,asset_id;
+SELECT timestamp,asset_pk,quantity,market_value,actual_weight,valuation_price_override
+FROM asset_holdings WHERE case_pk=? AND timestamp BETWEEN ? AND ?
+ORDER BY timestamp,asset_pk;
 -- 실제 체결
-SELECT timestamp,asset_id,side,quantity,fill_price,fee,cost
-FROM fills WHERE case_id=? AND timestamp BETWEEN ? AND ? ORDER BY timestamp,fill_id;
+SELECT timestamp,asset_pk,side,quantity,fill_price,fee,cost
+FROM fills WHERE case_pk=? AND timestamp BETWEEN ? AND ? ORDER BY timestamp,fill_id;
 -- Catalog 검색
 SELECT r.run_key,c.case_id,c.label,c.start_date,c.end_date,c.cagr,c.max_drawdown,c.sharpe
-FROM cases c JOIN runs r USING(run_key)
+FROM cases c JOIN runs r USING(run_pk)
 WHERE r.status='completed' AND EXISTS (
- SELECT 1 FROM case_assets a WHERE a.run_key=c.run_key AND a.case_id=c.case_id
+ SELECT 1 FROM case_assets a WHERE a.run_pk=c.run_pk AND a.case_pk=c.case_pk
  AND a.symbol=? AND a.role='trade')
 ORDER BY c.sharpe DESC LIMIT 20;
 ```
@@ -264,13 +278,32 @@ GPT/Codex/OMP/모든 서브에이전트에 적용. 원시 CSV/JSON/대형 DataFr
 - 원본: runs/gold_trend_research/r01/20261129-0005의 확정 입력 및 전략 설정, 비교 기준: 20261129-0007 확정 결과. 기존 0005/0007/0006 staging과 PSAR Golden Master 불변. 기존 OMP checkpoint 확인 후 수정분을 설계에 대조; 미승인 모델을 자동 채택하지 않음.
 - 72 Case/8자산/기존 동일 기간 및 수수료·슬리피지·초기 자금·calibration·전략 파라미터·FFN 정의로 신규 실제 실행. 기존 DB/결과 CSV에서 데이터를 복사해 신규 DB 채우지 않는다. 신규 Run ID는 기존 자동 할당, 0008을 하드코딩하지 않음.
 - 실제 runner(concept_run 및 관련 실행 경로), analysis/exporter, full_archive reader/query, optimized_full_report 및 연동 테스트를 신규 canonical 테이블에 맞게 수정. 구체적인 실제 entrypoint는 OMP가 기존 실험 명령/manifest에서 확인. 조회를 위해 View를 만들거나 결과값을 다시 계산하는 호환 경로 금지.
-- 0007의 72 Case/8자산, 360,288 position/holdings, 360,360 equity rows(초기 기준점 포함), 40,032 input prices, 15,304 decisions, 14,314 fills를 비교 기준으로 사용. 새 grain/초기 기준점 등으로 행 수가 다르면 의미상 대응을 보고. 모든 날짜/Case/입력·성과지수/NAV/현금/실제·목표 비중/수량/판단·체결·비용/성과 metric의 의미·값을 프로그램으로 비교. 순서·ID·timestamp·판단과 체결 유형은 정확 일치, 부동소수점은 기존 승인된 허용오차를 우선 사용하고 없으면 abs 1e-9 + rel 1e-9를 초안 기준으로 적용(불일치 보고, 사후 허용오차 완화 금지). 원본에 없던 필드는 회계 불변식으로 검증. 성과 변경은 설계 변경 성공으로 간주하지 않는다.
+- 0007의 72 Case/8자산, 360,288 position/holdings, 360,360 equity rows(초기 기준점 포함), 40,032 input prices, 15,304 decisions, 14,314 fills를 비교 기준으로 사용. 새 grain/초기 기준점 등으로 행 수가 다르면 의미상 대응을 보고. sparse holdings의 0행 복원, valuation override 및 decision as-of 복원을 포함하여 모든 날짜/Case/입력·성과지수/NAV/현금/실제·목표 비중/수량/판단·체결·비용/성과 metric의 의미·값을 프로그램으로 비교. 순서·ID·timestamp·판단과 체결 유형은 정확 일치, 부동소수점은 기존 승인된 허용오차를 우선 사용하고 없으면 abs 1e-9 + rel 1e-9를 초안 기준으로 적용(불일치 보고, 사후 허용오차 완화 금지). 원본에 없던 필드는 회계 불변식으로 검증. 성과 변경은 설계 변경 성공으로 간주하지 않는다.
 - DB integrity_check=ok, foreign_key_check=0, view=0, 정확히 한 prestart/Case, NAV=cash+sum(market_value), holdings/aggregate exposure, target/actual 구분, 실제 flow-adjusted performance 일치. FK 외의 자산 역할·회계 제약은 writer/verification에서 검증. PSAR QQQ signal/QLD·PSQ trade, 독립 5년 Case와 warm-up 및 가상 멀티 에셋 테스트.
 - 동일 부하/환경에서 0007 대비 전체 Case performance 조회, 단일 Case 반복 조회, holdings/decision/fills 조회를 EXPLAIN 및 반복 측정. cold/warm 조건·반복 횟수·통계·DB 용량 보고. 원래 0.591/1.435초와 0.640/0.484초의 서로 다른 부하를 섞지 않음. 조회 성능 퇴행/과도한 용량 증가는 원인 보고, 사용자/GPT 검토 없이 승격하지 않는다.
 - 마지막 실험의 연구 산출물 7종: manifest.json, verification.json, summary.csv, comparison.csv, annual.csv, regime.csv, underperformance_periods.csv. 기존 승인한 사건 10개, relative drawdown 최악 3개, rolling relative return 21/63/126/252일별 최악 3개 규칙 유지. 미완료 최소·최대 비중, 매수/매도 횟수, matched exposure 구간 성과, 관련 구간 ID 및 이력 오류를 기존 승인 범위 안에서 보완; 산식 변경은 별도 합의. Dashboard 기능 보존 및 중복 데이터 감소. 기존 LITE Actions 경로 회귀 확인.
 - 실행/검증 후 Catalog 등록(신규 및 과거 요약), 결과·조회 시간·정합성 증거·실패/제약을 요약 보고. GPT 검토 및 사용자 승인 전 신규 Baseline의 공식 확정/게시 금지.
 
-## 10. TODO 및 완료 Gate
+## 10. 개정 2.1: OPT01~08 및 이전 구현 잔재 검증 (필수 Gate)
+
+| ID | 수용 기준 |
+|---|---|
+| OPT01 | 신규 대량 PK/FK INTEGER, 문자열 ID는 dimension에 보존. 구 TEXT FK 및 시계열 이중 ID 금지. PRAGMA table_info/foreign_key_list와 실제 typeof 검사. |
+| OPT02 | holdings valuation_price_override만 허용, 공통 가격과 일치하면 NULL. 예외 가격만 저장하고 의미상 복원 검증. |
+| OPT03 | holdings.target_weight 물리 컬럼 없음. decision_targets의 시점/순번/0/NULL/carry-forward 및 기간 전 목표 복원 검증. |
+| OPT04 | UNIQUE와 중복되는 runs_strategy_date 제거. index_list/index_xinfo로 동일 인덱스 검사. |
+| OPT05 | 정형 컬럼과 JSON의 동일 정보 중복 금지(metrics_json/details_json/settings_json/extras_json 등). 실제 JSON key/의미 검사. 원본과 Catalog 요약 등 의도된 복제는 예외. |
+| OPT06 | holdings quantity=0 행 0건. 전체 holdings 수집 완료 및 회계 정합성, 과거 dense 0 복원, 미관측/거래 후보 의미 분리. |
+| OPT07 | 입력/파라미터/알고리즘/기간/warm-up 동일 지표만 공유; 동일/상이 fingerprint fixture 검증. 사용하지 않는 지표 확장 테이블 강제 생성 금지. |
+| OPT08 | 추가 인덱스는 실제 workload/EXPLAIN 근거로 제한; 동일 부하 성능 측정. |
+
+- 기존 Job과 작업자에게 최신 명세 전파, 이전 DDL 기반 구현/실행 확정 중지 및 checkpoint 보존. 변경된 TODO/테스트 및 작업자별 적용 commit 확인.
+- 신규 실행 경로 전체(DDL, writer, reader, CLI, exporter, reporting, 테스트, 문서, 캐시/staging)에서 구 초안의 TEXT PK/FK, dense holdings, valuation_price/target_weight 물리 컬럼, 중복 인덱스, 구 SQL/호환 View/중복 테이블의 잔재를 검색·대조한다. 구 코드가 필요 없으면 제거하되 기존 0005/0007, LITE, 명시적인 legacy read-only 호환 경로는 보존. 허용된 잔재의 경로/이유/신규 경로 비호출 근거를 보고한다. 파괴적 reset/delete 금지. 이전 staging을 공식 결과로 승격하지 않는다.
+- 실제 신규 DB에서 sqlite_master, PRAGMA user_version/table_info/foreign_key_list/index_list/index_xinfo, typeof, row counts, dbstat, query plan 확인. Catalog schema=2, Run schema=3. 구 DDL 기반 생성/적재 경로가 호출되지 않는 것을 통합 테스트로 증명.
+- 0007 실측 전체 62,009,344 bytes, position_weights와 관련 인덱스 51,200,000 bytes. 360,288행 holdings 메모리 실측 TEXT 전체 27,521,024 / INTEGER 전체 22,138,880 / INTEGER+수량·평가금액·실제비중 16,142,336 bytes. 마지막 값은 nullable override와 sparse 효과를 포함하지 않은 참고치이며 전체 신규 DB 용량 보장 아님. 신규 실측에서 테이블/index별 bytes/payload/unused, 총량, 0행/override 수, 중복 가격 여부와 동일 부하 성능 보고. 기존 대비 증가 시 원인 및 필요성 설명. 별도 중복 DB/캐시/raw CSV 영구 생성 금지.
+- 잔재 감사(파일/심볼/검색 결과/허용 예외), OPT01~08별 PASS/FAIL 및 증거, 9절 실제 신규 실험/전체 회귀 검증을 독립 최종 검증 TODO로 등록하고 terminal reporting의 선행 조건으로 삼는다. 불일치 또는 미검증이면 완료 선언 금지.
+
+## 11. TODO 및 완료 Gate
 
 | 담당 | TODO |
 |---|---|
@@ -280,4 +313,6 @@ GPT/Codex/OMP/모든 서브에이전트에 적용. 원시 CSV/JSON/대형 DataFr
 | OMP | 과거 요약 등록, Catalog 일치 검증, 성능 및 Context 규약 확인, 관련 명세 정합화 |
 | GPT+사용자 | 실제 결과 리뷰 및 Baseline 승인; OMP는 승인 후 공식 반영 |
 
-설계 DDL의 독립 SQLite 메모리 smoke test(빈 DB 및 가상 multi-asset/decision/FK, View 0)는 통과. 이는 실제 연구 결과의 검증이 아니며, 최종 수용 기준은 9절 신규 실험 실행이다. 기존 파일/DB/전략 및 OMP 작업은 설계 작성 단계에서 수정/재개하지 않았다.
+초기 설계 DDL의 독립 SQLite 메모리 smoke test(빈 DB 및 가상 multi-asset/decision/FK, View 0)는 통과. 이는 실제 연구 결과의 검증이 아니며, 최종 수용 기준은 9절 신규 실험 실행이다. 기존 파일/DB/전략 및 OMP 작업은 설계 작성 단계에서 수정/재개하지 않았다.
+
+개정 2.1 DDL 메모리 생성/스키마 버전/integrity/FK/holdings 컬럼 smoke test 통과. 실제 연구/잔재 감사 미완료.
