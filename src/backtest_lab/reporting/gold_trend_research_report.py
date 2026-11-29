@@ -191,6 +191,8 @@ def render(run, output, asset=None, *, navigation=False, monthly=None):
     monthly_table=monthly_rows.pivot(index="month",columns="strategy",values="return").reindex(columns=summary.strategy).reset_index()
     header=Div(text=f"<h1>Trend Research r01 · {escape(asset['label'])}</h1><p>{escape(asset['long'])} adjusted OHLC · {escape(asset['inverse'])} actual inverse prices ({asset['inverse_multiple']}x daily) · {escape(asset['currency'])} · next eligible Close. 3LB values are signal/display prices only.</p><h2>Performance Summary</h2>"+tabular_html(summary,percent_cols={"total_return","cagr","volatility","max_drawdown","avg_monthly_turnover","avg_exposure"}),sizing_mode="stretch_width")
     footer=Div(text="<h2>Annual returns</h2>"+tabular_html(annual,percent_cols=set(annual.columns[1:]))+"<h2>Monthly returns</h2>"+tabular_html(monthly_table,percent_cols=set(monthly_table.columns[1:]))+"<h2>Raw FFN</h2>"+tabular_html(ffn),sizing_mode="stretch_width")
+    for table_div in (header,footer):
+        table_div.styles = {"min-width":"0", "max-width":"100%", "overflow-x":"auto"}
     if monthly is not None:
         header.text += "<p>Monthly allocation: initial 60% for trend candidates; k = up/down; same rebalance Close. Fixed 80/20 is a benchmark. Monthly P/L is portfolio NAV change, not round-trip trade P/L.</p>"
     audit_path=run/"parent_control_comparison.csv"
@@ -201,18 +203,37 @@ def render(run, output, asset=None, *, navigation=False, monthly=None):
     target.parent.mkdir(parents=True,exist_ok=True)
     # Use Bokeh's supported template hook, not string replacement inside
     # the serialized HTML (the inline JS itself contains "<body>").
-    template_kwargs = {}
-    if navigation:
-        template_kwargs = {
-            "template": """
+    template_kwargs = {
+        "template": """
+{% block preamble %}
+{{ super() }}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --trend-scroll-gutter: 24px; }
+body { margin: 0; }
+#trend-report-content {
+    margin-inline: var(--trend-scroll-gutter);
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-x: clip;
+}
+@media (min-width: 768px) {
+    :root { --trend-scroll-gutter: 16px; }
+}
+</style>
+{% endblock %}
 {% block contents %}
+{% if navigation %}
 <nav id="trend-navigation" data-asset="{{ asset_id | e }}" aria-label="Asset navigation"><a href="../index.html">Trend Research</a></nav>
 <script defer src="../navigation.js"></script>
+{% endif %}
+<main id="trend-report-content">
 {{ super() }}
+</main>
 {% endblock %}
 """,
-            "template_variables": {"asset_id": asset["id"]},
-        }
+        "template_variables": {"asset_id": asset["id"], "navigation": navigation},
+    }
     html=file_html(column(header,build_gold_charts(run,asset,monthly=monthly),footer,sizing_mode="stretch_width"),
                    INLINE,title=f"Trend Research · {asset['label']}",**template_kwargs)
     target.write_text(html,encoding="utf-8")

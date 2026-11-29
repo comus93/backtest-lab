@@ -287,3 +287,7 @@ def test_monthly_candidate_outputs_and_report(tmp_path):
     html=render(archived/"gold",tmp_path/"gold.html",monthly=tmp_path/"gold").read_text(encoding="utf-8")
     assert all(name in html for name in names)
     assert "Monthly P/L" in html and "Actual allocation" in html
+    assert '<main id="trend-report-content">' in html
+    assert 'margin-inline: var(--trend-scroll-gutter)' in html
+    assert '--trend-scroll-gutter: 24px' in html
+    assert 'name="viewport" content="width=device-width, initial-scale=1"' in html
