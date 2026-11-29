@@ -3,9 +3,17 @@
 - Strategy ID: `gold_trend_research`
 - Revision: `r01`
 - Parent evidence: `multi_asset_weekly_sma/r01/20261127-0008`
-- Status: implementation for initial strategy-visualization experiment
+- Status: active Momentum Trend research; original timing controls retained
 
 ## Objective
+
+Current research focus (2026-11-29): continuous price-linked monthly
+allocation (Momentum Trend), rather than selecting a binary trend
+indicator. See the [living research report](reports/gold_trend_research.md)
+for sensitivity evidence and open downside/leveraged exposure research.
+The existing internal strategy ID and revision remain unchanged.
+The following original objective describes the initial experiment.
+
 
 Gold was the initial research asset. The approved limited expansion compares the same independent rules on GLD, SPY and Silver (SLV), separately, not as a combined portfolio. The central
 research challenge is visualizing each strategy in its native chart form
@@ -201,3 +209,17 @@ Strategy selection switches execution markers, performance, drawdown,
 monthly P/L and a linked actual/target allocation panel. Do not fabricate
 round trips or holding spans for partial fills. The existing full-rotation
 strategies retain their original trade P/L and holding spans.
+
+
+### Momentum Trend research continuation (2026-11-29)
+
+The approved three candidate rules remain exactly as specified above.
+Official run 20261129-0003 succeeded; use 2.5/2 as the baseline for
+the next research discussion, retaining 2/2 and 2/1.5 as candidates.
+The 2026-11-28 four-strategy reporting whitelist is extended only by
+these three monthly candidates and the fixed monthly 80/20 comparator.
+No additional downside overlay, stop, or leverage is approved yet.
+The current research question is improving downside protection without
+sacrificing rebound capture and separately testing high-exposure leverage
+(e.g. target >=90%, not an agreed threshold). Evidence and hypotheses
+belong in the living report, not this executable contract.
