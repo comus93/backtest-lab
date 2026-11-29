@@ -10,8 +10,9 @@
 4. 관련 전략 작업이면 `doc/strategies/`의 해당 revision 명세
 5. 백테스트 자동 실행 작업이면 `doc/automation.md`
 6. Agent handover가 필요한 작업이면 `ai-share/PROTOCOL.md`
+7. 모든 신규 Run/마이그레이션/결과 분석 작업이면 `doc/run-output-contract.md` (필수 산출물 및 AI 컨텍스트 규약)
 
-정상적인 백테스트 실행은 GitHub Actions 자동화를 기본 경로로 사용한다. Codex Agent는 workflow 실패, 데이터 이상, 구현 결함 등 deterministic automation만으로 해결하기 어려운 예외 진단에 사용한다.
+정상적인 백테스트 실행은 GitHub Actions 자동화를 기본 경로로 사용한다. 사용자가 로컬 실행을 승인한 경우 OMP/Codex 실행도 동일한 Run 계약을 따른다. Codex Agent는 workflow 실패, 데이터 이상, 구현 결함 등 deterministic automation만으로 해결하기 어려운 예외 진단에 사용한다.
 
 ## Development principles
 
@@ -112,12 +113,11 @@ YYYYMMDD-NNNN
 - 4자리 serial은 같은 전략 revision의 같은 날짜 안에서 `0001`부터 순차 증가한다.
 - 날짜가 바뀌면 serial은 다시 `0001`부터 시작한다.
 - 실행마다 새 run directory를 만든다. 기존 run 결과를 덮어쓰지 않는다.
-- 같은 실행에서 생성된 CSV 산출물은 모두 같은 run directory에 둔다.
-- CSV 파일명에는 strategy/revision/run id를 반복하지 않고 산출물 이름만 사용한다.
-- 결과 산출물의 종류와 컬럼은 해당 전략 revision 명세를 따른다.
-- GitHub Actions 자동 실행은 실제 백테스트에 사용한 공통 price frame을 `input_prices.csv`로 같은 run directory에 저장한다.
+- 신규 Run의 공통 산출물·SQLite 스키마·검증·게시 및 AI 조회 규약은 [`doc/run-output-contract.md`](doc/run-output-contract.md)를 반드시 따른다. 전략별 추가 산출물은 revision 명세에서 정의한다.
+- Raw는 Run별 `research.sqlite`에, 표준 7종은 `research/`에 저장한다. 기존 CSV archive는 불변 보존한다. 신규 계약의 구현/전환 전 레거시 결과를 v1 완료로 선언하지 않는다.
+- GPT/Codex/OMP 및 모든 subagent는 Raw CSV/DB 전체를 컨텍스트에 직접 읽지 않는다. 프로그램으로 처리하고 제한된 SQL 결과(기본 100행 및 10,000 UTF-8 bytes)와 요약만 받는다.
+- 전체 Raw는 실행 환경의 내구성 있는 archive에 보존하고 GitHub에는 승인된 Research Output/게시용 추출물만 저장한다.
 - 자동 실행은 analysis report를 만들지 않는다.
-- LLM은 raw output을 직접 읽어 사용자에게 먼저 분석을 설명한다.
 - 사용자와 논의 후 사용자가 저장을 요청할 때만 같은 run directory에 Markdown analysis report를 작성한다.
 - analysis report 기본 파일명은 `analysis-report.md`이며 사용자가 별도 파일명을 지정하면 사용자 지시를 따른다.
 - analysis report는 Markdown/YAML tags를 사용하고 계산 사실, LLM 해석, 사용자와 합의된 결론을 구분한다.
@@ -125,7 +125,7 @@ YYYYMMDD-NNNN
 - 기존 `llm-analysis.md`는 과거 운영 방식의 유효한 historical artifact로 유지하며 자동화가 생성하거나 덮어쓰지 않는다.
 - Run Analysis와 전략 전역 report는 상호 배타적일 필요가 없으며 필요한 evidence와 insight는 중복 기록할 수 있다.
 
-예:
+레거시 archive 예 (신규 v1은 위 계약을 따른다):
 
 ```text
 runs/tripod_nasdaq_leverage/r01/20260904-0001/
@@ -156,7 +156,7 @@ automation/backtest-request.json
 - dispatcher가 `(strategy_id, revision, mode)`를 source code의 명시적 allow-list에 매핑한다.
 - LLM이 run serial을 지정하지 않는다. dispatcher가 request date와 기존 run directory를 보고 다음 serial을 배정한다.
 - workflow는 pytest 통과 후에만 실데이터 backtest를 실행한다.
-- output과 latest manifest는 GitHub Actions가 commit/push한다.
+- GitHub Actions는 검증 및 내구성 있는 archive 확보 후 승인된 output과 latest locator만 commit/push한다. 기존 workflow의 전환은 Run 계약을 따른다.
 
 Latest result manifest:
 
@@ -167,7 +167,7 @@ automation/backtest-result.md
 - 이 파일은 performance report가 아니다.
 - latest successful run의 identity, output directory, output filename, 향후 `report_url`만 지칭한다.
 - CAGR, Sharpe, drawdown 등 raw result 값은 복사하지 않는다.
-- LLM은 manifest가 가리키는 raw output 파일을 직접 읽는다.
+- LLM은 manifest와 제한된 Research Output/SQL 결과를 사용한다. raw 파일 전체를 직접 읽지 않는다.
 
 ## Implementation discipline
 
@@ -182,6 +182,6 @@ automation/backtest-result.md
 
 ChatGPT와 Codex 간 메시지 및 세션 handover가 실제로 필요한 경우 `./ai-share/PROTOCOL.md`를 따른다.
 
-정상적인 백테스트 실행/검증 결과 전달에는 `agent-to-llm.md`를 사용하지 않는다. GitHub Actions의 `automation/backtest-result.md`와 해당 run raw outputs가 기본 전달 경로다.
+정상적인 백테스트 실행/검증 결과 전달에는 `agent-to-llm.md`를 사용하지 않는다. GitHub Actions의 `automation/backtest-result.md`와 해당 Run의 표준 Research Output 및 제한된 SQL 조회가 기본 전달 경로다.
 
 Agent를 예외 진단에 사용한 경우에만 작업 결과를 `agent-to-llm.md`에 최소한으로 정리하고 GitHub remote에 commit/push한 뒤 완료로 간주한다.

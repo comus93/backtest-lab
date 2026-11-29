@@ -1,5 +1,9 @@
 # Backtest Automation
 
+## 신규 Run 계약 (v1)
+
+신규 Run의 저장·산출물·조회·검증·게시 규약은 [Run Output Contract](run-output-contract.md)가 우선한다. 아래 기존 CSV runner 명세는 레거시 구현 및 재현용이다. 로컬 실행 승인 시 같은 계약을 적용한다. SQLite writer/exporter/validator 및 내구성 있는 archive와의 연동을 구현·검증하기 전에는 기존 workflow를 v1 준수라고 선언하지 않는다. GitHub에는 승인된 Research Output 및 게시용 최소 추출물만 올린다.
+
 ## Purpose
 
 Backtest execution and mechanical verification are automated with GitHub Actions.
@@ -9,7 +13,7 @@ LLM responsibilities:
 - strategy design and specification
 - implementation and test authoring
 - writing `automation/backtest-request.json`
-- reading raw run outputs and explaining results to the user
+- reading bounded Research Output/SQL results and explaining results to the user (never ingest bulk raw data)
 - writing an analysis report only after user discussion and only when the user requests it
 
 GitHub Actions responsibilities:
@@ -22,7 +26,7 @@ GitHub Actions responsibilities:
 - save the exact input price snapshot used by the run
 - save calculated raw outputs under the normal run directory
 - update `automation/backtest-result.md` as the latest-run manifest
-- commit and push generated run outputs and the manifest
+- commit and push approved research/publication outputs and the latest locator; retain full raw evidence durably outside Git for v1
 
 Codex Agent is not the default execution path. Use an Agent only when a failed workflow, data issue, or implementation defect requires diagnosis beyond deterministic automation.
 
@@ -179,7 +183,7 @@ It contains only the latest successful automated run identity, output directory,
 
 CAGR, drawdown, Sharpe, regime statistics, investment interpretation, and copied raw values do not belong in this file.
 
-LLM reads the referenced raw files directly.
+LLM reads the referenced research manifest and bounded Research Output/SQL results; legacy data is also filtered programmatically, never read in bulk.
 
 ## LLM analysis and analysis report
 
@@ -188,8 +192,9 @@ A successful Action run does not automatically create an analysis report.
 Flow:
 
 ```text
-raw outputs
--> LLM reads and analyzes
+raw outputs / SQLite
+-> deterministic SQL/export produces Research Output
+-> LLM reads bounded evidence and analyzes
 -> user and LLM discuss the evidence
 -> user requests persistence
 -> LLM writes analysis report

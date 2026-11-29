@@ -9,6 +9,7 @@
 3. `doc/specifications.md`
 4. 해당 전략 revision 명세
 5. `ai-share/PROTOCOL.md`
+6. `doc/run-output-contract.md` (모든 신규 Run/마이그레이션 및 AI 결과 조회의 공통 계약)
 
 ## 1. 이 대화창의 역할
 
@@ -251,8 +252,9 @@ runs/market_momentum/r02/20260825-0003/
 - 같은 날짜·revision에서 `0001`부터 순차 증가
 - 새 실행마다 새 run directory 생성
 - 기존 run 결과 덮어쓰기 금지
-- 같은 실행의 CSV는 한 run directory에 보관
-- CSV 이름에는 strategy/revision/run id를 반복하지 않고 산출물 이름만 사용
+- 신규 Run은 `research.sqlite` + `research/` 필수 7종을 생성하며 [Run Output Contract](run-output-contract.md)를 따른다.
+- GPT/Codex/OMP/subagent는 전체 Raw를 직접 읽지 않고 프로그램/SQL로 필터·집계한다. 기본 query 반환은 100행 및 10,000 UTF-8 bytes 이내. 기존 CSV archive도 직접 대량 로딩하지 않는다.
+- 원본 전체는 내구성 있는 archive에 보존하고 승인된 요약/게시 추출물만 GitHub에 반영한다. 레거시 재현 경로는 유지하되 v1 완료로 혼동하지 않는다.
 - 기본 성과 결과는 FFN이 제공하는 성과 척도를 기준으로 리포팅하고, 전략별 추가 분석 output은 revision 명세에서 정의한다.
 
 ## 10. Run 해석과 전략 연구 기록

@@ -236,7 +236,7 @@ v1 구현은 최소한 다음을 검증해야 한다.
 
 ## 15. Strategy and run research reporting
 
-백테스트의 계산 산출물뿐 아니라 그 결과에 대한 해석과 전략의 누적 연구 상태도 repository에 보존한다.
+신규 Run의 공통 SQLite archive, 필수 Research Output 7종, 데이터 접근/검증/게시 계약은 [Run Output Contract](run-output-contract.md)를 따른다. 기존 Run은 불변 보존한다. 승인된 계산 요약과 해석은 repository에 보존하고 전체 raw 기록은 내구성 있는 별도 archive에 보존한다. 이 계약은 Runtime/FFN 계산 책임을 변경하지 않는다.
 
 ### Run Analysis
 
