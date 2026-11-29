@@ -41,7 +41,7 @@ Runtime
 - [`doc/llm-welcome-pack.md`](doc/llm-welcome-pack.md): 새 LLM 전략 대화창용 onboarding
 - [`doc/architecture.md`](doc/architecture.md): 구조와 R&R
 - [`doc/specifications.md`](doc/specifications.md): core 기능 및 검증 요구사항
-- [`doc/run-output-contract.md`](doc/run-output-contract.md): 신규 Run SQLite archive, 표준 Research Output 7종, 검증 및 AI 컨텍스트 규약
+- [`doc/run-output-contract.md`](doc/run-output-contract.md): LITE/FULL Run 프로파일, CSV/SQLite archive, 연구 산출물, 검증 및 AI 컨텍스트 규약
 - [`doc/strategies/`](doc/strategies/): revision별 전략 명세와 전략 연구 리포트
 - [`doc/open-issues.md`](doc/open-issues.md): 보류 중인 설계 이슈
 - [`AGENTS.md`](AGENTS.md): 개발 및 전략 관리 운영 규칙

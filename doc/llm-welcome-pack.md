@@ -252,9 +252,9 @@ runs/market_momentum/r02/20260825-0003/
 - 같은 날짜·revision에서 `0001`부터 순차 증가
 - 새 실행마다 새 run directory 생성
 - 기존 run 결과 덮어쓰기 금지
-- 신규 Run은 `research.sqlite` + `research/` 필수 7종을 생성하며 [Run Output Contract](run-output-contract.md)를 따른다.
-- GPT/Codex/OMP/subagent는 전체 Raw를 직접 읽지 않고 프로그램/SQL로 필터·집계한다. 기본 query 반환은 100행 및 10,000 UTF-8 bytes 이내. 기존 CSV archive도 직접 대량 로딩하지 않는다.
-- 원본 전체는 내구성 있는 archive에 보존하고 승인된 요약/게시 추출물만 GitHub에 반영한다. 레거시 재현 경로는 유지하되 v1 완료로 혼동하지 않는다.
+- 연구 설계 시 사용자와 LITE(GitHub Actions, non-DB CSV) 또는 FULL(MCSVR OMP, SQLite)을 결정한다. [Run Output Contract](run-output-contract.md)의 프로파일별 필수/선택 산출물을 적용하고 불필요한 분석을 강제하지 않는다.
+- GPT/Codex/OMP/subagent는 대용량 Raw를 직접 읽지 않고 프로그램/SQL로 필터·집계한다. 기본 query 반환은 100행 및 10,000 UTF-8 bytes 이내.
+- LITE 원본 CSV는 GitHub, FULL 원본 SQLite는 MCSVR에 보존한다. FULL은 승인된 요약/게시 추출물만 GitHub에 반영한다. 외부 파일 저장소 도입은 보류한다.
 - 기본 성과 결과는 FFN이 제공하는 성과 척도를 기준으로 리포팅하고, 전략별 추가 분석 output은 revision 명세에서 정의한다.
 
 ## 10. Run 해석과 전략 연구 기록

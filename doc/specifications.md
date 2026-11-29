@@ -236,7 +236,7 @@ v1 구현은 최소한 다음을 검증해야 한다.
 
 ## 15. Strategy and run research reporting
 
-신규 Run의 공통 SQLite archive, 필수 Research Output 7종, 데이터 접근/검증/게시 계약은 [Run Output Contract](run-output-contract.md)를 따른다. 기존 Run은 불변 보존한다. 승인된 계산 요약과 해석은 repository에 보존하고 전체 raw 기록은 내구성 있는 별도 archive에 보존한다. 이 계약은 Runtime/FFN 계산 책임을 변경하지 않는다.
+신규 Run의 LITE/FULL 프로파일별 저장 형식, Research Output 적용 범위, 데이터 접근/검증/게시 계약은 [Run Output Contract](run-output-contract.md)를 따른다. LITE는 기존 GitHub Actions 및 작은 CSV archive를 유지하고, FULL은 MCSVR SQLite archive와 승인된 연구 산출물을 사용한다. 기존 Run은 불변 보존한다. 대용량 Raw는 AI 컨텍스트에 직접 로딩하지 않는다. 이 계약은 Runtime/FFN 계산 책임을 변경하지 않는다.
 
 ### Run Analysis
 

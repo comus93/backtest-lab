@@ -1,8 +1,8 @@
 # Backtest Automation
 
-## 신규 Run 계약 (v1)
+## Run 프로파일 (v1.1)
 
-신규 Run의 저장·산출물·조회·검증·게시 규약은 [Run Output Contract](run-output-contract.md)가 우선한다. 아래 기존 CSV runner 명세는 레거시 구현 및 재현용이다. 로컬 실행 승인 시 같은 계약을 적용한다. SQLite writer/exporter/validator 및 내구성 있는 archive와의 연동을 구현·검증하기 전에는 기존 workflow를 v1 준수라고 선언하지 않는다. GitHub에는 승인된 Research Output 및 게시용 최소 추출물만 올린다.
+[Run Output Contract](run-output-contract.md)에 따라 GitHub Actions는 LITE(non-DB) 연구를 담당하며 아래 기존 CSV runner/보관/게시 경로를 유지한다. FULL 연구는 MCSVR OMP에서 수행하고 SQLite 원본은 MCSVR에 보존한다. FULL의 승인된 요약 및 게시용 최소 추출물만 GitHub에 반영하고 공통 Actions renderer로 게시한다. LITE에 SQLite나 FULL 분석을 강제하지 않는다. 신규 최소 산출물 적용은 점진적으로 진행하며 아직 구현되지 않은 요건을 충족한 것으로 간주하지 않는다.
 
 ## Purpose
 
@@ -26,7 +26,7 @@ GitHub Actions responsibilities:
 - save the exact input price snapshot used by the run
 - save calculated raw outputs under the normal run directory
 - update `automation/backtest-result.md` as the latest-run manifest
-- commit and push approved research/publication outputs and the latest locator; retain full raw evidence durably outside Git for v1
+- commit and push verified small LITE CSV archives, required research outputs, and the latest locator; for FULL publication consume only approved exports, not the SQLite archive
 
 Codex Agent is not the default execution path. Use an Agent only when a failed workflow, data issue, or implementation defect requires diagnosis beyond deterministic automation.
 
@@ -183,7 +183,7 @@ It contains only the latest successful automated run identity, output directory,
 
 CAGR, drawdown, Sharpe, regime statistics, investment interpretation, and copied raw values do not belong in this file.
 
-LLM reads the referenced research manifest and bounded Research Output/SQL results; legacy data is also filtered programmatically, never read in bulk.
+LLM reads the referenced research manifest and bounded Research Output/SQL results; large LITE CSVs are filtered programmatically, never read in bulk.
 
 ## LLM analysis and analysis report
 
