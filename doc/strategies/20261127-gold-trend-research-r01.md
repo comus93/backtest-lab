@@ -183,3 +183,21 @@ Runtime/FFN outputs, daily position weights and monthly trend target
 audit in monthly_trend/<asset>/ in a new immutable r01 Run.
 The mode is monthly_trend. Existing reports and archived runs are
 unchanged; partial fills are not sent to the full-rotation renderer.
+
+### Selected monthly trend candidates (approved 2026-11-29)
+
+Keep three candidate pairs (up/down): 2/2, 2/1.5, 2.5/2.
+All use initial 60% and the same monthly simple-return update, clipping
+and fee/price assumptions as the k=1 experiment. No additional risk
+overlay. Retain monthly fixed 80/20 as comparator, not a fourth candidate.
+New mode monthly_candidates saves each asset's four strategies, including
+daily actual/target weights, rebalance targets, and monthly_pnl.csv
+(portfolio NAV changes including realized and unrealized P/L, net of fees).
+Monthly P/L sums to terminal NAV minus initial capital, including partial
+first/last calendar months. Existing archived runs stay unchanged.
+The existing Trend Research asset pages combine the frozen expanded
+20261128-0002 controls with this new run only if input prices match.
+Strategy selection switches execution markers, performance, drawdown,
+monthly P/L and a linked actual/target allocation panel. Do not fabricate
+round trips or holding spans for partial fills. The existing full-rotation
+strategies retain their original trade P/L and holding spans.

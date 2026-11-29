@@ -47,6 +47,7 @@ from backtest_lab.strategies.gold_trend_research.r01 import (
     load_line_break_snapshot, run_line_break_sensitivity, LB_ASSETS, LB_OUTPUT_FILES,
     load_gold_cash_snapshot, run_gold_cash_monthly, GOLD_CASH_OUTPUT_FILES,
     load_monthly_trend_snapshot, run_monthly_trend_comparison, MONTHLY_TREND_ASSETS, MONTHLY_TREND_OUTPUT_FILES,
+    run_monthly_candidates, MONTHLY_CANDIDATE_OUTPUT_FILES,
 )
 
 REQUEST_ID_RE = re.compile(r"^(?P<date>\d{8})T\d{6}(?:[+-]\d{4}|Z)?$")
@@ -216,6 +217,10 @@ def _gold_cash_monthly(prices, active_start, config):
     return run_gold_cash_monthly(prices, start=SMA_START, end=SMA_END, config=config)
 
 
+def _monthly_candidates(prices, active_start, config):
+    return run_monthly_candidates(prices, start=SMA_START, end=SMA_END, config=config)
+
+
 def _monthly_trend(prices, active_start, config):
     return run_monthly_trend_comparison(prices, start=SMA_START, end=SMA_END, config=config)
 
@@ -229,6 +234,7 @@ ALLOWED_RUNNERS: dict[tuple[str, str, str], Runner] = {
     ("gold_trend_research", "r01", "reference"): _gold_reference,
     ("gold_trend_research", "r01", "gold_cash_monthly"): _gold_cash_monthly,
     ("gold_trend_research", "r01", "monthly_trend"): _monthly_trend,
+    ("gold_trend_research", "r01", "monthly_candidates"): _monthly_candidates,
     ("gold_trend_research", "r01", "expanded"): _gold_expanded,
     ("gold_trend_research", "r01", "line_break_sensitivity"): _gold_line_break_sensitivity,
     ("multi_asset_weekly_sma", "r01", "reference"): _sma_reference,
@@ -244,6 +250,8 @@ ALLOWED_RUNNERS: dict[tuple[str, str, str], Runner] = {
 
 REQUIRED_OUTPUTS_BY_KEY: dict[tuple[str, str, str], tuple[str, ...]] = {
     ("gold_trend_research", "r01", "reference"): GOLD_OUTPUT_FILES,
+    ("gold_trend_research", "r01", "monthly_candidates"): ("input_prices.csv", *tuple(
+        f"monthly_candidates/{key}/{name}" for key,_ in MONTHLY_TREND_ASSETS for name in MONTHLY_CANDIDATE_OUTPUT_FILES)),
     ("gold_trend_research", "r01", "monthly_trend"): ("input_prices.csv", *tuple(
         f"monthly_trend/{key}/{name}" for key,_ in MONTHLY_TREND_ASSETS for name in MONTHLY_TREND_OUTPUT_FILES)),
     ("gold_trend_research", "r01", "gold_cash_monthly"): ("input_prices.csv", *tuple(
@@ -319,6 +327,8 @@ def next_run_id(runs_root: str | Path, request: BacktestRequest) -> str:
 
 def _load_prices(request: BacktestRequest) -> pd.DataFrame:
     if request.strategy_id == "gold_trend_research" and request.revision == "r01":
+        if request.mode == "monthly_candidates":
+            return load_monthly_trend_snapshot()
         if request.mode == "monthly_trend":
             return load_monthly_trend_snapshot()
         if request.mode == "gold_cash_monthly":

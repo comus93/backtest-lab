@@ -238,3 +238,52 @@ def test_monthly_trend_weight_snapshot_comparison():
         assert pd.to_datetime(decisions.timestamp).dt.to_period("M").is_unique
         assert np.allclose(decisions.target_weight.iloc[1:],
             np.clip(decisions.target_weight.shift().iloc[1:]+decisions.price_return.iloc[1:],0,1))
+
+
+def test_monthly_candidate_outputs_and_report(tmp_path):
+    from pathlib import Path
+    from backtest_lab.strategies.gold_trend_research.r01 import (
+        load_monthly_trend_snapshot, run_monthly_candidates, MONTHLY_CANDIDATES)
+    from backtest_lab.reporting.gold_trend_research_report import build_gold_charts, render
+    archived=Path("runs/gold_trend_research/r01/20261128-0002/assets")
+    out=run_monthly_candidates(load_monthly_trend_snapshot())
+    expected={"gold":[.10679,.10824,.10931],"sp500":[.11319,.12090,.11696],
+              "silver":[.08500,.09164,.09153]}
+    names=[name for name,_,_ in MONTHLY_CANDIDATES]+["Monthly Fixed 80/20"]
+    for key in expected:
+        prefix=f"monthly_candidates/{key}/"
+        s=out.tables[prefix+"performance_summary.csv"]
+        assert s.strategy.tolist()==names
+        assert s.cagr.iloc[:3].tolist()==pytest.approx(expected[key],abs=5e-6)
+        weights=out.tables[prefix+"position_weights.csv"]
+        targets=out.tables[prefix+"rebalance_targets.csv"]
+        for name,up,down in MONTHLY_CANDIDATES:
+            d=targets[targets.strategy==name]
+            assert len(d)==121 and d.target_weight.iloc[0]==pytest.approx(.6)
+            assert np.allclose(d.target_weight.iloc[1:],
+                np.clip(d.target_weight.shift().iloc[1:]+np.where(d.price_return.iloc[1:]>=0,up,down)*d.price_return.iloc[1:],0,1))
+        assert np.allclose(weights.asset_weight+weights.cash_weight,1.)
+        pnl=out.tables[prefix+"monthly_pnl.csv"]
+        for name,g in pnl.groupby("strategy"):
+            end=weights[weights.strategy==name].equity.iloc[-1]
+            assert g.pnl.sum()==pytest.approx(end-1_000_000)
+        folder=tmp_path/key
+        folder.mkdir()
+        for filename,frame in out.tables.items():
+            if filename.startswith(prefix):
+                frame.to_csv(folder/filename.removeprefix(prefix),index=False)
+        layout=build_gold_charts(archived/key,monthly=folder,
+            asset=next(a for a in __import__("backtest_lab.strategies.gold_trend_research.r01",fromlist=["load_assets"]).load_assets() if a["id"]==key))
+        selector=layout.children[0]
+        assert selector.options[-4:]==names
+        weight=layout.select_one({"name":"monthly-weight-chart"})
+        assert weight.x_range is layout.select_one({"name":"trade-panel-execution"}).x_range
+        callback=selector.js_property_callbacks["change:value"][0]
+        for name in names:
+            payload=callback.args["payload"][name]
+            assert payload["pnl_kind"]=="monthly"
+            assert not payload["holds"]["entry_date"]
+            assert len(payload["buys"]["date"])+len(payload["sells"]["date"])==len(out.tables[prefix+"fills.csv"].query("strategy == @name"))
+    html=render(archived/"gold",tmp_path/"gold.html",monthly=tmp_path/"gold").read_text(encoding="utf-8")
+    assert all(name in html for name in names)
+    assert "Monthly P/L" in html and "Actual allocation" in html

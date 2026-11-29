@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from .adapters.multi_asset_trade_charts import prepare_trade_charts
+from .adapters.monthly_allocation import prepare_monthly_allocation
 from .selectable_charts import build_selectable_charts
 from .tables import tabular_html
 from .composer import ChartComposer, Glyph, Layer, line_layer, candle_layer, line_break_layer
@@ -37,11 +38,11 @@ def _display_columns(frame, index):
     return frame[[index, *DISPLAY_STRATEGIES]].rename(columns=DISPLAY_STRATEGIES)
 
 
-def build_gold_charts(run, asset=None):
+def build_gold_charts(run, asset=None, *, monthly=None):
     asset=asset or next(a for a in load_assets() if a['id']=='gold')
     symbol,inverse,currency=asset['long'],asset['inverse'],asset['currency']
     from bokeh.layouts import column, row
-    from bokeh.models import CustomJS, Toggle, Div
+    from bokeh.models import CustomJS, Toggle, Div, Legend, LegendItem
     from .palette import DEFAULT_PALETTE as palette
 
     run = Path(run)
@@ -51,9 +52,13 @@ def build_gold_charts(run, asset=None):
     fills = _display_rows(_read(run,"fills.csv",("timestamp",)))
     decisions = _display_rows(_read(run,"daily_signals.csv",("signal_date","execution_date")))
     prices, benchmark, strategies = prepare_trade_charts(raw.Close,curves,fills,decisions,summary,symbol,inverse)
+    active = raw.loc[pd.Timestamp(summary.start_date.min()):pd.Timestamp(summary.end_date.max())]
+    allocations = {}
+    if monthly is not None:
+        extra,allocations = prepare_monthly_allocation(monthly,active.Close,symbol)
+        strategies.update(extra)
     old = build_selectable_charts(prices,benchmark,strategies,display_symbol=symbol,currency=currency)
     selector,note,perf,pnl,dd,price = old.children
-    active = raw.loc[pd.Timestamp(summary.start_date.min()):pd.Timestamp(summary.end_date.max())]
     # Adapt archived columns into independent, reusable display layers.
     raw_composer = ChartComposer("Raw price", price.x_range, unit=currency, figure=price)
     rawline = price.y_range.renderers[0]
@@ -82,7 +87,7 @@ def build_gold_charts(run, asset=None):
     # Project execution dates onto the selected indicator coordinates.
     visuals = {}
     for name, data in strategies.items():
-        mode = "lb" if name.startswith("3LB LineBreak") else "hold" if name=="Buy & Hold" else "sma"
+        mode = "lb" if name.startswith("3LB LineBreak") else "hold" if name=="Buy & Hold" or name in allocations else "sma"
         projection = lb.line_close if mode=="lb" else active.Close
         values = {int(t.value//1_000_000): float(v) for t,v in projection.items() if pd.notna(v)}
         entry = data["holds"]["entry_date"]
@@ -128,13 +133,44 @@ def build_gold_charts(run, asset=None):
     sig.xaxis.axis_label="Trading date"
     dd.xaxis.visible=True
     dd.xaxis.axis_label="Trading date · X linked · independent adaptive Y"
+    weight_panels=[]
+    if allocations:
+        weight_composer=ChartComposer("Allocation | "+selector.value,price.x_range,
+            unit="%",height=210,name="monthly-weight-chart")
+        empty={"date":[],"actual":[],"target":[]}
+        actual,target=weight_composer.add(Layer("allocation","Actual allocation / target","%",
+            "Archived daily position weights and monthly targets",(
+            Glyph("line",empty,dict(x="date",y="actual",line_color="#8073a1",line_width=1.7),
+                (("Date","@date{%F}"),("Actual allocation","@actual{0.00}%"))),
+            Glyph("step",empty,dict(x="date",y="target",mode="after",line_color="#b19a75",line_dash="dashed",line_width=1.5),
+                (("Date","@date{%F}"),("Target allocation","@target{0.00}%"))),
+            )))
+        weight=weight_composer.figure
+        weight.min_border_left=95
+        weight.min_border_right=10
+        weight.visible=False
+        weight.add_layout(Legend(items=[
+            LegendItem(label="Actual allocation",renderers=[actual]),
+            LegendItem(label="Target allocation",renderers=[target])
+        ],location="top_left"))
+        selector.js_on_change("value",CustomJS(args=dict(payload=allocations,weight=weight,
+            actual=actual.data_source,target=target.data_source),code="""
+            const p=payload[cb_obj.value];
+            weight.visible=!!p;
+            if (p) {
+                actual.data=p; target.data=p;
+                actual.change.emit(); target.change.emit();
+                weight.title.text="Allocation | "+cb_obj.value;
+            }
+        """))
+        weight_panels=[weight]
     return column(selector,column(row(note,toggle,sizing_mode="stretch_width"),
         Div(text="Strategy layers: select any combination. SMA105 uses raw Close; execution markers remain projected on the selected strategy native prices. Changing strategy restores its default layers."),
-        layer_control,sizing_mode="stretch_width"),price,sig,perf,pnl,dd,
+        layer_control,sizing_mode="stretch_width"),price,sig,*weight_panels,perf,pnl,dd,
                   sizing_mode="stretch_width",name="gold-research")
 
 
-def render(run, output, asset=None, *, navigation=False):
+def render(run, output, asset=None, *, navigation=False, monthly=None):
     asset=asset or next(a for a in load_assets() if a['id']=='gold')
     from bokeh.embed import file_html
     from bokeh.layouts import column
@@ -142,10 +178,21 @@ def render(run, output, asset=None, *, navigation=False):
     from bokeh.resources import INLINE
     run=Path(run)
     summary=_display_rows(_read(run,"performance_summary.csv"))
-    annual=_display_rows(_read(run,"yearly_performance.csv")).pivot(index="strategy",columns="year",values="return").reindex(summary.strategy).reset_index()
-    monthly=_display_rows(_read(run,"monthly_performance.csv")).pivot(index="month",columns="strategy",values="return").reindex(columns=summary.strategy).reset_index()
+    annual_rows=_display_rows(_read(run,"yearly_performance.csv"))
+    monthly_rows=_display_rows(_read(run,"monthly_performance.csv"))
+    ffn=_display_columns(_read(run,"ffn_stats.csv"),"metric")
+    if monthly is not None:
+        monthly=Path(monthly)
+        summary=pd.concat([summary,_read(monthly,"performance_summary.csv")],ignore_index=True)
+        annual_rows=pd.concat([annual_rows,_read(monthly,"yearly_performance.csv")],ignore_index=True)
+        monthly_rows=pd.concat([monthly_rows,_read(monthly,"monthly_performance.csv")],ignore_index=True)
+        ffn=ffn.merge(_read(monthly,"ffn_stats.csv"),on="metric",validate="one_to_one")
+    annual=annual_rows.pivot(index="strategy",columns="year",values="return").reindex(summary.strategy).reset_index()
+    monthly_table=monthly_rows.pivot(index="month",columns="strategy",values="return").reindex(columns=summary.strategy).reset_index()
     header=Div(text=f"<h1>Trend Research r01 · {escape(asset['label'])}</h1><p>{escape(asset['long'])} adjusted OHLC · {escape(asset['inverse'])} actual inverse prices ({asset['inverse_multiple']}x daily) · {escape(asset['currency'])} · next eligible Close. 3LB values are signal/display prices only.</p><h2>Performance Summary</h2>"+tabular_html(summary,percent_cols={"total_return","cagr","volatility","max_drawdown","avg_monthly_turnover","avg_exposure"}),sizing_mode="stretch_width")
-    footer=Div(text="<h2>Annual returns</h2>"+tabular_html(annual,percent_cols=set(annual.columns[1:]))+"<h2>Monthly returns</h2>"+tabular_html(monthly,percent_cols=set(monthly.columns[1:]))+"<h2>Raw FFN</h2>"+tabular_html(_display_columns(_read(run,"ffn_stats.csv"),"metric")),sizing_mode="stretch_width")
+    footer=Div(text="<h2>Annual returns</h2>"+tabular_html(annual,percent_cols=set(annual.columns[1:]))+"<h2>Monthly returns</h2>"+tabular_html(monthly_table,percent_cols=set(monthly_table.columns[1:]))+"<h2>Raw FFN</h2>"+tabular_html(ffn),sizing_mode="stretch_width")
+    if monthly is not None:
+        header.text += "<p>Monthly allocation: initial 60% for trend candidates; k = up/down; same rebalance Close. Fixed 80/20 is a benchmark. Monthly P/L is portfolio NAV change, not round-trip trade P/L.</p>"
     audit_path=run/"parent_control_comparison.csv"
     if audit_path.exists():
         audit=_display_rows(pd.read_csv(audit_path))
@@ -166,17 +213,25 @@ def render(run, output, asset=None, *, navigation=False):
 """,
             "template_variables": {"asset_id": asset["id"]},
         }
-    html=file_html(column(header,build_gold_charts(run,asset),footer,sizing_mode="stretch_width"),
+    html=file_html(column(header,build_gold_charts(run,asset,monthly=monthly),footer,sizing_mode="stretch_width"),
                    INLINE,title=f"Trend Research · {asset['label']}",**template_kwargs)
     target.write_text(html,encoding="utf-8")
     return target
 
 
-def publish_assets(run, site):
+def publish_assets(run, site, *, monthly_run=None):
     """Publish manually declared assets only; do not generate the manifest."""
     run,site=Path(run),Path(site)
     site.mkdir(parents=True,exist_ok=True)
     assets=load_assets()
+    if monthly_run is not None:
+        monthly_run=Path(monthly_run)
+        monthly_input=_read(monthly_run,"input_prices.csv",("timestamp",)).set_index("timestamp")
+        for asset in assets:
+            base=_read(run/"assets"/asset["id"],"input_prices.csv",("timestamp",)).set_index("timestamp")
+            col=asset["id"]+"__Close"
+            pd.testing.assert_series_equal(base.Close.dropna(),monthly_input[col].dropna(),
+                check_names=False,check_exact=False,rtol=1e-12,atol=0)
     manifest=Path(__file__).resolve().parents[1]/"strategies"/"gold_trend_research"/"assets.json"
     shutil.copyfile(manifest,site/"assets.json")
     shutil.copyfile(Path(__file__).with_name("trend_navigation.js"),site/"navigation.js")
@@ -185,7 +240,8 @@ def publish_assets(run, site):
         if asset["id"]=="gold" and not folder.is_dir() and (run/"performance_summary.csv").is_file():
             folder=run
         if folder.is_dir():
-            render(folder,site/asset["page"],asset,navigation=True)
+            render(folder,site/asset["page"],asset,navigation=True,
+                monthly=monthly_run/"monthly_candidates"/asset["id"] if monthly_run else None)
     # The old series root remains valid; the lightweight landing page has
     # a fallback Gold link even without JavaScript.
     (site/"index.html").write_text("""<!doctype html><html lang="ko"><head><meta charset="utf-8">
@@ -200,10 +256,11 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--run",required=True)
     parser.add_argument("--output",required=True)
+    parser.add_argument("--monthly-run",help="Archived monthly candidate run using the same price snapshot")
     parser.add_argument("--site",action="store_true",help="Publish independent asset pages")
     args=parser.parse_args()
     if args.site:
-        publish_assets(args.run,args.output)
+        publish_assets(args.run,args.output,monthly_run=args.monthly_run)
     else:
         render(args.run,args.output)
 

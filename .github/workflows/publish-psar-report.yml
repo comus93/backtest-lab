@@ -101,7 +101,20 @@ jobs:
               fi
             done
             if test -n "$latest"; then
-              python -m backtest_lab.reporting.gold_trend_research_report --run "$latest" --output _site/research/gold_trend_research --site
+              # Monthly candidates use exactly the frozen expanded snapshot.
+              # Do not silently combine different price snapshots.
+              monthly=""
+              if test "$latest" = "runs/gold_trend_research/r01/20261128-0002"; then
+                for candidate in $(find runs/gold_trend_research/r01 -mindepth 1 -maxdepth 1 -type d | sort -r); do
+                  if test -f "$candidate/monthly_candidates/gold/monthly_pnl.csv" && test -f "$candidate/monthly_candidates/sp500/monthly_pnl.csv" && test -f "$candidate/monthly_candidates/silver/monthly_pnl.csv"; then
+                    monthly="$candidate"
+                    break
+                  fi
+                done
+              fi
+              args=(--run "$latest" --output _site/research/gold_trend_research --site)
+              if test -n "$monthly"; then args+=(--monthly-run "$monthly"); fi
+              python -m backtest_lab.reporting.gold_trend_research_report "${args[@]}"
               test -s _site/research/gold_trend_research/index.html
             fi
           fi

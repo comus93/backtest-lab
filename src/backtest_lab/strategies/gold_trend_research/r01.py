@@ -348,8 +348,9 @@ MONTHLY_FIXED_NAME = "Monthly Fixed 80/20"
 
 class MonthlyTrendWeight:
     """Update previous target by simple first-close to first-close return."""
-    def __init__(self, symbol):
+    def __init__(self, symbol, up=1., down=1.):
         self.symbol = symbol
+        self.up, self.down = up, down
         self.target_weight = .6
         self.last_month = None
         self.last_price = None
@@ -361,7 +362,7 @@ class MonthlyTrendWeight:
             return []
         price = context.prices[self.symbol]
         change = 0. if self.last_price is None else price / self.last_price - 1.
-        self.target_weight = min(1., max(0., self.target_weight + change))
+        self.target_weight = min(1., max(0., self.target_weight + (self.up if change >= 0 else self.down)*change))
         self.last_month = month
         self.last_price = price
         nav = context.portfolio.value(context.prices)
@@ -411,4 +412,66 @@ def run_monthly_trend_comparison(prices, start=START, end=END, config=None):
                 frame = pd.concat([case[filename] for case in cases],ignore_index=True)
             tables[root+filename] = frame
         tables[root+"rebalance_targets.csv"] = pd.DataFrame(dynamic.decisions)
+    return GoldOutputs(tables)
+
+
+MONTHLY_CANDIDATES = (("Monthly Trend 2/2",2.,2.),
+                      ("Monthly Trend 2/1.5",2.,1.5),
+                      ("Monthly Trend 2.5/2",2.5,2.))
+MONTHLY_CANDIDATE_OUTPUT_FILES = (*MONTHLY_TREND_OUTPUT_FILES, "monthly_pnl.csv")
+
+
+def run_monthly_candidates(prices, start=START, end=END, config=None):
+    config = config or RuntimeConfig(fee_rate=.00015)
+    tables = {}
+    for key,symbol in MONTHLY_TREND_ASSETS:
+        raw = prices[[key+"__"+c for c in OHLC]].copy()
+        raw.columns = OHLC
+        raw = validate_ohlc(raw.dropna(subset=OHLC))
+        active = raw.Close.loc[(raw.index>=pd.Timestamp(start)) &
+                               (raw.index<pd.Timestamp(end))].rename(symbol).to_frame()
+        cases = []
+        specs = [(name,MonthlyTrendWeight(symbol,up,down)) for name,up,down in MONTHLY_CANDIDATES]
+        specs.append((MONTHLY_FIXED_NAME,GoldCashMonthly80(symbol)))
+        for name,strategy in specs:
+            case = _monthly_cash_tables(active,symbol,key,name,strategy,config)
+            weights = case["position_weights.csv"].rename(columns={
+                "gold_quantity":"asset_quantity","gold_value":"asset_value","gold_weight":"asset_weight"
+            }).assign(strategy=name)
+            if isinstance(strategy,MonthlyTrendWeight):
+                targets = pd.DataFrame(strategy.decisions)
+            else:
+                dates = active.groupby(active.index.to_period("M")).head(1).index
+                targets = pd.DataFrame({"timestamp":dates,"price":active.loc[dates,symbol].values,
+                    "price_return":active.loc[dates,symbol].pct_change().fillna(0).values,
+                    "target_weight":.8})
+            targets["strategy"] = name
+            weights["target_weight"] = weights.timestamp.map(
+                targets.set_index("timestamp").target_weight).ffill()
+            case["position_weights.csv"] = weights
+            case["rebalance_targets.csv"] = targets
+            # Portfolio-level mark-to-market P/L (not inferred round trips).
+            ends=weights.groupby(weights.timestamp.dt.to_period("M")).tail(1)
+            anchor=pd.Timestamp(case["equity_curves.csv"].timestamp.iloc[0])
+            prior_value=INITIAL_CASH
+            prior_date=anchor
+            rows=[]
+            for row in ends.itertuples():
+                pnl=row.equity-prior_value
+                rows.append(dict(strategy=name,timestamp=row.timestamp,period_start=prior_date,
+                    symbol=symbol,pnl=pnl,return_pct=100*pnl/prior_value,
+                    days=(row.timestamp-prior_date).days))
+                prior_value,prior_date=row.equity,row.timestamp
+            case["monthly_pnl.csv"]=pd.DataFrame(rows)
+            cases.append(case)
+        root=f"monthly_candidates/{key}/"
+        for filename in MONTHLY_CANDIDATE_OUTPUT_FILES:
+            if filename in ("equity_curves.csv","ffn_stats.csv"):
+                index="timestamp" if filename=="equity_curves.csv" else "metric"
+                frame=cases[0][filename]
+                for case in cases[1:]:
+                    frame=frame.merge(case[filename],on=index,validate="one_to_one")
+            else:
+                frame=pd.concat([c[filename] for c in cases],ignore_index=True)
+            tables[root+filename]=frame
     return GoldOutputs(tables)

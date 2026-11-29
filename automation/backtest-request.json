@@ -1,8 +1,8 @@
 {
-  "request_id": "20261129T092848+0900",
+  "request_id": "20261129T100327+0900",
   "strategy_id": "gold_trend_research",
   "revision": "r01",
-  "mode": "monthly_trend",
+  "mode": "monthly_candidates",
   "start": "2016-11-21",
   "end": "2026-11-21"
 }

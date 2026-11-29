@@ -42,8 +42,10 @@ def build_selectable_charts(prices, benchmark, strategies, *, display_symbol, cu
         return f
 
     def hover(fig, glyph, fields, *, date_fields=(), mode="mouse"):
-        fig.add_tools(HoverTool(renderers=[glyph], tooltips=fields, mode=mode,
-                               formatters={f"@{k}": "datetime" for k in date_fields}))
+        tool = HoverTool(renderers=[glyph], tooltips=fields, mode=mode,
+                         formatters={f"@{k}": "datetime" for k in date_fields})
+        fig.add_tools(tool)
+        return tool
 
     perf = panel("Performance | "+names[0], 180, name="trade-panel-performance")
     selected_line = perf.line("date", "value", source=sources["performance"],
@@ -64,10 +66,13 @@ def build_selectable_charts(prices, benchmark, strategies, *, display_symbol, cu
     pnl = panel("Profit / Loss | "+names[0], 110, name="trade-panel-pnl")
     pl = pnl.scatter("date", "return_pct", source=sources["pnl"], marker="triangle",
                      size=9, color="color", line_color="#333333")
-    hover(pnl, pl, [("Exit","@date{%F}"),("Entry","@entry_date{%F}"),
+    trade_pnl_fields = [("Exit","@date{%F}"),("Entry","@entry_date{%F}"),
                     ("Instrument","@symbol"),("Net P/L","@return_pct{+0.00}%"),
                     ("Net amount"+(f" ({currency})" if currency else ""), "@pnl{0,0.00}"),
-                    ("Holding days","@days")], date_fields=("date","entry_date"))
+                    ("Holding days","@days")]
+    monthly_pnl_fields = [("Period end","@date{%F}"),("Period start","@entry_date{%F}"),
+        ("Portfolio return","@return_pct{+0.00}%"),("Net NAV change","@pnl{0,0.00}"),("Calendar days","@days")]
+    pnl_hover = hover(pnl, pl, trade_pnl_fields, date_fields=("date","entry_date"))
     pnl.y_range.renderers = [pl]
     pnl.yaxis.axis_label = "%"
 
@@ -118,7 +123,8 @@ def build_selectable_charts(prices, benchmark, strategies, *, display_symbol, cu
     selector.js_on_change("value",CustomJS(args=dict(
         payload=strategies,sources=sources,perf=perf,pnl=pnl,dd=dd,price=price,
         note=note,benchmark_line=benchmark_line,selected_line=selected_line,
-        selected_item=selected_item,benchmark_item=benchmark_item,legend=legend),
+        selected_item=selected_item,benchmark_item=benchmark_item,legend=legend,
+        pnl_hover=pnl_hover,trade_pnl_fields=trade_pnl_fields,monthly_pnl_fields=monthly_pnl_fields),
         code="""
         const key = cb_obj.value;
         const p = payload[key];
@@ -127,7 +133,9 @@ def build_selectable_charts(prices, benchmark, strategies, *, display_symbol, cu
             sources[name].change.emit();
         }
         perf.title.text = "Performance | " + key;
-        pnl.title.text = "Profit / Loss | " + key;
+        const monthly = p.pnl_kind === "monthly";
+        pnl.title.text = (monthly ? "Monthly P/L | " : "Profit / Loss | ") + key;
+        pnl_hover.tooltips = monthly ? monthly_pnl_fields : trade_pnl_fields;
         dd.title.text = "Strategy Drawdown | " + key;
         price.title.text = "Execution Date | " + key;
         selected_item.label = {value: key};

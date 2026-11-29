@@ -289,3 +289,5 @@ Archived 18-asset runs are not rewritten; reporting uses the manifest
 of the selected run rather than assuming a fixed asset count.
 
 - Trend Research r01 mode `gold_cash_monthly`: frozen GLD input, standalone monthly 80/20 benchmark, separate Run outputs.
+
+- Trend Research r01 mode monthly_candidates: frozen three-asset snapshot, three selected pairs and fixed 80/20, daily weight and monthly NAV P/L outputs. Pages overlays the matching archive only.
