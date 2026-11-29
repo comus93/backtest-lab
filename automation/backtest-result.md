@@ -1,41 +1,44 @@
 # Latest Backtest Result
 
 status: success
-request_id: 20261129T092848+0900
+request_id: 20261129T100327+0900
 strategy_id: gold_trend_research
 revision: r01
-mode: monthly_trend
-run_id: 20261129-0002
+mode: monthly_candidates
+run_id: 20261129-0003
 
 output_directory:
-`runs/gold_trend_research/r01/20261129-0002/`
+`runs/gold_trend_research/r01/20261129-0003/`
 
 default_outputs:
 - `input_prices.csv`
-- `monthly_trend/gold/equity_curves.csv`
-- `monthly_trend/gold/ffn_stats.csv`
-- `monthly_trend/gold/fills.csv`
-- `monthly_trend/gold/monthly_performance.csv`
-- `monthly_trend/gold/performance_summary.csv`
-- `monthly_trend/gold/position_weights.csv`
-- `monthly_trend/gold/rebalance_targets.csv`
-- `monthly_trend/gold/yearly_performance.csv`
-- `monthly_trend/silver/equity_curves.csv`
-- `monthly_trend/silver/ffn_stats.csv`
-- `monthly_trend/silver/fills.csv`
-- `monthly_trend/silver/monthly_performance.csv`
-- `monthly_trend/silver/performance_summary.csv`
-- `monthly_trend/silver/position_weights.csv`
-- `monthly_trend/silver/rebalance_targets.csv`
-- `monthly_trend/silver/yearly_performance.csv`
-- `monthly_trend/sp500/equity_curves.csv`
-- `monthly_trend/sp500/ffn_stats.csv`
-- `monthly_trend/sp500/fills.csv`
-- `monthly_trend/sp500/monthly_performance.csv`
-- `monthly_trend/sp500/performance_summary.csv`
-- `monthly_trend/sp500/position_weights.csv`
-- `monthly_trend/sp500/rebalance_targets.csv`
-- `monthly_trend/sp500/yearly_performance.csv`
+- `monthly_candidates/gold/equity_curves.csv`
+- `monthly_candidates/gold/ffn_stats.csv`
+- `monthly_candidates/gold/fills.csv`
+- `monthly_candidates/gold/monthly_performance.csv`
+- `monthly_candidates/gold/monthly_pnl.csv`
+- `monthly_candidates/gold/performance_summary.csv`
+- `monthly_candidates/gold/position_weights.csv`
+- `monthly_candidates/gold/rebalance_targets.csv`
+- `monthly_candidates/gold/yearly_performance.csv`
+- `monthly_candidates/silver/equity_curves.csv`
+- `monthly_candidates/silver/ffn_stats.csv`
+- `monthly_candidates/silver/fills.csv`
+- `monthly_candidates/silver/monthly_performance.csv`
+- `monthly_candidates/silver/monthly_pnl.csv`
+- `monthly_candidates/silver/performance_summary.csv`
+- `monthly_candidates/silver/position_weights.csv`
+- `monthly_candidates/silver/rebalance_targets.csv`
+- `monthly_candidates/silver/yearly_performance.csv`
+- `monthly_candidates/sp500/equity_curves.csv`
+- `monthly_candidates/sp500/ffn_stats.csv`
+- `monthly_candidates/sp500/fills.csv`
+- `monthly_candidates/sp500/monthly_performance.csv`
+- `monthly_candidates/sp500/monthly_pnl.csv`
+- `monthly_candidates/sp500/performance_summary.csv`
+- `monthly_candidates/sp500/position_weights.csv`
+- `monthly_candidates/sp500/rebalance_targets.csv`
+- `monthly_candidates/sp500/yearly_performance.csv`
 
 report_url: pending
 
