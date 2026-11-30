@@ -9,6 +9,23 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import quote
 
+def _archive_created_at(db_path, archive_path):
+    if not archive_path:
+        return None
+    repo = Path(db_path).resolve().parent.parent
+    archive = (repo / archive_path).resolve()
+    if not archive.is_relative_to(repo / "runs"):
+        return None
+    for name in ("staging.json", "manifest.json", "research/manifest.json"):
+        try:
+            stamp = json.loads((archive / name).read_text(encoding="utf-8-sig")).get("created_at_utc")
+            if isinstance(stamp, str) and datetime.fromisoformat(stamp.replace("Z", "+00:00")).tzinfo:
+                return stamp
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return None
+
+
 def export_catalog(db_path, run_keys):
     keys = sorted(set(run_keys))
     if not keys:
@@ -22,11 +39,16 @@ def export_catalog(db_path, run_keys):
         for key in keys:
             r = db.execute("""SELECT r.run_pk,r.run_key,r.strategy_id,s.name AS strategy_name,
                 r.revision,r.run_id,r.profile,r.registration_kind,r.status,r.start_date,r.end_date,
+                r.started_at,r.finished_at,r.archive_path,
                 p.run_key AS parent_run_key FROM runs r JOIN strategies s USING(strategy_id)
                 LEFT JOIN runs p ON p.run_pk=r.parent_run_pk WHERE r.run_key=?""", (key,)).fetchone()
             if r is None or not (r["status"] == "completed" or (r["status"] == "unknown" and r["registration_kind"] == "legacy_summary")):
                 raise ValueError(f"Run not eligible for publication: {key}")
             run = dict(r); pk = run.pop("run_pk")
+            path = run.pop("archive_path")
+            run["execution_at"] = run.pop("started_at")
+            run["time_source"] = "run_started" if run["execution_at"] else "unknown"
+            run["archive_created_at"] = None if run["execution_at"] else _archive_created_at(db_path, path)
             # Only expose lineage to other explicitly selected runs.
             if run["parent_run_key"] not in keys:
                 run["parent_run_key"] = None
@@ -42,7 +64,7 @@ def export_catalog(db_path, run_keys):
                 cases.append(row)
             run["case_count"] = sum(c["run_key"] == key for c in cases)
             runs.append(run)
-        return {"version": 1, "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        return {"version": 2, "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "runs": runs, "cases": cases}
     finally:
         db.close()

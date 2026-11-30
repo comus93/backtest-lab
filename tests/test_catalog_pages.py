@@ -16,6 +16,10 @@ def make_db(path):
     INSERT INTO cases VALUES(1,1,'A','<script>test</script>','trend','2020','2025','USD','index',0.2,0.1,-0.3,0.5,0.7),(2,1,'B','candidate','trend','2020','2025','USD','index',0.2,0.1,-0.3,0.5,0.7),(3,1,'C','other','trend','2020','2025','USD','index',0.2,0.1,-0.3,0.5,0.7);
     INSERT INTO case_assets VALUES(1,1,'SPY','trade'),(1,1,'QQQ','signal');
     """)
+    db.execute("ALTER TABLE runs ADD COLUMN started_at TEXT")
+    db.execute("ALTER TABLE runs ADD COLUMN finished_at TEXT")
+    db.execute("ALTER TABLE runs ADD COLUMN archive_path TEXT")
+    db.execute("UPDATE runs SET started_at='2026-11-29T04:22:25+00:00' WHERE run_pk=1")
     db.commit();db.close()
 
 def test_export_only_explicit_completed_runs(tmp_path):
@@ -54,3 +58,19 @@ def test_legacy_unknown_can_be_published_without_claiming_completion(tmp_path):
     data=export_catalog(p,['s/r01/20261129-0005'])
     assert data['runs'][0]['status']=='unknown'
     with pytest.raises(ValueError): export_catalog(p,['s/r01/20261130-0001'])
+
+
+def test_execution_time_and_sort_controls(tmp_path):
+    p=tmp_path/'data'/'catalog.sqlite';p.parent.mkdir();make_db(p)
+    archive=tmp_path/'runs'/'old';archive.mkdir(parents=True)
+    (archive/'staging.json').write_text(json.dumps({'created_at_utc':'2026-11-29T10:20:37+00:00'}))
+    with sqlite3.connect(p) as db:
+        db.execute("UPDATE runs SET archive_path='runs/old' WHERE run_pk=3")
+    data=export_catalog(p,['s/r01/20261129-0005','s/r01/20261129-0007'])
+    a,b=data['runs']
+    assert a['execution_at']=='2026-11-29T04:22:25+00:00' and a['time_source']=='run_started'
+    assert b['execution_at'] is None and b['archive_created_at']=='2026-11-29T10:20:37+00:00'
+    html=render_catalog(data,tmp_path)
+    for field in ('execution_at','profile','registration_kind','status','cagr','sharpe','max_drawdown'):
+        assert f'data-sort="{field}"' in html
+    assert 'Asia/Seoul' in html and 'aria-sort' in html
