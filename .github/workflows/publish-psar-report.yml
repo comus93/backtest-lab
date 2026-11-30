@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/backtest_lab/reporting/**'
       - 'publication/catalog_summary.json'
+      - 'publication/review/**'
       - 'tests/test_catalog_pages.py'
       - 'tests/test_psar_reporting.py'
       - 'tests/test_reporting_golden.py'
@@ -127,6 +128,13 @@ jobs:
           if test -f publication/catalog_summary.json; then
             python -m backtest_lab.reporting.catalog_pages build --snapshot publication/catalog_summary.json --site _site
             test -s _site/catalog/index.html
+          fi
+
+      - name: Publish approved review previews
+        run: |
+          if test -d publication/review; then
+            mkdir -p _site/research/review
+            cp -R publication/review/. _site/research/review/
           fi
 
       - name: Build research index

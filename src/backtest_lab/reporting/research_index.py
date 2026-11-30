@@ -102,6 +102,9 @@ footer{margin-top:32px;border-top:1px solid #dbe2ea;padding-top:16px}
 <p class="meta">연구 명세와 Run 기록에서 자동 생성된 목록. 기타 연구는 진행 상태 미지정이며 종료를 의미하지 않아.</p></header>"""
     if (site / "catalog" / "index.html").is_file():
         html += '<nav aria-label="연구 카탈로그"><a href="catalog/">Research Catalog · 전체 연구 성과</a></nav>'
+    for preview in sorted((site / "research" / "review").glob("*/*/*/index.html")):
+        rel = preview.parent.relative_to(site).as_posix()
+        html += '<nav aria-label="검토용 리포트">' + _link(quote(rel)+"/", "검토용 Run " + preview.parent.name + " (공식 승격 전)") + "</nav>"
     html += "".join(sections)
     html += f'<footer>{_link(REPO,"GitHub Repository")} · {_link(REPO+"/tree/main/doc/strategies","전체 전략 명세")}</footer></main></body></html>'
     site.mkdir(parents=True,exist_ok=True)
