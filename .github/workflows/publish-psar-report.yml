@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'src/backtest_lab/reporting/**'
+      - 'publication/catalog_summary.json'
+      - 'tests/test_catalog_pages.py'
       - 'tests/test_psar_reporting.py'
       - 'tests/test_reporting_golden.py'
       - 'tests/test_reporting_common.py'
@@ -117,6 +119,14 @@ jobs:
               python -m backtest_lab.reporting.gold_trend_research_report "${args[@]}"
               test -s _site/research/gold_trend_research/index.html
             fi
+          fi
+
+      - name: Build research catalog
+        run: |
+          python -m pytest -q tests/test_catalog_pages.py
+          if test -f publication/catalog_summary.json; then
+            python -m backtest_lab.reporting.catalog_pages build --snapshot publication/catalog_summary.json --site _site
+            test -s _site/catalog/index.html
           fi
 
       - name: Build research index

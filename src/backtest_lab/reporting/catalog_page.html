@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backtest-Lab | Research Catalog</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#172033;font:15px/1.55 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:24px 16px 48px}a{color:#1d4ed8;text-underline-offset:3px}h1{font-size:clamp(24px,4vw,32px);margin:12px 0 4px}h2{font-size:20px;margin:24px 0 8px}p{margin:6px 0}.muted,small{color:#475569}.summary{display:flex;gap:24px;flex-wrap:wrap;margin:20px 0;padding:16px;background:white;border:1px solid #dbe2ea;border-radius:8px}.summary strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}label{display:grid;gap:4px;font-size:13px;font-weight:600;flex:1 1 140px}input,select,button{font:inherit;color:#172033;border:1px solid #94a3b8;background:white;border-radius:5px;min-height:40px;padding:6px 10px;max-width:100%}button{cursor:pointer}button:hover{background:#edf2f7}:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}.scroll{overflow-x:auto;background:white;border:1px solid #dbe2ea;border-radius:8px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}th,td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#eef2f6;font-weight:600;position:sticky;top:0}td.num,th.num{text-align:right}tr:last-child td{border-bottom:0}tbody tr:hover{background:#f1f5f9}td.wrap{white-space:normal;min-width:140px}td.pos{color:#166534}td.neg{color:#9f1239}.note{border-left:3px solid #64748b;padding:8px 12px;background:#eef2f6;margin-top:14px;font-size:13px}footer{margin-top:24px;border-top:1px solid #dbe2ea;padding-top:12px}.empty{padding:16px}.filter-run{min-height:32px;padding:4px 8px;font-size:13px}@media(max-width:480px){main{padding:16px 12px}.summary{gap:16px}.controls label{flex-basis:calc(50% - 12px)}.controls label:first-child{flex-basis:100%}}
+</style></head><body><main>
+<header><a href="../">← Research Index</a><h1>Research Catalog</h1><p>Backtest-Lab · 연구 이력과 Case 성과 비교</p><p class="muted" id="asof"></p></header>
+<div class="summary" aria-label="카탈로그 요약"><div><small>등록 Run</small><strong id="runsCount">0</strong></div><div><small>Case</small><strong id="casesCount">0</strong></div><div><small>FULL / LITE</small><strong id="profiles">0 / 0</strong></div></div>
+<section aria-labelledby="runsTitle"><h2 id="runsTitle">연구 실행 이력</h2><div class="scroll" tabindex="0" aria-label="Run 목록 가로 스크롤"><table><thead><tr><th scope="col">Run / 전략</th><th scope="col">Profile</th><th scope="col">등록 방식</th><th scope="col">상태</th><th scope="col">기간</th><th scope="col" class="num">Cases</th><th scope="col">상세 리포트</th></tr></thead><tbody id="runRows"></tbody></table></div></section>
+<section aria-labelledby="casesTitle"><h2 id="casesTitle">Case 성과</h2><div class="controls">
+<label>검색<input id="search" type="search" placeholder="Case / 자산 / 전략 / Run"></label>
+<label>Profile<select id="profile"><option value="">전체</option><option>FULL</option><option>LITE</option></select></label>
+<label>Run<select id="run"><option value="">전체 Run</option></select></label>
+<label>정렬<select id="sort"><option value="default">Run / Case</option><option value="cagr">CAGR 높은 순</option><option value="max_drawdown">MDD 작은 순</option><option value="sharpe">Sharpe 높은 순</option><option value="total_return">누적수익 높은 순</option><option value="avg_exposure">평균 비중 높은 순</option></select></label>
+<button id="reset" type="button">초기화</button></div><p id="count" class="muted" aria-live="polite"></p>
+<div class="scroll" tabindex="0" aria-label="Case 성과표 가로 스크롤"><table><thead><tr><th scope="col">Case / Run</th><th scope="col">자산</th><th scope="col">기간 / 통화</th><th scope="col">Metric basis</th><th scope="col" class="num">누적수익</th><th scope="col" class="num">CAGR</th><th scope="col" class="num">MDD</th><th scope="col" class="num">Sharpe</th><th scope="col" class="num">평균 비중</th></tr></thead><tbody id="caseRows"></tbody></table></div>
+<p class="note">기간·통화·성과 산식이 다른 Case의 단순 순위는 동등 비교가 아닙니다. MDD는 음수 기준이며 0에 가까울수록 작습니다. 미확인 값은 —로 표시합니다. Legacy는 소급 등록된 요약이며, 미승인 후보와 상세 시계열은 게시하지 않습니다.</p></section>
+<footer><a href="../">연구 인덱스</a> · <a href="https://github.com/comus93/backtest-lab">GitHub</a></footer>
+<noscript>이 페이지의 검색과 표 표시에는 JavaScript가 필요합니다.</noscript></main>
+<script type="application/json" id="catalog-data">__CATALOG_DATA__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("catalog-data").textContent), $=id=>document.getElementById(id);
+const runs=new Map(data.runs.map(r=>[r.run_key,r]));
+const text=v=>v==null||v===""?"—":String(v);
+const pct=v=>typeof v==="number"?(v>0?"+":"")+(v*100).toFixed(2)+"%":"—";
+const num=v=>typeof v==="number"?v.toFixed(2):"—";
+function cell(tr,v,cls=""){const td=document.createElement("td");td.textContent=v === "" ? "" : text(v);if(cls)td.className=cls;tr.append(td);return td}
+function metric(tr,v,percent=true){return cell(tr,percent?pct(v):num(v),"num"+(v>0?" pos":v<0?" neg":""))}
+function clear(t){t.replaceChildren()}
+function empty(t,n,msg){const tr=document.createElement("tr"), td=cell(tr,msg,"empty");td.colSpan=n;t.append(tr)}
+$("asof").textContent="게시용 요약 기준: "+data.as_of;
+$("runsCount").textContent=data.runs.length;$("casesCount").textContent=data.cases.length;
+$("profiles").textContent=data.runs.filter(r=>r.profile==="FULL").length+" / "+data.runs.filter(r=>r.profile==="LITE").length;
+for(const r of [...data.runs].sort((a,b)=>b.run_id.localeCompare(a.run_id))){
+ const o=document.createElement("option");o.value=r.run_key;o.textContent=r.run_id+" · "+r.strategy_name;$("run").append(o);
+ const tr=document.createElement("tr"),td=cell(tr,"","wrap");
+ const b=document.createElement("button");b.type="button";b.className="filter-run";b.textContent=r.run_id;b.addEventListener("click",()=>{$("run").value=r.run_key;$("profile").value="";draw();$("casesTitle").scrollIntoView({block:"start"})});td.append(b,document.createElement("br"),document.createTextNode(r.strategy_name+" / "+r.revision));
+ cell(tr,r.profile);cell(tr,r.registration_kind);cell(tr,r.status === "unknown" ? "미확인" : r.status === "completed" ? "완료" : r.status);cell(tr,text(r.start_date)+" ~ "+text(r.end_date));cell(tr,r.case_count,"num");if(r.parent_run_key&&runs.has(r.parent_run_key)){const parent=document.createElement("small");parent.textContent="이전 Run: "+runs.get(r.parent_run_key).run_id;td.append(document.createElement("br"),parent)}
+ const link=cell(tr,r.report?"":"미게시");if(r.report){const a=document.createElement("a");a.href=r.report;a.textContent="상세 리포트";link.append(a)}
+ $("runRows").append(tr)
+}
+if(!data.runs.length)empty($("runRows"),7,"게시된 연구 없음");
+function draw(){
+ const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,run=$("run").value,sort=$("sort").value;
+ const rows=data.cases.filter(c=>{const r=runs.get(c.run_key);return (!profile||r.profile===profile)&&(!run||c.run_key===run)&&[c.case_id,c.label,c.kind,c.symbols.join(" "),r.strategy_name,r.run_id].join(" ").toLowerCase().includes(q)});
+ rows.sort((a,b)=>{if(sort!=="default"){const x=a[sort],y=b[sort];if(x==null&&y!=null)return 1;if(y==null&&x!=null)return -1;if(x!=null&&y!=null&&x!==y)return y-x}return runs.get(b.run_key).run_id.localeCompare(runs.get(a.run_key).run_id)||a.case_id.localeCompare(b.case_id)});
+ $("count").textContent=rows.length+" / "+data.cases.length+" Cases";const t=$("caseRows");clear(t);
+ if(!rows.length)empty(t,9,"검색 결과 없음");
+ for(const c of rows){const tr=document.createElement("tr"),td=cell(tr,"","wrap");const strong=document.createElement("strong");strong.textContent=c.label||c.case_id;td.append(strong,document.createElement("br"));const sm=document.createElement("small");sm.textContent=runs.get(c.run_key).run_id+" · "+c.case_id;td.append(sm);cell(tr,c.symbols.join(", "));cell(tr,text(c.start_date)+" ~ "+text(c.end_date)+" / "+text(c.currency));cell(tr,c.metric_basis);metric(tr,c.total_return);metric(tr,c.cagr);metric(tr,c.max_drawdown);metric(tr,c.sharpe,false);metric(tr,c.avg_exposure);t.append(tr)}
+}
+for(const id of ["search","profile","run","sort"])$(id).addEventListener(id==="search"?"input":"change",draw);
+$("reset").addEventListener("click",()=>{for(const id of ["search","profile","run"])$(id).value="";$("sort").value="default";draw()});draw();
+</script></body></html>

@@ -1,0 +1,2628 @@
+{
+  "version": 1,
+  "as_of": "2026-11-30T01:10:08+00:00",
+  "runs": [
+    {
+      "run_key": "gold_trend_research/r01/20261129-0005",
+      "strategy_id": "gold_trend_research",
+      "strategy_name": "gold_trend_research",
+      "revision": "r01",
+      "run_id": "20261129-0005",
+      "profile": "LITE",
+      "registration_kind": "legacy_summary",
+      "status": "unknown",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "parent_run_key": null,
+      "case_count": 72
+    },
+    {
+      "run_key": "gold_trend_research/r01/20261129-0007",
+      "strategy_id": "gold_trend_research",
+      "strategy_name": "gold_trend_research",
+      "revision": "r01",
+      "run_id": "20261129-0007",
+      "profile": "FULL",
+      "registration_kind": "legacy_summary",
+      "status": "completed",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "parent_run_key": null,
+      "case_count": 72
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "EEM__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.094495937102538,
+      "cagr": 0.037884522250148045,
+      "max_drawdown": -0.6643427571939715,
+      "sharpe": 0.27248956260351365,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5954298198163652,
+      "cagr": 0.023773655027088614,
+      "max_drawdown": -0.496872978746698,
+      "sharpe": 0.2331792395716684,
+      "avg_exposure": 0.24436511852700246,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.776817784004437,
+      "cagr": 0.02933337450622764,
+      "max_drawdown": -0.46502159429522727,
+      "sharpe": 0.25879662463194114,
+      "avg_exposure": 0.5999039019052848,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9724407758993732,
+      "cagr": 0.03475501039114093,
+      "max_drawdown": -0.5738179733483006,
+      "sharpe": 0.26518139784389855,
+      "avg_exposure": 0.7998451717947259,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.32463164349406726,
+      "cagr": 0.01424039592967441,
+      "max_drawdown": -0.21762657015096987,
+      "sharpe": 0.24907709132513633,
+      "avg_exposure": 0.24436511852700674,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9412236813665869,
+      "cagr": 0.03392507288395996,
+      "max_drawdown": -0.5551975926949086,
+      "sharpe": 0.26394136093698095,
+      "avg_exposure": 0.762945102010656,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9936313459863482,
+      "cagr": 0.03531130441416197,
+      "max_drawdown": -0.5870097405563208,
+      "sharpe": 0.2661056728518541,
+      "avg_exposure": 0.8267703321705919,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5836107595905418,
+      "cagr": 0.023390851797353562,
+      "max_drawdown": -0.3975025161857184,
+      "sharpe": 0.21766984679256604,
+      "avg_exposure": 0.7629451020106683,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.880592821489113,
+      "cagr": 0.03227627711909942,
+      "max_drawdown": -0.4339575639554589,
+      "sharpe": 0.25987207020438685,
+      "avg_exposure": 0.8267703321705985,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.055452257551845,
+      "cagr": 0.03690271012071711,
+      "max_drawdown": -0.5355017672173059,
+      "sharpe": 0.279119332201671,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.05479863498669513,
+      "cagr": 0.002686892167925281,
+      "max_drawdown": -0.44844825834983426,
+      "sharpe": 0.0794705938665421,
+      "avg_exposure": 0.2058402997151376,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.6484534936488993,
+      "cagr": 0.02545853250758423,
+      "max_drawdown": -0.35831980337440694,
+      "sharpe": 0.2674945439414715,
+      "avg_exposure": 0.6000430894107004,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.8617407306774654,
+      "cagr": 0.03175331456426167,
+      "max_drawdown": -0.4525075428231633,
+      "sharpe": 0.2731639163041013,
+      "avg_exposure": 0.7999864931013665,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.21420662208110564,
+      "cagr": 0.009809810566565824,
+      "max_drawdown": -0.1364722592892348,
+      "sharpe": 0.2569950912155189,
+      "avg_exposure": 0.20584029971513879,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.8737389606713037,
+      "cagr": 0.032086727393656256,
+      "max_drawdown": -0.4576674398544829,
+      "sharpe": 0.27350437804621,
+      "avg_exposure": 0.8116965885569369,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9230418526958319,
+      "cagr": 0.03343583049821186,
+      "max_drawdown": -0.47879371855140396,
+      "sharpe": 0.27493629510661005,
+      "avg_exposure": 0.8605760598770438,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9189340568415909,
+      "cagr": 0.03332468841912717,
+      "max_drawdown": -0.2944856194547907,
+      "sharpe": 0.29503572438298326,
+      "avg_exposure": 0.8116965885569369,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWJ__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9920105562171833,
+      "cagr": 0.035268954309932044,
+      "max_drawdown": -0.28962642988920595,
+      "sharpe": 0.3003180653897624,
+      "avg_exposure": 0.8605760598770438,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.407514855436564,
+      "cagr": 0.06360292330446549,
+      "max_drawdown": -0.7414300377737387,
+      "sharpe": 0.35153279020130923,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.496198123200275,
+      "cagr": 0.020472399293169907,
+      "max_drawdown": -0.6184550252176046,
+      "sharpe": 0.19968217980730435,
+      "avg_exposure": 0.2725929981089818,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.6661039288066406,
+      "cagr": 0.050557771086852554,
+      "max_drawdown": -0.5364924230094487,
+      "sharpe": 0.3523168692990224,
+      "avg_exposure": 0.600043299204369,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.1393996611783983,
+      "cagr": 0.059227939176489164,
+      "max_drawdown": -0.6508625831397767,
+      "sharpe": 0.35136443259668504,
+      "avg_exposure": 0.7998870887341759,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.7110451337684622,
+      "cagr": 0.0273824271262626,
+      "max_drawdown": -0.28500890203906937,
+      "sharpe": 0.3556359253315679,
+      "avg_exposure": 0.272592998109132,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9989086750837117,
+      "cagr": 0.05679164860993313,
+      "max_drawdown": -0.6153591988326106,
+      "sharpe": 0.3515739252991664,
+      "avg_exposure": 0.732810954778745,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.151861708194451,
+      "cagr": 0.05943902005720192,
+      "max_drawdown": -0.6541681197824786,
+      "sharpe": 0.35135056507408263,
+      "avg_exposure": 0.806408144899501,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9472723581927855,
+      "cagr": 0.05586888232457232,
+      "max_drawdown": -0.4371225794502609,
+      "sharpe": 0.35675941397690014,
+      "avg_exposure": 0.7328109547787527,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EWY__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.3179745260676645,
+      "cagr": 0.0621793718849426,
+      "max_drawdown": -0.4796010428314139,
+      "sharpe": 0.3726519707331256,
+      "avg_exposure": 0.8064081448995106,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.181577234878259,
+      "cagr": 0.08626209119508155,
+      "max_drawdown": -0.45555012734257216,
+      "sharpe": 0.5450192683730734,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.43660886616334893,
+      "cagr": 0.018388552917662837,
+      "max_drawdown": -0.17156328421036793,
+      "sharpe": 0.3081844488396105,
+      "avg_exposure": 0.3005350396923238,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.8877516723629957,
+      "cagr": 0.05478597446713285,
+      "max_drawdown": -0.2960805644641896,
+      "sharpe": 0.5409452397192901,
+      "avg_exposure": 0.6008811498206686,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.9158167621206377,
+      "cagr": 0.07106697858002664,
+      "max_drawdown": -0.37947237827222546,
+      "sharpe": 0.543095410800116,
+      "avg_exposure": 0.8005461409186573,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.7459045466874608,
+      "cagr": 0.028425124144101366,
+      "max_drawdown": -0.1566333304755857,
+      "sharpe": 0.5372393643841212,
+      "avg_exposure": 0.3005350396922365,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.4185604457716208,
+      "cagr": 0.06377606317172502,
+      "max_drawdown": -0.34237859351164524,
+      "sharpe": 0.5421442220067841,
+      "avg_exposure": 0.7095542413036625,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.153010432540726,
+      "cagr": 0.07423976535594079,
+      "max_drawdown": -0.39549119906619246,
+      "sharpe": 0.543503853966942,
+      "avg_exposure": 0.8410294649845391,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.0544627050570208,
+      "cagr": 0.07294300132429155,
+      "max_drawdown": -0.3805538852519854,
+      "sharpe": 0.5565250959780452,
+      "avg_exposure": 0.7095542413035358,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "GLD__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.4857212776296027,
+      "cagr": 0.07841171444014394,
+      "max_drawdown": -0.4168914693089285,
+      "sharpe": 0.5611724562904356,
+      "avg_exposure": 0.8410294649845032,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 15.436228445735278,
+      "cagr": 0.15119809136608908,
+      "max_drawdown": -0.5340402273455868,
+      "sharpe": 0.7441094138061476,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5306467295282595,
+      "cagr": 0.021641398240383802,
+      "max_drawdown": -0.3741985986925189,
+      "sharpe": 0.28518792489751305,
+      "avg_exposure": 0.13350637842758956,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.932042841609058,
+      "cagr": 0.09367712868786104,
+      "max_drawdown": -0.3562257846518796,
+      "sharpe": 0.745472650677206,
+      "avg_exposure": 0.6012120122542061,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 9.041416823047996,
+      "cagr": 0.12301703182591783,
+      "max_drawdown": -0.4505165684680791,
+      "sharpe": 0.7447290977048265,
+      "avg_exposure": 0.8007471601292774,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5223084589538955,
+      "cagr": 0.021360751866740246,
+      "max_drawdown": -0.08911136687484067,
+      "sharpe": 0.7475496335574501,
+      "avg_exposure": 0.13350637842769777,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 11.361218685066424,
+      "cagr": 0.13481843434627194,
+      "max_drawdown": -0.48631123819303634,
+      "sharpe": 0.7444566646358037,
+      "avg_exposure": 0.8831694104070968,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 12.012375647079221,
+      "cagr": 0.13775236755991438,
+      "max_drawdown": -0.49502557656977586,
+      "sharpe": 0.7443917856769627,
+      "avg_exposure": 0.903878829791816,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 10.05389686855258,
+      "cagr": 0.12845622171715387,
+      "max_drawdown": -0.34062684436972945,
+      "sharpe": 0.7599429779070346,
+      "avg_exposure": 0.8831694104070298,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "QQQ__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 11.002643481112969,
+      "cagr": 0.13313949744245046,
+      "max_drawdown": -0.3794105543577424,
+      "sharpe": 0.7690910672318663,
+      "avg_exposure": 0.9038788297917769,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9424689173355993,
+      "cagr": 0.05578226346156234,
+      "max_drawdown": -0.7628015142556759,
+      "sharpe": 0.3326219224916721,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.40374298851955737,
+      "cagr": 0.017203828817960343,
+      "max_drawdown": -0.42643671009704387,
+      "sharpe": 0.18664665643920353,
+      "avg_exposure": 0.4281716806389467,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.469175258065556,
+      "cagr": 0.046511042874274766,
+      "max_drawdown": -0.5367991443178386,
+      "sharpe": 0.3286123749823042,
+      "avg_exposure": 0.6005072025785307,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.813493175061215,
+      "cagr": 0.053404811727144175,
+      "max_drawdown": -0.6630306306778726,
+      "sharpe": 0.3308444052363763,
+      "avg_exposure": 0.8001900231086828,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.060281331817488,
+      "cagr": 0.03702509970037671,
+      "max_drawdown": -0.4057602293840531,
+      "sharpe": 0.3260878714031034,
+      "avg_exposure": 0.42817168063894673,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.429293892796978,
+      "cagr": 0.04565430257456593,
+      "max_drawdown": -0.5238085410964317,
+      "sharpe": 0.3283741525021139,
+      "avg_exposure": 0.5821419810701155,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.6629339570394763,
+      "cagr": 0.050494910626150524,
+      "max_drawdown": -0.6029588845130185,
+      "sharpe": 0.32979596598832794,
+      "avg_exposure": 0.699754007111137,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.8088490693695083,
+      "cagr": 0.05331728793097956,
+      "max_drawdown": -0.7050438388158904,
+      "sharpe": 0.3388275373295217,
+      "avg_exposure": 0.5821419810701155,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SLV__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.5479176083510406,
+      "cagr": 0.04816468903837845,
+      "max_drawdown": -0.7833602698584036,
+      "sharpe": 0.31388718103090435,
+      "avg_exposure": 0.6997540071112616,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.990804652674916,
+      "cagr": 0.10274828357143062,
+      "max_drawdown": -0.551894372777572,
+      "sharpe": 0.5986300451743873,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.09713445295760503,
+      "cagr": 0.004673418850710709,
+      "max_drawdown": -0.4589143631696796,
+      "sharpe": 0.09647612631359866,
+      "avg_exposure": 0.132407759566479,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.456076011673521,
+      "cagr": 0.06436017967038854,
+      "max_drawdown": -0.3719268713219619,
+      "sharpe": 0.6004146652375333,
+      "avg_exposure": 0.6008598199219048,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.9767394510253844,
+      "cagr": 0.08406065882734848,
+      "max_drawdown": -0.4679355120049241,
+      "sharpe": 0.5994967156861524,
+      "avg_exposure": 0.8005266741099883,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.33819268685001447,
+      "cagr": 0.014760117174536624,
+      "max_drawdown": -0.09358419150832009,
+      "sharpe": 0.602608233513236,
+      "avg_exposure": 0.13240775956650813,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.78021047572277,
+      "cagr": 0.09225178962864833,
+      "max_drawdown": -0.5055668053835918,
+      "sharpe": 0.5991155377553565,
+      "avg_exposure": 0.8865983897546088,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.016400617253783,
+      "cagr": 0.09445414178171974,
+      "max_drawdown": -0.5154615859747376,
+      "sharpe": 0.5990135531653594,
+      "avg_exposure": 0.9100884238759752,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.235767712886388,
+      "cagr": 0.09642728077388285,
+      "max_drawdown": -0.31251690320758796,
+      "sharpe": 0.6947299456097412,
+      "avg_exposure": 0.8865983897545908,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "SPY__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.206579010580149,
+      "cagr": 0.09616857516088961,
+      "max_drawdown": -0.31251690320758785,
+      "sharpe": 0.6746056730623243,
+      "avg_exposure": 0.910088423875966,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.646861808865361,
+      "cagr": -0.05100614961659855,
+      "max_drawdown": -0.9818692538851105,
+      "sharpe": 0.051159364527852316,
+      "avg_exposure": 0.9999999999999997,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.7403992318202166,
+      "cagr": -0.06558049111417275,
+      "max_drawdown": -0.9063184185248838,
+      "sharpe": -0.17960249040265377,
+      "avg_exposure": 0.3369299335881384,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.18279576553833787,
+      "cagr": -0.01010170809213784,
+      "max_drawdown": -0.8750182900478026,
+      "sharpe": 0.06580925822944829,
+      "avg_exposure": 0.5991964787781576,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.416972301761377,
+      "cagr": -0.026770893585244093,
+      "max_drawdown": -0.9490227013119888,
+      "sharpe": 0.05906346443411793,
+      "avg_exposure": 0.7992166407916309,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.027083108280030688,
+      "cagr": 0.0013449578091579983,
+      "max_drawdown": -0.6564842334916321,
+      "sharpe": 0.07307697645838739,
+      "avg_exposure": 0.3369299335881384,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.2632300932591418,
+      "cagr": -0.015246992165280582,
+      "max_drawdown": -0.9080759147171596,
+      "sharpe": 0.06352053973224797,
+      "avg_exposure": 0.6707550204873612,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.34879828525579415,
+      "cagr": -0.02134273348542548,
+      "max_drawdown": -0.9335435751404092,
+      "sharpe": 0.061076656520752975,
+      "avg_exposure": 0.742811348128051,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.1155005204761257,
+      "cagr": 0.038405546506555144,
+      "max_drawdown": -0.7451503455426449,
+      "sharpe": 0.2773493932624964,
+      "avg_exposure": 0.6707550204873614,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "USO__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9344104033490788,
+      "cagr": 0.03374225089271299,
+      "max_drawdown": -0.7814746740037113,
+      "sharpe": 0.2582406523418041,
+      "avg_exposure": 0.742811348128051,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0005"
+    },
+    {
+      "case_id": "EEM__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.094495937102538,
+      "cagr": 0.037884522250148045,
+      "max_drawdown": -0.6643427571939715,
+      "sharpe": 0.27248956260351365,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5954298198163652,
+      "cagr": 0.023773655027088614,
+      "max_drawdown": -0.496872978746698,
+      "sharpe": 0.2331792395716684,
+      "avg_exposure": 0.24436511852700246,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.776817784004437,
+      "cagr": 0.02933337450622764,
+      "max_drawdown": -0.46502159429522727,
+      "sharpe": 0.25879662463194114,
+      "avg_exposure": 0.5999039019052848,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9724407758993732,
+      "cagr": 0.03475501039114093,
+      "max_drawdown": -0.5738179733483006,
+      "sharpe": 0.26518139784389855,
+      "avg_exposure": 0.7998451717947259,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.32463164349406726,
+      "cagr": 0.01424039592967441,
+      "max_drawdown": -0.21762657015096987,
+      "sharpe": 0.24907709132513633,
+      "avg_exposure": 0.24436511852700674,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9412236813665869,
+      "cagr": 0.03392507288395996,
+      "max_drawdown": -0.5551975926949086,
+      "sharpe": 0.26394136093698095,
+      "avg_exposure": 0.762945102010656,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9936313459863482,
+      "cagr": 0.03531130441416197,
+      "max_drawdown": -0.5870097405563208,
+      "sharpe": 0.2661056728518541,
+      "avg_exposure": 0.8267703321705919,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5836107595905418,
+      "cagr": 0.023390851797353562,
+      "max_drawdown": -0.3975025161857184,
+      "sharpe": 0.21766984679256604,
+      "avg_exposure": 0.7629451020106683,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EEM__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.880592821489113,
+      "cagr": 0.03227627711909942,
+      "max_drawdown": -0.4339575639554589,
+      "sharpe": 0.25987207020438685,
+      "avg_exposure": 0.8267703321705985,
+      "symbols": [
+        "EEM"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.055452257551845,
+      "cagr": 0.03690271012071711,
+      "max_drawdown": -0.5355017672173059,
+      "sharpe": 0.279119332201671,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.05479863498669513,
+      "cagr": 0.002686892167925281,
+      "max_drawdown": -0.44844825834983426,
+      "sharpe": 0.0794705938665421,
+      "avg_exposure": 0.2058402997151376,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.6484534936488993,
+      "cagr": 0.02545853250758423,
+      "max_drawdown": -0.35831980337440694,
+      "sharpe": 0.2674945439414715,
+      "avg_exposure": 0.6000430894107004,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.8617407306774654,
+      "cagr": 0.03175331456426167,
+      "max_drawdown": -0.4525075428231633,
+      "sharpe": 0.2731639163041013,
+      "avg_exposure": 0.7999864931013665,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.21420662208110564,
+      "cagr": 0.009809810566565824,
+      "max_drawdown": -0.1364722592892348,
+      "sharpe": 0.2569950912155189,
+      "avg_exposure": 0.20584029971513879,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.8737389606713037,
+      "cagr": 0.032086727393656256,
+      "max_drawdown": -0.4576674398544829,
+      "sharpe": 0.27350437804621,
+      "avg_exposure": 0.8116965885569369,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9230418526958319,
+      "cagr": 0.03343583049821186,
+      "max_drawdown": -0.47879371855140396,
+      "sharpe": 0.27493629510661005,
+      "avg_exposure": 0.8605760598770438,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9189340568415909,
+      "cagr": 0.03332468841912717,
+      "max_drawdown": -0.2944856194547907,
+      "sharpe": 0.29503572438298326,
+      "avg_exposure": 0.8116965885569369,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWJ__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9920105562171833,
+      "cagr": 0.035268954309932044,
+      "max_drawdown": -0.28962642988920595,
+      "sharpe": 0.3003180653897624,
+      "avg_exposure": 0.8605760598770438,
+      "symbols": [
+        "EWJ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.407514855436564,
+      "cagr": 0.06360292330446549,
+      "max_drawdown": -0.7414300377737387,
+      "sharpe": 0.35153279020130923,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.496198123200275,
+      "cagr": 0.020472399293169907,
+      "max_drawdown": -0.6184550252176046,
+      "sharpe": 0.19968217980730435,
+      "avg_exposure": 0.2725929981089818,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.6661039288066406,
+      "cagr": 0.050557771086852554,
+      "max_drawdown": -0.5364924230094487,
+      "sharpe": 0.3523168692990224,
+      "avg_exposure": 0.600043299204369,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.1393996611783983,
+      "cagr": 0.059227939176489164,
+      "max_drawdown": -0.6508625831397767,
+      "sharpe": 0.35136443259668504,
+      "avg_exposure": 0.7998870887341759,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.7110451337684622,
+      "cagr": 0.0273824271262626,
+      "max_drawdown": -0.28500890203906937,
+      "sharpe": 0.3556359253315679,
+      "avg_exposure": 0.272592998109132,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9989086750837117,
+      "cagr": 0.05679164860993313,
+      "max_drawdown": -0.6153591988326106,
+      "sharpe": 0.3515739252991664,
+      "avg_exposure": 0.732810954778745,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.151861708194451,
+      "cagr": 0.05943902005720192,
+      "max_drawdown": -0.6541681197824786,
+      "sharpe": 0.35135056507408263,
+      "avg_exposure": 0.806408144899501,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9472723581927855,
+      "cagr": 0.05586888232457232,
+      "max_drawdown": -0.4371225794502609,
+      "sharpe": 0.35675941397690014,
+      "avg_exposure": 0.7328109547787527,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "EWY__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.3179745260676645,
+      "cagr": 0.0621793718849426,
+      "max_drawdown": -0.4796010428314139,
+      "sharpe": 0.3726519707331256,
+      "avg_exposure": 0.8064081448995106,
+      "symbols": [
+        "EWY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.181577234878259,
+      "cagr": 0.08626209119508155,
+      "max_drawdown": -0.45555012734257216,
+      "sharpe": 0.5450192683730734,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.43660886616334893,
+      "cagr": 0.018388552917662837,
+      "max_drawdown": -0.17156328421036793,
+      "sharpe": 0.3081844488396105,
+      "avg_exposure": 0.3005350396923238,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.8877516723629957,
+      "cagr": 0.05478597446713285,
+      "max_drawdown": -0.2960805644641896,
+      "sharpe": 0.5409452397192901,
+      "avg_exposure": 0.6008811498206686,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.9158167621206377,
+      "cagr": 0.07106697858002664,
+      "max_drawdown": -0.37947237827222546,
+      "sharpe": 0.543095410800116,
+      "avg_exposure": 0.8005461409186573,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.7459045466874608,
+      "cagr": 0.028425124144101366,
+      "max_drawdown": -0.1566333304755857,
+      "sharpe": 0.5372393643841212,
+      "avg_exposure": 0.3005350396922365,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.4185604457716208,
+      "cagr": 0.06377606317172502,
+      "max_drawdown": -0.34237859351164524,
+      "sharpe": 0.5421442220067841,
+      "avg_exposure": 0.7095542413036625,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.153010432540726,
+      "cagr": 0.07423976535594079,
+      "max_drawdown": -0.39549119906619246,
+      "sharpe": 0.543503853966942,
+      "avg_exposure": 0.8410294649845391,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.0544627050570208,
+      "cagr": 0.07294300132429155,
+      "max_drawdown": -0.3805538852519854,
+      "sharpe": 0.5565250959780452,
+      "avg_exposure": 0.7095542413035358,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "GLD__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.4857212776296027,
+      "cagr": 0.07841171444014394,
+      "max_drawdown": -0.4168914693089285,
+      "sharpe": 0.5611724562904356,
+      "avg_exposure": 0.8410294649845032,
+      "symbols": [
+        "GLD"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 15.436228445735278,
+      "cagr": 0.15119809136608908,
+      "max_drawdown": -0.5340402273455868,
+      "sharpe": 0.7441094138061476,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5306467295282595,
+      "cagr": 0.021641398240383802,
+      "max_drawdown": -0.3741985986925189,
+      "sharpe": 0.28518792489751305,
+      "avg_exposure": 0.13350637842758956,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.932042841609058,
+      "cagr": 0.09367712868786104,
+      "max_drawdown": -0.3562257846518796,
+      "sharpe": 0.745472650677206,
+      "avg_exposure": 0.6012120122542061,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 9.041416823047996,
+      "cagr": 0.12301703182591783,
+      "max_drawdown": -0.4505165684680791,
+      "sharpe": 0.7447290977048265,
+      "avg_exposure": 0.8007471601292774,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.5223084589538955,
+      "cagr": 0.021360751866740246,
+      "max_drawdown": -0.08911136687484067,
+      "sharpe": 0.7475496335574501,
+      "avg_exposure": 0.13350637842769777,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 11.361218685066424,
+      "cagr": 0.13481843434627194,
+      "max_drawdown": -0.48631123819303634,
+      "sharpe": 0.7444566646358037,
+      "avg_exposure": 0.8831694104070968,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 12.012375647079221,
+      "cagr": 0.13775236755991438,
+      "max_drawdown": -0.49502557656977586,
+      "sharpe": 0.7443917856769627,
+      "avg_exposure": 0.903878829791816,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 10.05389686855258,
+      "cagr": 0.12845622171715387,
+      "max_drawdown": -0.34062684436972945,
+      "sharpe": 0.7599429779070346,
+      "avg_exposure": 0.8831694104070298,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "QQQ__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 11.002643481112969,
+      "cagr": 0.13313949744245046,
+      "max_drawdown": -0.3794105543577424,
+      "sharpe": 0.7690910672318663,
+      "avg_exposure": 0.9038788297917769,
+      "symbols": [
+        "QQQ"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.9424689173355993,
+      "cagr": 0.05578226346156234,
+      "max_drawdown": -0.7628015142556759,
+      "sharpe": 0.3326219224916721,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.40374298851955737,
+      "cagr": 0.017203828817960343,
+      "max_drawdown": -0.42643671009704387,
+      "sharpe": 0.18664665643920353,
+      "avg_exposure": 0.4281716806389467,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.469175258065556,
+      "cagr": 0.046511042874274766,
+      "max_drawdown": -0.5367991443178386,
+      "sharpe": 0.3286123749823042,
+      "avg_exposure": 0.6005072025785307,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.813493175061215,
+      "cagr": 0.053404811727144175,
+      "max_drawdown": -0.6630306306778726,
+      "sharpe": 0.3308444052363763,
+      "avg_exposure": 0.8001900231086828,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.060281331817488,
+      "cagr": 0.03702509970037671,
+      "max_drawdown": -0.4057602293840531,
+      "sharpe": 0.3260878714031034,
+      "avg_exposure": 0.42817168063894673,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.429293892796978,
+      "cagr": 0.04565430257456593,
+      "max_drawdown": -0.5238085410964317,
+      "sharpe": 0.3283741525021139,
+      "avg_exposure": 0.5821419810701155,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.6629339570394763,
+      "cagr": 0.050494910626150524,
+      "max_drawdown": -0.6029588845130185,
+      "sharpe": 0.32979596598832794,
+      "avg_exposure": 0.699754007111137,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.8088490693695083,
+      "cagr": 0.05331728793097956,
+      "max_drawdown": -0.7050438388158904,
+      "sharpe": 0.3388275373295217,
+      "avg_exposure": 0.5821419810701155,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SLV__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.5479176083510406,
+      "cagr": 0.04816468903837845,
+      "max_drawdown": -0.7833602698584036,
+      "sharpe": 0.31388718103090435,
+      "avg_exposure": 0.6997540071112616,
+      "symbols": [
+        "SLV"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.990804652674916,
+      "cagr": 0.10274828357143062,
+      "max_drawdown": -0.551894372777572,
+      "sharpe": 0.5986300451743873,
+      "avg_exposure": 1.0,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.09713445295760503,
+      "cagr": 0.004673418850710709,
+      "max_drawdown": -0.4589143631696796,
+      "sharpe": 0.09647612631359866,
+      "avg_exposure": 0.132407759566479,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 2.456076011673521,
+      "cagr": 0.06436017967038854,
+      "max_drawdown": -0.3719268713219619,
+      "sharpe": 0.6004146652375333,
+      "avg_exposure": 0.6008598199219048,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 3.9767394510253844,
+      "cagr": 0.08406065882734848,
+      "max_drawdown": -0.4679355120049241,
+      "sharpe": 0.5994967156861524,
+      "avg_exposure": 0.8005266741099883,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.33819268685001447,
+      "cagr": 0.014760117174536624,
+      "max_drawdown": -0.09358419150832009,
+      "sharpe": 0.602608233513236,
+      "avg_exposure": 0.13240775956650813,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 4.78021047572277,
+      "cagr": 0.09225178962864833,
+      "max_drawdown": -0.5055668053835918,
+      "sharpe": 0.5991155377553565,
+      "avg_exposure": 0.8865983897546088,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.016400617253783,
+      "cagr": 0.09445414178171974,
+      "max_drawdown": -0.5154615859747376,
+      "sharpe": 0.5990135531653594,
+      "avg_exposure": 0.9100884238759752,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.235767712886388,
+      "cagr": 0.09642728077388285,
+      "max_drawdown": -0.31251690320758796,
+      "sharpe": 0.6947299456097412,
+      "avg_exposure": 0.8865983897545908,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "SPY__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 5.206579010580149,
+      "cagr": 0.09616857516088961,
+      "max_drawdown": -0.31251690320758785,
+      "sharpe": 0.6746056730623243,
+      "avg_exposure": 0.910088423875966,
+      "symbols": [
+        "SPY"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__BH",
+      "label": "Buy & Hold",
+      "kind": "BH",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.646861808865361,
+      "cagr": -0.05100614961659855,
+      "max_drawdown": -0.9818692538851105,
+      "sharpe": 0.051159364527852316,
+      "avg_exposure": 0.9999999999999997,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__CONTRA2",
+      "label": "Contra 2.0",
+      "kind": "CONTRA2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.7403992318202166,
+      "cagr": -0.06558049111417275,
+      "max_drawdown": -0.9063184185248838,
+      "sharpe": -0.17960249040265377,
+      "avg_exposure": 0.3369299335881384,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__FIX60",
+      "label": "Fixed 60/40",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.18279576553833787,
+      "cagr": -0.01010170809213784,
+      "max_drawdown": -0.8750182900478026,
+      "sharpe": 0.06580925822944829,
+      "avg_exposure": 0.5991964787781576,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__FIX80",
+      "label": "Fixed 80/20",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.416972301761377,
+      "cagr": -0.026770893585244093,
+      "max_drawdown": -0.9490227013119888,
+      "sharpe": 0.05906346443411793,
+      "avg_exposure": 0.7992166407916309,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__FIXMATCH_CONTRA2",
+      "label": "Fixed Match Contra 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.027083108280030688,
+      "cagr": 0.0013449578091579983,
+      "max_drawdown": -0.6564842334916321,
+      "sharpe": 0.07307697645838739,
+      "avg_exposure": 0.3369299335881384,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__FIXMATCH_TREND2",
+      "label": "Fixed Match Trend 2.0",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.2632300932591418,
+      "cagr": -0.015246992165280582,
+      "max_drawdown": -0.9080759147171596,
+      "sharpe": 0.06352053973224797,
+      "avg_exposure": 0.6707550204873612,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__FIXMATCH_TREND25",
+      "label": "Fixed Match Trend 2.5",
+      "kind": "FIX",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": -0.34879828525579415,
+      "cagr": -0.02134273348542548,
+      "max_drawdown": -0.9335435751404092,
+      "sharpe": 0.061076656520752975,
+      "avg_exposure": 0.742811348128051,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__TREND2",
+      "label": "Trend 2.0",
+      "kind": "TREND2",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 1.1155005204761257,
+      "cagr": 0.038405546506555144,
+      "max_drawdown": -0.7451503455426449,
+      "sharpe": 0.2773493932624964,
+      "avg_exposure": 0.6707550204873614,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    },
+    {
+      "case_id": "USO__TREND25",
+      "label": "Trend 2.5",
+      "kind": "TREND25",
+      "start_date": "2007-01-03",
+      "end_date": "2026-11-20",
+      "currency": "USD",
+      "metric_basis": "FFN calc_stats() supplies total_return, cagr, daily_vol, daily_sharpe, daily_sortino, max_drawdown and calmar.",
+      "total_return": 0.9344104033490788,
+      "cagr": 0.03374225089271299,
+      "max_drawdown": -0.7814746740037113,
+      "sharpe": 0.2582406523418041,
+      "avg_exposure": 0.742811348128051,
+      "symbols": [
+        "USO"
+      ],
+      "run_key": "gold_trend_research/r01/20261129-0007"
+    }
+  ]
+}
