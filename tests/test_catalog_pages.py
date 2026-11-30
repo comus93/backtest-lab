@@ -20,6 +20,9 @@ def make_db(path):
     db.execute("ALTER TABLE runs ADD COLUMN finished_at TEXT")
     db.execute("ALTER TABLE runs ADD COLUMN archive_path TEXT")
     db.execute("UPDATE runs SET started_at='2026-11-29T04:22:25+00:00' WHERE run_pk=1")
+    db.execute("ALTER TABLE cases ADD COLUMN volatility REAL")
+    db.execute("ALTER TABLE cases ADD COLUMN calmar REAL")
+    db.execute("UPDATE cases SET volatility=0.12,calmar=0.33")
     db.commit();db.close()
 
 def test_export_only_explicit_completed_runs(tmp_path):
@@ -74,3 +77,17 @@ def test_execution_time_and_sort_controls(tmp_path):
     for field in ('execution_at','profile','registration_kind','status','cagr','sharpe','max_drawdown'):
         assert f'data-sort="{field}"' in html
     assert 'Asia/Seoul' in html and 'aria-sort' in html
+
+
+def test_case_table_prioritizes_stored_metrics(tmp_path):
+    p=tmp_path/'catalog.sqlite';make_db(p)
+    data=export_catalog(p,['s/r01/20261129-0005'])
+    assert data['cases'][0]['volatility']==.12
+    assert data['cases'][0]['calmar']==.33
+    assert 'metric_basis' not in data['cases'][0]
+    html=render_catalog(data,tmp_path)
+    head=html.split('<thead id="caseHead">')[1].split('</thead>')[0]
+    assert 'data-sort="metric_basis"' not in head
+    assert head.index('data-sort="cagr"') < head.index('data-sort="start_date"')
+    for key in ('execution_at','total_return','cagr','max_drawdown','sharpe','volatility','calmar','avg_exposure'):
+        assert f'data-sort="{key}"' in head

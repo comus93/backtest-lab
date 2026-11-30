@@ -55,8 +55,8 @@ def export_catalog(db_path, run_keys):
             asset_map = {}
             for a in db.execute("SELECT case_pk,symbol FROM case_assets WHERE run_pk=? AND role='trade' ORDER BY symbol", (pk,)):
                 asset_map.setdefault(a["case_pk"], set()).add(a["symbol"])
-            for c in db.execute("""SELECT case_pk,case_id,label,kind,start_date,end_date,currency,metric_basis,
-                        total_return,cagr,max_drawdown,sharpe,avg_exposure
+            for c in db.execute("""SELECT case_pk,case_id,label,kind,start_date,end_date,currency,
+                        total_return,cagr,max_drawdown,sharpe,volatility,calmar,avg_exposure
                         FROM cases WHERE run_pk=? ORDER BY case_id""", (pk,)):
                 row = dict(c); row["symbols"] = sorted(asset_map.get(row.pop("case_pk"), []))
                 row["run_key"] = key
