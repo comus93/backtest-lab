@@ -190,10 +190,12 @@ CREATE TABLE verification(
 - source_files/verification: 출처와 hash 및 검증 요약. 기존 원본 자체를 DB에 blob으로 중복 보관하지 않는다. 검증 결과는 실제 실행/비교 근거.
 - 파생: 일별 drawdown, P&L, 상대성과, rolling 수익률은 결정적 분석 모듈에서 계산. Reporting은 결과 소비만. 거래별 P&L은 기존 대응/청산 규칙 유지. 상대성과 전체 시계열 CSV의 영구 중복 저장 금지.
 
-### 전략 확장: PSAR 예
+### 전략 확장: 기술 지표 메서드 우선 (2026-12-01)
+
+기술 지표의 기본 관리 대상은 **계산 메서드 및 재현 조건**이며, 계산된 전체 시계열은 영구 저장하지 않는다. 기존 schema v3의 선택적 지표 메타데이터 테이블 두 개를 재사용한다. 기존 Run은 변경하지 않는다.
 
 ```sql
--- Optional typed extension, created only when required.
+-- Optional method/series metadata, created only when required.
 CREATE TABLE indicator_series(
  series_pk INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE,
  asset_pk INTEGER NOT NULL, indicator_name TEXT NOT NULL,
@@ -208,16 +210,15 @@ CREATE TABLE case_indicator_series(
  FOREIGN KEY(case_pk) REFERENCES cases(case_pk),
  FOREIGN KEY(series_pk) REFERENCES indicator_series(series_pk)
 ) WITHOUT ROWID;
-CREATE TABLE psar_indicators(
- series_pk INTEGER NOT NULL, timestamp TEXT NOT NULL,
- psar_value REAL, direction TEXT, current_len INTEGER,
- previous_opposite_len INTEGER, entry_eligible INTEGER CHECK(entry_eligible IN (0,1)),
- PRIMARY KEY(series_pk,timestamp),
- FOREIGN KEY(series_pk) REFERENCES indicator_series(series_pk)
-) WITHOUT ROWID;
 ```
 
-PSAR의 방향·기간·진입 가능 여부는 실제 계산 결과 보존; action/bias_note는 decisions/details_json. 동일 입력 내용/가격 기준/파라미터/알고리즘 버전/계산 범위/warm-up이 모두 같을 때만 fingerprint로 시리즈 공유. 포트폴리오 상태에 종속된 entry_eligible 등은 공유 시리즈가 아닌 Case별 decisions에 보존. 동일성 미확인 시 공유 금지. 실제 필요한 전략에만 확장 테이블 생성. 기타 전략도 반복적으로 사용하는 지표는 typed 확장 테이블, 드문 상세 판단 근거는 JSON. 모든 전략의 지표를 공통 핵심 테이블에 추가하거나 범용 EAV로 강제하지 않는다. PSAR Golden Master는 long-only 보고서이며 일반 전략의 QLD/PSQ 지원과 구분한다. PSAR는 모델 수용성·회귀 테스트 reference이며 기존 Golden Master 재실행/수정은 필수 범위 아님.
+- indicator_name은 등록된 안정적인 계산 메서드 식별자, parameters_json은 정규화된 실제 파라미터(입력 필드/초기화 정책 포함), algorithm_version은 실제 구현 버전/해시를 식별한다. 계산 함수 자체는 Python 소스에서 관리하며 DB에 실행 코드를 넣지 않는다. 허용된 메서드 레지스트리에서만 해석하고 동적 eval 금지.
+- input_hash, asset_pk, 가격 기준, warmup_start, calculation_start/end, 실제 코드 및 의존성 버전/해시는 해당 Run의 immutable input_prices, run_metadata/source_files와 연결한다. 미커밋 소스도 재현 가능한 정확한 버전을 보존한다. fingerprint는 이 조건의 정규화된 해시이며 하나라도 다르면 공유하지 않는다.
+- 실행과 host-side 분석/표시 준비는 동일한 메서드를 호출한다. 검증 시 원래 실행에서 사용한 지표/신호와 재현값의 일치(날짜, 결측, 수치, 방향/확정 블록 등)를 확인하고 결과 fingerprint/검증 요약을 보존한다. 메서드/원본/버전 불일치 시 실패를 명시하고 다른 값으로 조용히 대체하지 않는다.
+- SMA, Line Break, PSAR 등은 원칙적으로 계산값 테이블 없이 지원한다. 페이지 생성 시 동일 fingerprint당 한 번 계산해 메모리에서 공유하고 필요한 표시 데이터만 HTML에 포함한다. 브라우저나 공통 renderer가 투자 지표/전략/성과를 재계산하지 않는다. 확대/접기/전략 전환은 기존 데이터만 사용한다.
+- 포트폴리오 상태에 의존하는 실제 판단/주문/체결/성과는 기존 decisions, decision_targets, fills, case_state 등 권위 있는 결과로 보존한다. 지표 재생은 이를 변경하거나 대체하지 않는다. 단순 지표 값 반복 저장이나 신규 EAV/VIEW 금지.
+- 예외적으로 재현 불가능한 외부 입력 또는 실측 성능상 필요한 지표 값 보존은 GPT/사용자 사전 승인 후 typed 확장 테이블로 정의한다. 기존 PSAR typed 예시의 일률적 저장 요구를 본 메서드 우선 정책으로 대체한다. 과거 PSAR Golden Master 및 기존 아카이브는 불변.
+
 
 ## 6. stock.db 연동 계약
 

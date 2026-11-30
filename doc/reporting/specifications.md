@@ -2,6 +2,8 @@
 
 ## Current authoritative contract: composable renderer (v2)
 
+> 2026-12-01: 신규 FULL에 대한 [Framework Reporting Baseline V3](spec-reporting-baseline-v3.md) 및 [DB 메서드 우선 정책](../database/specifications.md)을 우선 적용한다. 지표 값은 host-side 준비 단계에서 실행과 동일한 메서드/입력/버전으로 재현할 수 있다. renderer/browser의 독립 계산 금지는 유지한다.
+
 Effective 2026-11-27, the user designated the layer-based Bokeh ChartComposer as the canonical renderer for new backtest-lab experiments. Gold Trend Research is the first consumer; Multi-Asset Weekly SMA is the second active consumer. PSAR-specific ReportData/ReportConfig, charts.py and render_report are deprecated for new work, retained for historical reproduction and existing URLs. Older requirements below describe legacy reports, not restrictions on v2.
 
 ### Canonical chart contract
