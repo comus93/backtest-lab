@@ -2,7 +2,9 @@
 
 ## 0. Active specification delta
 
-- [연구 실행 및 Reporting Baseline V3 (2026-11-30)](reporting/spec-reporting-baseline-v3.md): 사용자 리뷰에서 합의된 신규 FULL 연구/Reporting 요구사항 및 독립 완료 검증 기준. 구현/승격은 별도 승인. 기존 Core, DB, Reporting, 전략 명세를 상속하며 명시된 변경사항만 후속 구현에 적용한다.
+- **공통 Framework**: [Framework Reporting Baseline V3 (2026-11-30)](reporting/spec-reporting-baseline-v3.md). 전략 독립적인 실행/분석/Reporting 요건 및 완료 검증 기준. 기존 Core, DB, Reporting 계약 상속.
+- **개별 연구 (별도 명세)**: [Momentum Trend r01 carry-over](strategies/spec-momentum-carryover.md). 전략 집합, 연구 데이터/기간, 비교 조건 및 연구별 미확정 사항. Framework 요건과 분리하여 관리한다.
+- 명세 기록은 구현/실행/승격 승인이 아니다.
 
 
 ## 1. Scope

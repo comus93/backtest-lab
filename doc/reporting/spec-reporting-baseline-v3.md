@@ -1,17 +1,17 @@
-# Spec Delta: Backtest-Lab 연구 실행 및 Reporting Baseline V3
+# Spec Delta: Backtest-Lab Framework Reporting Baseline V3
 
 - 작성일: 2026-11-30
 - 상태: 명세 검토용 (합의된 요건 기록, 구현/승격 미승인)
-- 적용 대상: 신규 FULL Reporting 및 Momentum Trend 후속 검증 Run
-- 기존 계약: [Core](../specifications.md), [Reporting v2](specifications.md), [Reporting Architecture](architecture.md), [DB Baseline v2 rev 2.1](../database/specifications.md), [Run Output Contract](../run-output-contract.md), [Trend Research r01](../strategies/20261127-gold-trend-research-r01.md)
-- 검증 참조: Trend Research r01 20261128-0002 및 20261129-0003, 신규 후보 20261130-0001. 과거 Run 및 공개 URL은 불변.
+- 적용 대상: Backtest-Lab 공통 실행/분석/Reporting 계약. 신규 FULL 리포트의 필수 기능과 LITE에서 해당되는 기능을 정의한다. 개별 연구의 전략 집합, 파라미터, 자산, 기간, 검증 표본은 전략 명세 소관.
+- 기존 계약: [Core](../specifications.md), [Reporting v2](specifications.md), [Reporting Architecture](architecture.md), [DB Baseline v2 rev 2.1](../database/specifications.md), [Run Output Contract](../run-output-contract.md)
+- 회귀 참조: 기존 R01과 PSAR Golden Master. 구체적인 연구 검증 대상은 [별도 전략 Delta](../strategies/spec-momentum-carryover.md)에 정의한다. 과거 Run 및 공개 URL은 불변.
 - 본 문서는 구현 완료 선언이 아니다. 승인된 변경 범위는 본 Delta를 따르며, 변경하지 않는 부분은 기존 명세를 상속한다. 구현/검증 후 공통 명세에 통합하고 Delta 상태를 implemented로 변경한다.
 
 ## 1. Objective
 
 개인 투자 연구자가 동일 자산의 여러 전략을 비교하고 매수/매도, 수익, 위험, 투자 비중, 취약 구간을 직접 확인한다. DB 재구성으로 기존 필수 Reporting 기능이 사라지는 회귀를 방지한다. 데이터 저장 모델의 변경과 사용자 기능의 변경은 별개다. DB 검증 PASS는 Reporting 검증 PASS를 뜻하지 않는다.
 
-성공은 기존 R01의 유용한 분석/시각화 기능을 계승하고, schema v3에서 이진 매매와 부분 매매를 동일한 공통 Reporting 계약으로 지원하는 것이다. 신규 투자 알고리즘 개발이나 DB 재설계가 목적은 아니다.
+성공은 기존 R01의 유용한 분석/시각화 기능을 계승하고, schema v3에서 이진 매매와 부분 매매를 동일한 공통 Reporting 계약으로 지원하는 것이다. 신규 투자 알고리즘 개발이나 DB 재설계가 목적은 아니다. 프레임워크는 전략/자산/기간/파라미터를 하드코딩하지 않으며 연구별 계약을 입력으로 받는다.
 
 ### 책임 경계
 
@@ -75,20 +75,22 @@ FFN, Runtime, 데이터 원천의 정의를 바꾸지 않는다. SQL은 read-onl
 
 ## 6. Functional Requirements
 
-### 6.1 연구 실행 및 분석
+### 6.1 공통 실행 및 분석 계약
+
+아래 EX ID는 기존 Delta의 추적성을 유지하기 위해 보존하되, 개별 연구의 구체적인 전략 선정과 실행 조건은 별도 전략 Delta로 이동한다.
 
 | ID | 필수 요건 |
 |---|---|
-| EX-01 | 공개 연구 전략 7개: Buy & Hold, Trend 2.0 (2/2), Trend 2.5 (2.5/2), Fixed 80/20, Equal Exposure (Trend 2.0), SMA105 LONG, 3LB LineBreak Long/Cash. 동일 자산별 독립 Case. |
-| EX-02 | Fixed 60/40 및 Fixed Match Trend 2.5는 향후 연구 실행 대상에서 탈락(단순 숨김 아님). 기존 Run/Case/성과/URL 삭제 금지. 비공개 Contrarian 계열의 향후 제외 여부는 미결정. |
-| EX-03 | Equal Exposure (Trend 2.0)는 기존 FIXMATCH_TREND2의 표시 명칭 변경. 전체 표본의 Trend 2.0 실제 평균 투자 비중과 일치하도록 고정 목표 비중을 보정한 월별 리밸런싱 사후 비교군. 실전 전략으로 오인하지 않도록 ex-post 표기 및 실제 보정 목표/평균 비중 제공. |
-| EX-04 | 기존 SMA105 Long/Cash와 3LB Long/Cash의 신호·매매 로직을 재사용한다. SMA105는 실제 105 거래일 Close; 3LB는 확정 Close 블록 및 3선 반전. 신호일 이후 다음 적격 거래일 Close 체결. 기존 동률/무변화/초기화 규칙 유지. 역방향 전략 신규 도입 금지. |
-| EX-05 | 후속 신규 Run에서 후보 0001의 동일 입력/활성기간(2007-01-03~2026-11-20, 자산별 실제 커버리지 확인), 공통 수수료/슬리피지 및 자본을 우선 유지. 현재 concept_engine의 fee_rate=.00015, slippage_bps=3.5 (합산 편도 5bps). 월별 Trend 초기 목표 60%, 기존 월별 당일 Close 체결 가정 유지. SMA/3LB의 다음 거래일 규칙과 차이를 명시. 과거 R01 10년 수익률을 신규 20년 성과로 복사하지 않는다. |
-| EX-06 | SMA/3LB에 필요한 시작일 이전 데이터의 충분성 및 동일 가격 기준 검증. 부족할 경우 조용히 기간 축소, 미래 데이터 사용, 임의 source 혼합 금지. 정확한 warm-up 출처/범위와 분석기간 적용 방식은 승인 필요. |
-| EX-07 | 표준 schema v3에 실제 재실행 결과 직접 기록. case_state, asset_holdings, decisions/targets, fills, 공통 OHLC 및 필요한 typed indicator series 활용. 기존 스키마 확장 계약 검토 후 부족하면 설계 승인 요청. raw CSV 이관 또는 기존 DB 덮어쓰기 금지. |
-| EX-08 | FFN 성과 정의를 유지한다. 주요 비교 통계(필수 Summary 컬럼, Calmar/Sortino 및 선별 FFN 통계)는 분석 단계에서 산출·보존. 실제 연도별 수익률과 기간/부분연도 명시. P&L은 비용 포함 검증값으로 공급. |
-| EX-09 | 전량 진입/청산의 Trade P&L은 실제 완료된 포지션의 순손익/수익률; 미청산의 실현 손익 생성 금지. 부분 매매 및 B&H는 Monthly Portfolio P&L(월별 NAV 손익, 실현·미실현 포함; 외부 현금흐름 있다면 분리/조정). 월별 금액 합계는 검증된 전체 순손익과 일치해야 한다. |
-| EX-10 | 기존 HWM_RELATIVE 및 ROLLING_RETURN, regime E01~E10 계산/보존 계약 유지. HWM은 B&H 대비 상대성과 고점→저점→회복 기준 최악 3개; Rolling은 21/63/126/252 거래일별 음의 상대수익률 최악 3개(기존 비중복 규칙 유지). |
+| EX-01 | 연구별 명세에서 지정한 전략, 자산, 파라미터, 실행기간 및 Case를 실행하고 식별할 수 있어야 한다. 프레임워크는 특정 전략 집합이나 자산 수를 강제하지 않는다. |
+| EX-02 | 신규 실행 대상의 추가/제외와 과거 Run의 보존은 별개다. 과거 Run/Case/성과/URL을 변경하거나 삭제하지 않는다. |
+| EX-03 | 전략 및 비교군 메타데이터를 명시적으로 전달한다. 사후 보정된 비교군은 ex-post로 구분하고 보정 기준 및 실제 노출을 제공할 수 있어야 한다. |
+| EX-04 | 기존 Strategy 인터페이스와 Runtime을 재사용한다. 신호 시점과 체결 시점을 분리하고 해당 전략 명세의 실행 규칙을 보존한다. 특정 알고리즘이나 체결 규칙을 프레임워크에 강제하지 않는다. |
+| EX-05 | 입력, 실행기간, 초기 자본, 비용 및 체결 가정은 연구별 명세에 따라 기록한다. 비교군 간 동일 조건 또는 차이와 근거를 명시한다. 다른 기간의 기존 성과를 복사하지 않는다. |
+| EX-06 | 전략이 요구하는 warm-up 및 데이터 커버리지/가격 기준을 검증한다. 부족할 경우 명시적 실패/제약 보고. 무단 기간 축소, 미래 데이터 사용, 임의 source 혼합 금지. 특정 warm-up 기간/출처는 연구별 명세 소관이다. |
+| EX-07 | FULL은 표준 schema v3에 실제 실행 결과 직접 기록. case_state, asset_holdings, decisions/targets, fills, 공통 OHLC 및 필요한 typed indicator series 활용. 기존 스키마 확장 계약 검토 후 부족하면 설계 승인 요청. 기존 DB 덮어쓰기 금지. |
+| EX-08 | FFN 성과 정의 유지. 필수 Summary, 선별 FFN 통계, 연도별 수익률/부분기간 및 비용 포함 P&L을 분석 단계에서 산출·보존한다. |
+| EX-09 | 전량 진입/청산의 Trade P&L은 실제 완료된 포지션 순손익/수익률; 미청산의 실현 손익 생성 금지. 부분 매매 및 B&H는 Monthly Portfolio P&L(월별 NAV 손익, 실현·미실현 포함; 외부 현금흐름 분리/조정). 월별 금액 합계는 검증된 전체 순손익과 일치해야 한다. |
+| EX-10 | 연구가 요구하는 benchmark/underperformance/regime 분석 계약을 지원한다. 방법, window, 순위, 기간, 기준 및 계산 결과는 해당 연구 명세에서 정의하고 분석 단계에서 보존한다. Reporting에서 재랭킹하지 않는다. |
 
 ### 6.2 공통 Reporting: 필수 화면 순서 및 표시 정책
 
@@ -113,40 +115,40 @@ FFN, Runtime, 데이터 원천의 정의를 바꾸지 않는다. SQL은 read-onl
 |---|---|
 | RPT-01 | Performance Summary 최상단. 전략, start_date, end_date, total_return, cagr, volatility, sharpe, max_drawdown, avg_monthly_turnover, avg_exposure 필수. Calmar/Sortino 추가 제안. 저장된 FFN/분석값과 단위 유지, 비교 가능성 및 부분기간 명시. 전략 행 클릭 선택 연동 및 정렬은 권장. |
 | RPT-02 | PC 상단 동일 행: 전략 드롭다운 약 25%, 선택 전략 Description 약 65~70%, 오른쪽 소형 Full Period 버튼(유동 폭, 높이 정렬). 모바일은 자연스러운 줄바꿈, 화면 넘침 금지. Full Period는 전체 X 범위 복원, 선택 전략 및 표시 상태 유지. |
-| RPT-03 | Description은 선택 전략 로직/핵심 파라미터/체결 가정 및 비교군 의미를 사람이 이해할 수 있게 표시. 전략 메타데이터에서 공급하고 선택 시 갱신. Equal Exposure는 실제 해당 자산 목표 및 평균 비중과 사후 비교 목적을 표기. |
+| RPT-03 | Description은 선택 전략 로직/핵심 파라미터/체결 가정 및 비교군 의미를 사람이 이해할 수 있게 표시. 전략 메타데이터에서 공급하고 선택 시 갱신. 사후 노출 일치 비교군은 실제 해당 자산 목표/평균 비중과 사후 비교 목적을 표기. |
 | RPT-04 | Actual Fills에서 실제 Close line 및 실제 OHLC candle 선택. OHLC 없으면 candle 비활성/설명, 합성 OHLC 금지. 전환 시 선택 전략, 실제 fill, holding, overlay, X 범위 유지. |
 | RPT-05 | 매매 타점은 실제 체결 시점/가격, START(0→보유) 큰 매수 ▲, EXIT(보유→0) 큰 매도 ▼. ADD/PARTIAL 작은 삼각형. 별도 마름모/사각형으로 대체하지 않는다. 한 체결을 중복 glyph로 표현하지 않는다. OPEN은 가짜 청산으로 표시하지 않는다. |
 | RPT-06 | 전량 매매 전략에서만 실제 START→EXIT 구간 연결, 가격 상승/하락/보합 색상 구분. OPEN은 마지막 관측일까지 구분된 선 허용, 가짜 매도 금지. 부분 매매 전략은 전체 보유기간 및 구간 연결선을 생략하되 실제 타점은 유지. 거래 유형은 전략 메타데이터로 구분. 같은 날 체결 순서, 재진입 및 sparse holdings 의미 보존. |
-| RPT-07 | 기술 지표 Overlay는 Actual Fills에 조합한다. SMA105 LONG 선택 시 실제 SMA105 기본 표시, 다른 전략에서도 사용자가 독립적으로 켜고 끌 수 있음. 가격과 동일 단위만 overlay. 얇은 선/저채도 브라운·퍼플 공통 팔레트 사용. 값은 실행/분석에서 공급, Reporting에서 재계산 금지. |
-| RPT-08 | 대체 차트는 Actual Fills 바로 아래, 기본 접힘, 해당 데이터가 있을 때만 제공. 이번에는 실제 3LB 블록을 검증한다. 확정 블록의 실제 날짜, 마지막 확정 Close 점선 연결, 공통 X 축, 별도 단위. 가짜 블록/미래 가격/시간 압축 금지. 투영한 타점은 실제 fill과 구분. |
+| RPT-07 | 기술 지표 Overlay는 Actual Fills에 조합한다. 선택 전략이 사용하는 지표는 기본 표시하도록 메타데이터로 정의하고, 다른 전략에서도 제공된 참고 지표를 독립적으로 켜고 끌 수 있다. 가격과 동일 단위만 overlay; 다른 단위는 별도 접을 수 있는 패널. 얇은 선/저채도 브라운·퍼플 공통 팔레트. 값은 실행/분석에서 공급, Reporting에서 재계산 금지. |
+| RPT-08 | 대체 차트는 Actual Fills 바로 아래, 기본 접힘, 해당 데이터가 있을 때만 제공. Line Break 등은 확정 블록의 실제 날짜, 마지막 확정 Close 점선 연결, 공통 X 축, 별도 단위. 가짜 블록/미래 가격/시간 압축 금지. 투영한 타점은 실제 fill과 구분. 구체적인 대체 차트 유형은 연구별 메타데이터로 제공. |
 | RPT-09 | Actual Fills 이외 각 차트는 접기/펼치기 지원. 접어도 다른 차트와 전체 화면 스크롤 유지. 다시 펼쳐도 선택 전략/공유 X 범위 보존. 기술 지표 및 가격 표현 전환도 X 범위 유지. |
-| RPT-10 | Cumulative Return (%)는 기존 canonical performance_index의 초기 기준 대비 % 표현(초기 100이면 index-100). DB index 유지, 중복 성과 index 생성/저장 금지. B&H와 선택 전략을 한 차트에 표시; 동일 전략 중복 금지. Equal Exposure 비교선은 기존 대응 관계 유지 시 명확하게 구분. |
+| RPT-10 | Cumulative Return (%)는 기존 canonical performance_index의 초기 기준 대비 % 표현(초기 100이면 index-100). DB index 유지, 중복 성과 index 생성/저장 금지. B&H 등 지정 기준 전략과 선택 전략을 한 차트에 표시; 동일 전략 중복 금지. 추가 비교군은 연구별 대응 관계가 있을 때 명확히 구분. |
 | RPT-11 | Relative Performance는 B&H 대비 성장 비율, 기본 접힘. 용량 문제 시 필수 차트/테이블보다 먼저 제거. Relative Drawdown 차트는 HTML/glyph/payload에서 제외(이벤트 계산은 유지). |
 | RPT-12 | P&L은 필수 차트. 전량 매매는 Trade P&L(청산 날짜에 비용 포함 순수익률/손익 hover), 부분 매매/B&H는 Monthly Portfolio P&L(월말/실제 마지막 관측, 순손익 및 수익률). 선택에 따라 명칭/hover/데이터 전환, 0 기준 및 양/음 구분. 월별 수익률 테이블의 삭제와 무관. |
 | RPT-13 | MDD 차트 명칭은 MDD(Absolute 접두사 없음). 실제 시계열은 각 전략의 누적 고점 대비 drawdown %, 0 기준. 선택 전략은 기존 R01 저채도 붉은 선/면적, B&H는 저채도 비교선. 각 MDD 수치 표기, 동일 전략 중복 금지. 상대 낙폭과 혼합하지 않음. |
-| RPT-14 | Strategy Exposure (%)는 동일 선택 전략의 실제 투자 비중 및 목표 투자 비중. Actual/Target 범례, 목표 미정의는 NULL/미표시, 0으로 대체 금지. 현재 long/cash 0~100% 축; 향후 레버리지 시 별도 승인된 범위 지원. |
+| RPT-14 | Strategy Exposure (%)는 동일 선택 전략의 실제 투자 비중 및 목표 투자 비중. Actual/Target 범례, 목표 미정의는 NULL/미표시, 0으로 대체 금지. 비레버리지 long/cash 0~100% 축; 다른 유형은 해당 연구의 승인된 실제 범위 및 단위 지원. |
 | RPT-15 | Annual Returns 전략×연도 비교 매트릭스, 실제 연도별 결과와 부분기간 표기. Monthly Returns 테이블은 신규 HTML에서 제외, 원본 분석 산출물/Monthly P&L은 보존. |
 | RPT-16 | FFN Comparison Summary: ffn.GroupStats 통계 기반 선별 비교표. 예: Total Return, CAGR, MDD, Daily Sharpe, Sortino, Calmar, best/worst month/year, 평균 drawdown 기간, winning year %. Raw FFN 전체 덤프는 HTML 필수 아님. 사용 가능한 통계만 정확히 표시(결측은 —); 신규 분석에서 필요한 값 보존. |
-| RPT-17 | Ranking Method/Window 필터는 Underperformance Events 테이블 바로 위. HWM_RELATIVE=상대 낙폭, ROLLING_RETURN=기간별 상대수익률. Window는 Rolling에서만 유효(21/63/126/252 거래일, 약 1/3/6/12개월). HWM에서 숨김/비활성 및 stale window 무효화. 필터 즉시 테이블에 반영. 행 선택 시 해당 Case 및 공통 X 범위를 정확히 변경. Regime 필터/차트 선택과 혼동하지 않도록 명시. |
-| RPT-18 | Parent Run Comparison은 이전 20261127-0008 Close-only 대비 새 adjusted OHLC 재실행의 성과차(누적수익/CAGR/Sharpe/MDD) 검증 자료였다. 일반 상세 화면에서 제외하고 lineage/verification에 보존. |
-| RPT-19 | 모든 차트 실제 날짜 공유, 각자 날짜 눈금과 독립 viewport Y auto-fit(Exposure 명시 범위 예외), pan/wheel/box zoom/reset, 선택 Case만 체결/holding/지표/성과 데이터 표시. 24px 수준 스크롤 여백 및 모바일 화면 가로 overflow 방지(표 내부 가로 스크롤 허용). |
+| RPT-17 | Ranking Method/Window 필터는 Underperformance Events 테이블 바로 위. 방법은 사용자 친화적 명칭과 설명, window는 해당 방법이 요구할 때만 표시/활성화. HWM_RELATIVE는 상대 낙폭, ROLLING_RETURN은 기간별 상대수익률; HWM에서 stale window 무효화. 선택 가능한 기간은 연구의 저장 결과/메타데이터를 따른다. 필터 즉시 테이블에 반영, 행 선택 시 해당 Case 및 공통 X 범위 정확히 변경. Regime 필터/차트 선택과 혼동 금지. |
+| RPT-18 | Parent Run Comparison은 입력/실행 변경에 대한 성과차 검증 자료로 분류한다. 일반 상세 화면에서 제외하고 lineage/verification에 보존. 구체적인 비교 대상과 지표는 해당 연구 명세에서 정의. |
+| RPT-19 | 모든 차트 실제 날짜 공유, 각자 날짜 눈금과 독립 viewport Y auto-fit(Exposure 명시 범위 예외), pan/wheel/box zoom/reset, 선택 Case의 체결/holding/기술 지표 기본값 및 성과 데이터 표시(명시적으로 켠 참고 지표/비교군 허용). 24px 수준 스크롤 여백 및 모바일 화면 가로 overflow 방지(표 내부 가로 스크롤 허용). |
 | RPT-20 | HTML standalone, 공통 가격/시계열 및 Bokeh 데이터 소스 중복 최소화. 접기는 용량 축소를 의미하지 않는다. relative 계열 차트 제거가 필요할 때 우선하고 필수 Summary/P&L/MDD/Annual/FFN을 임의로 삭제하지 않는다. 실제 HTML 크기 비교 및 중복 조사 결과 보고. |
 | RPT-21 | 기존 Catalog의 실행일시(KST, 실제 시각 출처/미확인 명시), profile/registration/status, 정렬/필터, Case 주요 성과, 실제 Run 링크 및 legacy 등록을 유지. 새 Run은 검토와 공식 승격을 구분한다. 공개 HTML만 게시하며 원본 SQLite/민감 로컬 경로/RAW 파일 업로드 금지. |
 
 ## 7. Testing Strategy
 
-기존 테스트 프레임워크 pytest를 유지. 신규 기능은 실패 테스트 → 최소 구현 → 리팩토링. 기존 PSAR Golden Master, 기존 SMA/3LB와 R01 결과 및 링크 불변성을 회귀 테스트한다. 전체 테스트와 영향 범위 테스트 모두 기록하되 중복 실행 수를 합산하지 않는다. 기존 OPT01~08 및 schema 검증은 Reporting 테스트와 별개로 유지한다.
+기존 테스트 프레임워크 pytest를 유지. 신규 기능은 실패 테스트 → 최소 구현 → 리팩토링. 기존 PSAR Golden Master, 기존 R01 결과 및 링크 불변성을 회귀 테스트한다. 대표적인 full-rotation/부분 매매/indicator/alternative chart 표본은 연구별 검증 명세에서 지정한다. 전체 테스트와 영향 범위 테스트 모두 기록하되 중복 실행 수를 합산하지 않는다. 기존 OPT01~08 및 schema 검증은 Reporting 테스트와 별개로 유지한다.
 
 | 검증 ID | 검증 대상 / 완료 조건 |
 |---|---|
-| AC-01 | EX-01~04: 후속 Run 공개 Case 목록과 제외 목록 정확, 기존 구현 대비 SMA/3LB 동일 입력/기간/비용 결과와 신호·체결 일치. 트렌드 등 유지 전략은 0001 대비 동일 입력/정책에서 성과 허용오차 abs+rel 1e-9. |
+| AC-01 | EX-01~04: 연구 명세와 실제 Case/전략/제외 목록 일치, 기존 로직 재사용 시 동일 입력/기간/비용 결과 및 신호·체결의 회귀 검증. 구체적인 비교 Run과 허용오차는 연구 명세에 정의. |
 | AC-02 | EX-05~07: input provenance/coverage, warm-up 충분성 및 미래 데이터 없음, schema/PK/FK/views/행수/zero holdings/OPT01~08/잔재 검사, 기존 Run hash 불변. 신규 실행 후 실제 신규 DB 기록. |
 | AC-03 | EX-08~10/RPT-01/12/15/16: stored FFN 및 연도별 수익/손익과 표시값 대조. 완료 Trade 수와 실현 P&L, OPEN 제외, 부분 매매 월별 손익 합계 대사, 요약의 필수 컬럼/단위 확인. |
-| AC-04 | RPT-02~04/07~09: desktop + 390px 실제 브라우저에서 전략 변경, Description 갱신, line/candle, SMA on/off, 3LB 접기/펼치기, 모든 보조 차트 접기/펼치기, Full Period 동작. 선택/X 범위 유지, 페이지 스크롤 및 plot Y 적응 확인. |
-| AC-05 | RPT-05~06: full-rotation SMA105/3LB에서 실제 START/EXIT 연결 및 색상, OPEN, same-day/reentry 확인. Trend/Fixed에서 모든 holding line 부재 및 작은 부분매매 마커/큰 START·EXIT 실제 체결 수 일치, 가짜 체결 없음. |
+| AC-04 | RPT-02~04/07~09: desktop + 390px 실제 브라우저에서 전략 변경, Description 갱신, line/candle, overlay on/off, 제공된 대체 차트와 모든 보조 차트 접기/펼치기, Full Period 동작. 선택/X 범위 유지, 페이지 스크롤 및 plot Y 적응 확인. |
+| AC-05 | RPT-05~06: full-rotation 표본에서 실제 START/EXIT 연결 및 색상, OPEN, same-day/reentry 확인. 부분 매매 표본에서 모든 holding line 부재 및 작은 부분매매 마커/큰 START·EXIT 실제 체결 수 일치, 가짜 체결 없음. 표본 전략은 연구 명세로 지정. |
 | AC-06 | RPT-10~14: B&H 대비 누적수익률 및 MDD 대조, 상대낙폭 renderer/payload 없음, 실제/목표 exposure/NULL 및 P&L 전환 확인. 그래프 선택 전략 정확 및 단위 확인. |
 | AC-07 | RPT-15~18: Annual/FFN 표시, Monthly Returns 및 Parent 비교 일반 화면 없음. 각 ranking/window 조합으로 테이블 내용 변화, HWM에서 window 영향 없음, 이벤트 선택 후 공유 X 및 Case 변경 검증. |
-| AC-08 | RPT-19~21: SPY/QQQ/GLD 검토용 HTML 실제 desktop/390px 테스트, 각 차트 날짜 및 독립 Y, 페이지 스크롤, console 오류 없음, 배포 파일 크기 및 중복 비교, Catalog 링크/정렬/시간/legacy 회귀. 다른 자산은 게시 범위 승인 후 확장. |
+| AC-08 | RPT-19~21: 연구 명세의 대표 검토용 HTML 실제 desktop/390px 테스트, 각 차트 날짜 및 독립 Y, 페이지 스크롤, console 오류 없음, 배포 파일 크기 및 중복 비교, Catalog 링크/정렬/시간/legacy 회귀. 특정 자산/게시 범위는 연구 명세 소관. |
 | AC-09 | 최종 검증표에 모든 EX/RPT 요건별 PASS/FAIL/NA, 자동화 테스트/실제 브라우저/DB 검증 근거, 누락/제약과 승인 기록. 필수 항목에 임의 NA 금지. DB 통과만으로 완료 선언 금지. |
 
 ## 8. Boundaries
@@ -160,7 +162,7 @@ FFN, Runtime, 데이터 원천의 정의를 바꾸지 않는다. SQL은 read-onl
 
 ### Ask First
 - DB DDL 변경, 전략 revision 증가, 신규 데이터 출처/가격 기준/warm-up 정책, 기존 신호/체결 로직·비용 변경.
-- 비공개 Contrarian 연구 제외, 게시 자산 확장, 신규 의존성/CI 변경, 필수 요건 삭제, 용량 제한으로 필수 기능이 불가능한 경우.
+- 연구 범위 또는 게시 범위 변경, 신규 의존성/CI 변경, 필수 요건 삭제, 용량 제한으로 필수 기능이 불가능한 경우.
 - 공식 Baseline 승격, 실제 실행/코드 변경 위임, 외부 영구 백업 또는 공개 배포.
 
 ### Never
@@ -175,20 +177,21 @@ AC-01~09 충족, 기존 필수 기능 누락 없음, 새 FULL Run의 실행/분�
 
 ## 10. Out of Scope (Deferred)
 
-- 새 투자 알고리즘, 레버리지, 추가 역추세/역방향 전략, 기타 지표(RSI/EMA/PSAR/Renko 등)의 실제 구현. 공통 확장 인터페이스만 고려.
+- 개별 투자 알고리즘, 전략 파라미터, 연구 대상 자산/기간, 신규 지표/레버리지 전략의 연구 결정. 프레임워크는 확장 인터페이스를 제공하며 실제 연구 구현은 전략 명세를 따른다.
 - Relative Drawdown HTML 제거 이외의 relative 데이터 중복/물리 최적화 및 추가 DB 개편.
 - Monthly Returns 전체 표/Raw FFN 전체 덤프/Parent Run Comparison 일반 화면 복원.
 - 외부 영구 저장소 도입, 기존 Run 마이그레이션, CI 개편, 새 작업 관리 시스템.
 
-## 11. Open Questions
+## 11. Open Questions (프레임워크)
 
 | ID | 미확정 사항 | 처리 |
 |---|---|---|
-| OQ-01 | 비공개 Contra 2.0 / Fixed Match Contra 2.0의 향후 연구 실행 제외 여부 | 임의 제외하지 않음. 공개 범위에서는 기존처럼 제외. |
-| OQ-02 | 2007년 활성 시작 전 SMA105/3LB warm-up 확보 방법, 자산별 가격 이력 부족 시 공정 비교 범위 | 입력 커버리지/가격 기준 조사 후 사용자 결정. 데이터 임의 혼합/기간 축소 금지. |
-| OQ-03 | 8개 연구 자산 전체에서 신규 전략 실행 가능 여부와 공개 확대 범위 | 기존 입력 자산군 유지 원칙, 공개 검증 SPY/QQQ/GLD 우선. |
 | OQ-04 | HTML 용량의 정량 상한 및 FFN 선별 통계 최종 컬럼 | 현행 페이지 크기/성능 측정 후 필요 시 협의. 필수 항목 유지. |
+
+전략 제외 여부(기존 OQ-01), warm-up 확보(기존 OQ-02), 자산별 실행/공개 범위(기존 OQ-03)는 개별 연구의 문제이므로 [전략 Delta](../strategies/spec-momentum-carryover.md)에서만 관리한다. 프레임워크 명세 승인 또는 공통 기능 완료 기준의 미확정 사항으로 분류하지 않는다.
 
 ## 12. 변경 추적
 
-2026-11-30 사용자 리뷰 UI-01~30 및 후속 수정: EX-01~07 (UI-07/08/21/22), RPT-02~03 (UI-03/06), RPT-05~06 (UI-04/05), RPT-04/07~09 (UI-09/15~20), RPT-10~14 (UI-10~14/24/25; Relative Drawdown 삭제가 최신 결정), RPT-01/15~18 (UI-01/02/23/26~29), RPT-20 (UI-30). 독립 패널 확장(가격과 다른 단위 지표)은 공통 ChartComposer 계약 상속. 기술 구현 계획과 task 분해는 이 문서에 포함하지 않는다.
+2026-11-30 사용자 리뷰 UI-01~30 및 후속 수정: EX-01~07 (공통 실행 계약; UI-07/08/21/22의 전략 선택은 별도 전략 Delta), RPT-02~03 (UI-03/06), RPT-05~06 (UI-04/05), RPT-04/07~09 (UI-09/15~20), RPT-10~14 (UI-10~14/24/25; Relative Drawdown 삭제가 최신 결정), RPT-01/15~18 (UI-01/02/23/26~29), RPT-20 (UI-30). 독립 패널 확장(가격과 다른 단위 지표)은 공통 ChartComposer 계약 상속. 기술 구현 계획과 task 분해는 이 문서에 포함하지 않는다.
+
+2026-11-30 분리 정정: 프레임워크 명세와 개별 전략 명세의 책임을 분리. 기존 전략 관련 요건과 OQ-01~03을 별도 전략 Delta로 이동하고, 공통 요건은 전략 독립적으로 유지했다.
