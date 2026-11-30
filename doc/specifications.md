@@ -1,5 +1,10 @@
 # Specifications
 
+## 0. Active specification delta
+
+- [연구 실행 및 Reporting Baseline V3 (2026-11-30)](reporting/spec-reporting-baseline-v3.md): 사용자 리뷰에서 합의된 신규 FULL 연구/Reporting 요구사항 및 독립 완료 검증 기준. 구현/승격은 별도 승인. 기존 Core, DB, Reporting, 전략 명세를 상속하며 명시된 변경사항만 후속 구현에 적용한다.
+
+
 ## 1. Scope
 
 v1은 자유로운 Python Strategy를 실행하고, Portfolio 회계 상태와 체결 기록을 유지하며, FFN 분석용 performance series를 생성하는 최소 백테스트 코어를 구현한다.
