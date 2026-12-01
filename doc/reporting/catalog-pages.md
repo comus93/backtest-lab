@@ -30,7 +30,7 @@ The research SQLite on MCSVR remains independent of Pages.
   one entry URL, `research/archive/<strategy_id>/<revision>/<run_id>/`.
   The Run entry `index.html` may itself contain charts, or link to multiple
   internal HTML files according to the research design (asset, parameter,
-  portfolio, etc.). The main Index exposes just one Open link.
+  portfolio, etc.). The main Index exposes the Run ID in its own sortable column near Run Name; the ID itself is the sole Dashboard link for published or partially published Runs. Unpublished IDs are plain text.
 - The approved Run package must contain `index.html` and
   `report_manifest.json` (version 1, exact `run_key`, `pages` list of
   relative HTML `path` and approved `case_ids`). Example:
@@ -102,5 +102,5 @@ python -m pytest tests/test_catalog_pages.py tests/test_research_index.py -q
 The existing Pages workflow builds detailed reports and copies approved review
 HTML before the unified index; it does not access the local DB or rerun research
 for the index. Current historical Runs 20261129-0005 and 20261129-0007 have no
-approved report packages, so they show no Open link.
+approved report packages, so their Run IDs remain plain text.
 Official 20261201-0002 has three exact asset reports (18 of 48 approved public cases). Existing archives and review links remain intact. This change does not alter research schema, strategy implementation, archives, or official promotion. Baseline UI remains deferred. Revision is a separate existing column, sequential per Strategy ID; core logic changes require a new revision, ordinary parameter/asset/period experiments create new Runs under the same revision. Existing date/serial Run ID format is retained. Harmonizing FULL/LITE allocator collision/date rules is a separate task pending final agreement; no prior IDs are renumbered.

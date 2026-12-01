@@ -317,3 +317,18 @@ def test_run_only_payload_and_partial_coverage(tmp_path):
     assert 'caseRows' not in html and 'strategyRows' not in html
     assert 'cagr' not in html and 'SPY__C1' not in html
     assert 'value="partial"' in html
+
+
+def test_run_id_is_visible_sortable_and_single_dashboard_entry(tmp_path):
+    data=make_asset_catalog(['SPY'],kinds=1)
+    folder=tmp_path/'research/archive/s/r01/20261201-0002'
+    publish_package(folder,data['runs'][0]['run_key'],{'index.html':['SPY__C0']})
+    html=render_catalog(data,tmp_path,base='')
+    assert 'data-sort="run_id">Run ID</button>' in html
+    assert html.index('data-sort="run_id"') < html.index('data-sort="execution_at"')
+    assert 'a.textContent=r.run_id' in html
+    assert 'a.href=r.report' in html
+    assert 'sub(name,r.run_id)' not in html
+    assert 'a.textContent="Open"' not in html
+    assert 'add(tr,"run-id",r.report?"":r.run_id)' in html
+    assert published_records(html)['runs'][0]['report']=='research/archive/s/r01/20261201-0002/'

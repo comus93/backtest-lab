@@ -8,7 +8,7 @@
 
 ## Public Research Index (2026-12-01)
 
-[Run-level publication contract](catalog-pages.md)는 공통 Index의 권위 있는 명세다. 하나의 Run당 한 행, Run 메타데이터와 실제 Dashboard 링크만 표시한다. 별도 Strategy/Case 성과 테이블 및 Case 필터를 폐기하고 Run 단위 게시 완료/부분 게시/미게시 필터를 사용한다. Case 결과의 원본은 변경하지 않는다. 1 Run = 1 논리 Dashboard이며 Index Open은 Run 대표 index.html을 가리킨다. 내부 HTML과 포함 Case는 report_manifest.json으로 명시한다. Baseline 표시 및 FULL/LITE ID 발급 규칙 통일은 후속 합의 대상으로 남긴다.
+[Run-level publication contract](catalog-pages.md)는 공통 Index의 권위 있는 명세다. 하나의 Run당 한 행, Run 메타데이터와 실제 Dashboard 링크만 표시한다. 별도 Strategy/Case 성과 테이블 및 Case 필터를 폐기하고 Run 단위 게시 완료/부분 게시/미게시 필터를 사용한다. Case 결과의 원본은 변경하지 않는다. 1 Run = 1 논리 Dashboard이며 Index의 독립 Run ID 컬럼에서 게시된 ID를 클릭하면 Run 대표 index.html로 이동한다. 내부 HTML과 포함 Case는 report_manifest.json으로 명시한다. Baseline 표시 및 FULL/LITE ID 발급 규칙 통일은 후속 합의 대상으로 남긴다.
 
 ## Current authoritative contract: composable renderer (v2)
 
