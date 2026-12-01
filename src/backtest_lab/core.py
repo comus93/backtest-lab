@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Mapping, Protocol
+from typing import Callable, Mapping, Protocol
 
 import pandas as pd
 
@@ -110,6 +110,20 @@ class Strategy(Protocol):
         ...
 
 
+RuntimeObserver = Callable[
+    [
+        pd.Timestamp,
+        Mapping[str, float],
+        PortfolioSnapshot,
+        list[Fill],
+        float,
+        float,
+        bool,
+    ],
+    None,
+]
+
+
 @dataclass(frozen=True)
 class RuntimeConfig:
     fee_rate: float = 0.0
@@ -159,6 +173,7 @@ class Runtime:
         prices: pd.DataFrame,
         external_cash_flows: Mapping[pd.Timestamp, float] | None = None,
         start: pd.Timestamp | str | None = None,
+        observer: RuntimeObserver | None = None,
     ) -> BacktestResult:
         if self._has_run:
             raise BacktestError("A Runtime instance can only be run once.")
@@ -175,6 +190,17 @@ class Runtime:
         previous_value = self._initial_cash
         previous_performance = self.config.initial_performance
 
+        if observer is not None:
+            observer(
+                performance_index[0],
+                {},
+                self.portfolio.snapshot(),
+                [],
+                0.0,
+                previous_performance,
+                True,
+            )
+
         for timestamp, row in active_prices.iterrows():
             price_map = {str(symbol): float(price) for symbol, price in row.items()}
             context = StrategyContext(
@@ -184,11 +210,14 @@ class Runtime:
                 portfolio=self.portfolio.snapshot(),
             )
             orders = self.strategy.on_step(context)
+            step_fills: list[Fill] | None = [] if observer is not None else None
             for order in self._sell_orders_first(orders):
                 fill = self._execute_order(pd.Timestamp(timestamp), order, price_map)
                 if fill is not None:
                     self.portfolio.apply_fill(fill)
                     fills.append(fill)
+                    if step_fills is not None:
+                        step_fills.append(fill)
 
             flow = cash_flows.get(pd.Timestamp(timestamp), 0.0)
             if flow:
@@ -206,6 +235,18 @@ class Runtime:
             performance_index.append(pd.Timestamp(timestamp))
             performance_values.append(previous_performance)
             previous_value = current_value
+
+            if observer is not None:
+                assert step_fills is not None
+                observer(
+                    pd.Timestamp(timestamp),
+                    price_map,
+                    self.portfolio.snapshot(),
+                    step_fills,
+                    float(flow),
+                    previous_performance,
+                    False,
+                )
 
         performance = pd.Series(performance_values, index=pd.DatetimeIndex(performance_index), name="performance")
         equity = pd.Series(equity_values, index=pd.DatetimeIndex(equity_index), name="equity")

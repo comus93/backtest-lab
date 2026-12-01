@@ -1,8 +1,12 @@
 # Reporting Subsystem Specifications
 
-## Current authoritative contract: composable renderer (v2)
-
 > 2026-12-01: 신규 FULL에 대한 [Framework Reporting Baseline V3](spec-reporting-baseline-v3.md) 및 [DB 메서드 우선 정책](../database/specifications.md)을 우선 적용한다. 지표 값은 host-side 준비 단계에서 실행과 동일한 메서드/입력/버전으로 재현할 수 있다. renderer/browser의 독립 계산 금지는 유지한다.
+>
+> 2026-12-01 비교 Reporting 승인: 공통 조항은 Baseline V3의 RPT-02/08/10~13/15 및 Primary/Compare 표시 계약을 따르며, 보고서 수준 범위는 아래 Multi-strategy comparison UI 절에 기록한다.
+>
+> 2026-12-01 공식 FULL common baseline: `gold_trend_research/r01/20261201-0002`를 공식 baseline으로 지정한다. Clean DB SHA-256 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22`, schema v3/zero views/72 cases/8 assets/16 indicator methods. 실행 provenance는 candidate code snapshot source zip `61c9350a82dd49e878a52b17c7b19bc020adef71aa758af3150a44037d4f34dc`이며 이후 비교 Reporting/UI 소스는 실행 provenance가 아니다. 공개 범위는 SPY/QQQ/GLD × 공개 6개 전략이고 기존 72-case DB는 보존하며, 실제 UI 검증은 사용자 담당이다. 상세 identity/lineage는 [Run Output Contract](../run-output-contract.md) 2.4를 따른다.
+
+## Current authoritative contract: composable renderer (v2)
 
 Effective 2026-11-27, the user designated the layer-based Bokeh ChartComposer as the canonical renderer for new backtest-lab experiments. Gold Trend Research is the first consumer; Multi-Asset Weekly SMA is the second active consumer. PSAR-specific ReportData/ReportConfig, charts.py and render_report are deprecated for new work, retained for historical reproduction and existing URLs. Older requirements below describe legacy reports, not restrictions on v2.
 
@@ -29,6 +33,224 @@ Layers can be selected independently. Only archived data are rendered: no
 synthetic OHLC, no recalculated missing SMA values, no additional HA strategy.
 Incomplete historical archives without input prices or instrument metadata retain
 their original equity-only fallback. No change to strategy or run files.
+
+### Optimized FULL baseline report (0007 legacy, v1.2)
+
+Run `20261129-0007` is an immutable local v1.2 archive. Its legacy pages
+read `summary.csv`, `comparison.csv`, `annual.csv`, `regime.csv`,
+`underperformance_periods.csv` and its persisted supplementary
+`relative_paths.csv`. They remain standalone Bokeh HTML pages built with
+the canonical ChartComposer; keep their files, URLs, metrics, render
+paths and existing physical tables unchanged. The 0007 path is not the
+template for the schema v3 rerun.
+
+### Optimized baseline rerun report (schema v3, official baseline 20261201-0002)
+
+The Baseline v2 revision 2.1 refinement is a **new FULL Run with an
+automatically assigned `YYYYMMDD-NNNN` ID**, not a fixed serial and not a
+data migration. It re-executes the existing concept strategies on the
+frozen `20261129-0005` input snapshot, writes results directly into the
+new Run SQLite, and is compared against `20261129-0007`. Storage and DDL
+follow `doc/database/specifications.md` commit `6019e68` (rev 2.1). The
+implementation and results were verified (including OPT01–08 and the
+stale-path audit) and the user approved `20261201-0002` as the official
+FULL common baseline on 2026-12-01. Later comparison Reporting/UI source
+changes are not execution provenance; actual browser, screenshot, visual
+and usability review remains user-owned.
+
+- The Run has schema version 3 with **zero SQLite views** and INTEGER
+  `case_pk`/`asset_pk` physical keys (logical `case_id`/`asset_id` are
+  preserved in dimension tables and mapped once for CSV/report output).
+  `case_state` is the authoritative case×timestamp portfolio state (nav,
+  cash, performance index, external flow, prestart, aggregate actual
+  exposure, target exposure when defined). `asset_holdings` is a sparse
+  per-asset snapshot of actual nonzero positions: `quantity`,
+  `market_value`, `actual_weight`, and `valuation_price_override` only
+  when the effective valuation price differs from the common input close
+  or cannot be mapped (NULL otherwise). It has no `target_weight` column.
+  Analysis and reporting read those canonical physical tables through
+  parameterized SQL, not views and not reconstructive holdings/fills
+  joins.
+- The 7 archived outputs are `summary.csv`, `comparison.csv`,
+  `annual.csv`, `regime.csv`, `underperformance_periods.csv` plus
+  manifest/verification. The new Run does not create or persist
+  `relative_paths.csv`.
+- Allowed assets are GLD, SPY and QQQ. From 2026-12-01 the public
+  preview/publication strategy list is the six public strategies in the
+  [strategy Delta](../strategies/spec-momentum-carryover.md): Buy & Hold,
+  Trend 2.0, Trend 2.5, Fixed 80/20, SMA105 LONG and 3LB LineBreak
+  Long/Cash. `Equal Exposure (Trend 2.0)`/`FIXMATCH_TREND2` is excluded
+  from the research's public list and from the future default execution
+  list (not merely hidden); Fixed 60/40 and Fixed Match Trend 2.5 likewise
+  remain out of future execution. The existing 72-case DB, archived cases
+  and past results are preserved; the preview filters the existing DB to
+  the six public strategies and does not expose private cases. `CONTRA*`
+  and `FIXMATCH_CONTRA2` remain excluded from selectors, publication
+  derivation and published pages even though they remain in the DB and
+  Research Output. The earlier seven-item allowed list (including Fixed
+  60/40 and both Fixed Match cases) is retained only as historical record
+  of the 2026-11-30 candidate design.
+- Host-side publication reads only those allowed assets/cases through the
+  shared read-only query path and derives the drawdown/relative display
+  curves **once per selected case** (never per event, never per page
+  load). It passes them to the renderer and does not serialize a new
+  `relative_paths.csv` or any other derived full-period file into the Run.
+- Load the asset price series once per page and each selected case's
+  archived series once. Reuse the same shared series for every event;
+  event selection must not create per-event copies, duplicate time series,
+  or a second price/equity history.
+- Selecting a regime or underperformance period changes the **shared X
+  range** to that archived interval (`start_date..end_date`; an open A
+  episode ends at the last archived observation; B uses
+  `start_date..end_date`). It does not alter, resample or recompute Y values
+  or series data. Pan/zoom/reset remain native and all panels keep the
+  shared X range with independent viewport Y ranges.
+- The event matrix shows archived return, excess, growth-ratio relative
+  return, MDD improvement, min/max exposure and buy/sell fill counts by
+  case, with method/window/rank for periods and E01-E10 for regimes. A
+  duration is shown as peak-to-trough and through-recovery observation
+  counts; B may show archived cross-window `related_period_ids`. Clicking
+  a ranked row selects and zooms to that event; no aggregation or ranking
+  is recalculated in the browser.
+- Panels cover linked price and actual fills, performance for the selected
+  Strategy (Primary)/Compare/Buy & Hold, relative performance and
+  drawdown, absolute drawdown, and target/actual exposure. Target
+  exposure is read from `case_state.target_exposure` when defined and
+  per-asset targets come from as-of `decision_targets` (the holdings table
+  has no target column). The common report does not derive or auto-select
+  a matched comparator: comparison is the explicit Compare selector.
+  The nullable `matched_comparator_case_id`, archived `matched_return`/
+  `matched_excess` and the implementation method remain preserved in the
+  source/DB for historical archives, but are not used by the common
+  display path.
+  Fills are shown from archived records. Selected-case holding intervals
+  are segment geometry derived from archived sparse holdings and fill
+  dates (next subsection); no binary round-trip pairing or synthetic price
+  path is produced.
+
+#### Selected-case holding intervals (approved 2026-11-30 reporting extension)
+
+The user approved reporting position intervals for the selected strategy
+case. This is a display derivation over archived physical rows, not a
+strategy, accounting, fill-matching, P&L, or metric calculation.
+
+- Inputs are the selected case's canonical sparse `asset_holdings` rows
+  (`quantity`, per asset) and its actual `fills` rows (date, fill order,
+  side, quantity), plus that asset's archived reference Close. Nothing is
+  written back to the Run and no archive/DB/schema changes exist.
+  Quantities are compared with a small absolute tolerance, and zero/near-
+  zero quantity means not held. For native schema v3, every `case_state`
+  observation is a complete holdings snapshot, so a missing
+  `asset_holdings` row is zero even when that asset has no holdings rows
+  anywhere. A buy that leaves no recorded holding is therefore closed at
+  that observation without a fabricated `EXIT` fill and is never marked
+  `OPEN`. A legacy archive with no holdings coverage is the explicit
+  exception: only explicit holding rows are state evidence, so fills may
+  define the span.
+- One interval covers one continuous positive actual holding: the first
+  observed held timestamp through the closing timestamp. Add-buys and
+  partial sells do not split it and are not paired with another fill; a
+  case may have many fills in one interval. A same-day entry and exit is
+  retained from its fills even when the end-of-day snapshot is zero; a
+  sell with no observed position is rejected and creates no short span.
+- Fills are applied in archived order from the previous snapshot. The buy
+  that enters from zero is `START`; later buys are add-buys. Each sell is
+  a partial-sell while the running position stays positive, and only the
+  sell that reaches zero is `EXIT`. Two same-day sells therefore end with
+  one `EXIT`, and a same-day full exit followed by a re-buy ends the first
+  interval and starts a second at that date even when the end-of-day
+  holding is positive. The archived EOD snapshot remains authoritative:
+  a missing or extra fill is reconciled without inventing a transaction,
+  and an inherited position starts an interval with no fake buy.
+- A position still held at the case's last valuation timestamp is `OPEN`
+  and is clipped to that last archived observation; it never extends
+  beyond the archive. An interval that is observed flat later ends at the
+  first zero observation, at the actual closing fill if one exists.
+- Each interval's price direction compares that same asset's observed
+  reference Close at the interval start with that at the interval end (or
+  the last archived Close for `OPEN`); another asset's series is never
+  substituted. It is classified `up`, `down`, or `flat` with an
+  absolute/relative tolerance and is display-only; it is neither a
+  realized nor a fee-net P&L and no return, cost, or trade metric is
+  computed in Reporting. `quantity_start` is the position after the
+  opening transition and `quantity_end` is the current position for
+  `OPEN` or 0 for `EXIT`.
+- Only the selected case's intervals are visible. Prebuilt per-case
+  layers are toggled by the existing selector, so choosing a strategy does
+  not recompute or reserialize data. Intervals use the existing
+  ChartComposer price panel and shared X range: closed intervals are
+  solid, `OPEN` is dashed, colour encodes up/down/flat, and START/EXIT or
+  OPEN endpoint markers and hover labels expose the classification.
+  The existing combined fill source keeps one row per actual fill and
+  annotates it with its own `START`/add-buy/partial-sell/`EXIT` kind using
+  the archived per-asset fill order; a fill outside every interval (for
+  example an unexplained sell from zero) is shown as `UNKNOWN`, and no
+  duplicate fill record or invented classification is created. The fill
+  hover exposes that Kind for the selected case's fills. Holding geometry
+  is decorative and does not affect Y auto-ranging, pan/zoom/reset, mobile
+  CSS, or date scaling. Contrarian cases and their matches remain
+  excluded.
+- Legacy v1 archives keep their read-only rendering. When a legacy
+  archive exposes a holdings table it uses the same interval derivation;
+  when it does not, the page simply omits intervals and retains the
+  existing fills, curves, and tables.
+- Reporting is read-only: no FFN call, no return/drawdown/exposure/turnover
+  or cost calculation, and no backend query that returns fresh metrics.
+  Values must come from the archived CSVs or the host-side derived
+  publication data. Server endpoints return page metadata only, not
+  recomputed performance.
+- Legacy impact is none. PSAR, multi-asset SMA, prior gold dashboards and
+  all v1 archives keep their files, URLs, metrics and render paths.
+  `0005` has no completed FULL outputs or `weakness_events.csv`;
+  `0006.staging` is blocked and its `weakness_events.csv` stays inside
+  staging; `0007` keeps its legacy files. The new pages do not read legacy
+  weakness events or rewrite any archived Run.
+
+#### Multi-strategy comparison UI (approved 2026-12-01)
+
+This refinement reuses the existing shared data source, renderer
+visibility, date index, fill and P&L payload; it adds no
+comparison-combination data, DB change, backtest, duplicated time series
+or design expansion. The authoritative common clauses are
+`spec-reporting-baseline-v3.md` RPT-02/08/10~13/15 and its 2026-12-01
+Primary/Compare contract; this subsection records the report-level scope.
+
+- Top row uses Strategy (Primary), Compare, both descriptions and Full
+  Period with a desktop guide of 22/22/46/10%. Both selectors use the
+  same public list; Compare defaults to None and a duplicate strategy is
+  forbidden (collision resets Compare to None). Mobile places the two
+  selectors side by side below the descriptions and shows both strategy
+  descriptions.
+- Performance (renamed from Cumulative Return) uses a per-strategy colour
+  legend and Primary+Compare+Buy & Hold unique lines. A single tooltip,
+  not per-line hit testing, snaps to actual trading dates and shows
+  YYMMDD plus each shown strategy's cumulative return % at two decimals.
+  MDD uses the same method with each shown strategy's drawdown % for that
+  day.
+- Relative Performance shows each strategy/Buy & Hold existing ratio.
+- Price, Fills, Alternative Chart, P&L, Exposure Actual/Target and default
+  indicators show Primary only. The Alternative Chart also shows
+  Primary's actual fill markers using the existing fill source, dates,
+  prices and marker rules.
+- P&L Y axis and tooltip show actual return % at two decimals instead of
+  index or amount: completed-trade net return for full rotation, monthly
+  NAV return for position-sizing/Buy & Hold. Existing values and units
+  are verified.
+- Annual Returns gets the same Show/Hide checkbox as other panels with
+  default Show. Annual Returns, FFN Comparison Summary and
+  Underperformance/Regime keep the full public list.
+- State: Compare changes preserve Primary settings, shared X/zoom and
+  collapse/visibility state. Full Period restores the full X range while
+  preserving both selections and state. Event-row selection changes
+  Primary, retains Compare and resets Compare to None on collision.
+- No automatic matched comparator. Explicit Compare is the only
+  comparison path; archived matched fields and the implementation method
+  remain preserved but unused.
+- OMP performs non-UI verification only; actual browser, screenshot,
+  visual and usability review belongs to the user. Reporting source
+  changes do not modify the official baseline identity/data. Publication
+  of the approved 6-strategy × SPY/QQQ/GLD case scope is separate from
+  that user-owned UI review; unapproved previews remain review-only.
 
 ## Legacy and historical specifications (v1)
 

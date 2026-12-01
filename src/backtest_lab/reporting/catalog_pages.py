@@ -71,29 +71,69 @@ def export_catalog(db_path, run_keys):
     finally:
         db.close()
 
+_ARCHIVE_PART = re.compile(r"[A-Za-z0-9._-]+")
+_SYMBOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def _archive_part(value):
+    """One safe archive path component: no empty, dot-only, or separator value."""
+    return isinstance(value, str) and value not in {".", ".."} and bool(_ARCHIVE_PART.fullmatch(value))
+
+
+def _case_detail_name(run_folder, case):
+    """Exact per-case asset report inside this run, never the run index fallback.
+
+    A case can be published only when its single declared symbol names an
+    existing asset report file in the exact run folder. The caller must also
+    verify the case itself is present in that page.
+    """
+    symbols = case.get("symbols") or []
+    if len(symbols) != 1 or not isinstance(symbols[0], str) or not _SYMBOL.fullmatch(symbols[0]):
+        return None
+    name = symbols[0].lower() + "_research_report.html"
+    detail = (run_folder / name).resolve()
+    if detail.parent != run_folder or not detail.is_file():
+        return None
+    return name
+
+
+def _case_on_page(page, case_id):
+    """Token-boundary match so a case ID prefix never matches a longer case ID."""
+    return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(case_id)}(?![A-Za-z0-9_])", page))
+
+
 def render_catalog(data, site, *, base="../"):
-    root = Path(site)
+    root = Path(site).resolve()
+    archive_root = (root / "research" / "archive").resolve()
     runs = []
+    folders = {}
     for r in data["runs"]:
         row = dict(r)
         parts = [r["strategy_id"], r["revision"], r["run_id"]]
-        if any(not p or p in {".",".."} or "/" in p or "\\" in p for p in parts):
+        if not all(_archive_part(p) for p in parts):
+            raise ValueError("Invalid archive path component")
+        folder = (archive_root / Path(*parts)).resolve()
+        if not folder.is_relative_to(archive_root):
             raise ValueError("Invalid archive path component")
         relative = "research/archive/" + "/".join(parts)
-        row["report"] = base + "/".join(quote(p) for p in relative.split("/")) + "/" if (root / relative / "index.html").is_file() else None
+        row["report"] = base + "/".join(quote(p) for p in relative.split("/")) + "/" if (folder / "index.html").is_file() else None
         runs.append(row)
-    by_key = {r["run_key"]: r for r in runs}
+        folders[r["run_key"]] = (folder, base + "research/archive/" + "/".join(quote(p) for p in parts) + "/")
+    pages = {}
     cases = []
     for c in data["cases"]:
         row = dict(c)
-        run = by_key[c["run_key"]]
-        row["report"] = run["report"]
-        symbols = c.get("symbols", [])
-        if run["report"] and len(symbols) == 1 and re.fullmatch(r"[A-Za-z0-9._-]+", symbols[0]):
-            filename = symbols[0].lower() + "_research_report.html"
-            folder = root / "research" / "archive" / run["strategy_id"] / run["revision"] / run["run_id"]
-            if (folder / filename).is_file():
-                row["report"] += quote(filename)
+        row["report"] = None
+        folder, prefix = folders[c["run_key"]]
+        case_id = c.get("case_id")
+        detail = _case_detail_name(folder, c)
+        if detail is not None and isinstance(case_id, str) and _CASE_ID.fullmatch(case_id):
+            page = folder / detail
+            if page not in pages:
+                pages[page] = page.read_text(encoding="utf-8", errors="replace")
+            if _case_on_page(pages[page], case_id):
+                row["report"] = prefix + quote(detail)
         cases.append(row)
     payload = json.dumps({**data,"runs":runs,"cases":cases}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     template = Path(__file__).with_name("catalog_page.html").read_text(encoding="utf-8-sig")

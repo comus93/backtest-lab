@@ -1,6 +1,6 @@
 # Backtest-Lab DB 정의서 (Baseline v2, revision 2.1)
 
-작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 설계 정의 / 구현 및 실험 검증 대기. 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. 기존 run-output-contract.md, AGENTS.md의 v1/미검증 v2 내용과 충돌하면 신규 Baseline 구현에는 본 문서를 우선 적용하며, OMP가 구현 승인 후 관련 명세를 정합화한다.
+작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 설계 정의; 2026-12-01 `20261201-0002` 공식 FULL common baseline 승인·검증 완료(12절). 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. 기존 run-output-contract.md, AGENTS.md의 v1/미검증 v2 내용과 충돌하면 신규 Baseline 구현에는 본 문서를 우선 적용하며, OMP가 구현 승인 후 관련 명세를 정합화한다.
 
 ## 1. 범위 및 역할
 
@@ -312,8 +312,18 @@ GPT/Codex/OMP/모든 서브에이전트에 적용. 원시 CSV/JSON/대형 DataFr
 | OMP | 기존 checkpoint 대조, Runtime/Writer/Catalog/Loader/Reader/LITE 변환 구현, 단위·회귀 테스트 |
 | OMP | 마지막 Momentum Trend 소스/쿼리 변경, 신규 실행, 기존 결과 대비 실제 비교, 연구 CSV 및 Reporting 검증 |
 | OMP | 과거 요약 등록, Catalog 일치 검증, 성능 및 Context 규약 확인, 관련 명세 정합화 |
-| GPT+사용자 | 실제 결과 리뷰 및 Baseline 승인; OMP는 승인 후 공식 반영 |
+| GPT+사용자 | 실제 결과 리뷰 및 Baseline 승인; `20261201-0002`는 2026-12-01 승인 완료, 후속 변경은 별도 승인 |
 
-초기 설계 DDL의 독립 SQLite 메모리 smoke test(빈 DB 및 가상 multi-asset/decision/FK, View 0)는 통과. 이는 실제 연구 결과의 검증이 아니며, 최종 수용 기준은 9절 신규 실험 실행이다. 기존 파일/DB/전략 및 OMP 작업은 설계 작성 단계에서 수정/재개하지 않았다.
+2026-12-01: DB/실험/Reporting 구현·검증 TODO는 `20261201-0002` 공식 FULL common baseline에서 완료되었으며, Catalog 등록과 공식 게시는 별도 승인 실행 단계다. 상세는 12절을 따른다.
 
-개정 2.1 DDL 메모리 생성/스키마 버전/integrity/FK/holdings 컬럼 smoke test 통과. 실제 연구/잔재 감사 미완료.
+초기 설계 DDL의 독립 SQLite 메모리 smoke test(빈 DB 및 가상 multi-asset/decision/FK, View 0)는 통과. 실제 연구 결과 검증은 `20261201-0002`에서 완료되었다. 기존 파일/DB/전략 및 OMP 작업은 설계 작성 단계에서 수정/재개하지 않았다.
+
+개정 2.1 DDL 메모리 생성/스키마 버전/integrity/FK/holdings 컬럼 smoke test 통과. 실제 연구 실행/검증은 2026-12-01 `20261201-0002` 공식 FULL common baseline에서 완료되었으며, 상세 identity·provenance는 12절과 [Run Output Contract](../run-output-contract.md) 2.4를 따른다.
+
+## 12. 공식 FULL baseline `20261201-0002` (2026-12-01 사용자 승인)
+
+- Identity: `gold_trend_research/r01/20261201-0002`, Run schema version 3, zero views, 72 cases / 8 assets / 16 indicator methods. Clean `research.sqlite` SHA-256 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22` (77,807,616 bytes).
+- Clean DB는 원 실행 DB(SHA-256 `3fda58b61dbb00edf0ace7bdd8a2548da50c73b272cf1b38183dd78a01f89662`)에서 저장된 SMA 계산값 78,384개(39,192 numeric + 39,192 null)만 제거한 결과다. 895,465 rows를 대사했고 전략 재실행, 판단/체결/성과 변경, 과거 Run 수정은 없다. 실행 검증 95 checks, independent 46 checks, clean audit 33/33 pass.
+- Lineage: frozen `20261129-0005` input snapshot(source snapshot tree SHA-256 `392f0fe39ed4245d0c1c13a8567d7b9a92bc2386ba75d6c9988a993df74d12cd`), 비교 기준 `20261129-0007`. `0005`/`0006.staging`/`0007`과 이전 archive는 immutable이다.
+- Execution provenance: `20261201-0002-sources.zip` SHA-256 `61c9350a82dd49e878a52b17c7b19bc020adef71aa758af3150a44037d4f34dc` (20 files), each matching the staged Run manifest `dirty_code_sha256`. Run manifest에는 git commit SHA가 없으므로 특정 commit SHA를 실행 SHA로 주장하지 않는다. 이후 비교 Reporting/UI 소스는 execution provenance가 아니며 표시 계층에만 적용한다.
+- Publication scope: SPY/QQQ/GLD × 공개 6개 전략. 기존 72-case DB와 Research Output은 보존하고 `Equal Exposure (Trend 2.0)`/`FIXMATCH_TREND2`는 공개/향후 기본 실행에서, `CONTRA*`/`FIXMATCH_CONTRA2`는 selector/게시에서 제외한다. 공개 HTML만 게시하며 SQLite/raw CSV/민감 로컬 경로는 올리지 않는다. 실제 UI 검증은 사용자 담당이고 OMP는 비UI 검증만 수행한다.

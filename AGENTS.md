@@ -6,13 +6,14 @@
 
 1. `doc/architecture.md`
 2. `doc/specifications.md`
-3. Reporting 개발·변경이면 `doc/reporting/specifications.md`와 `doc/reporting/architecture.md`
-4. 관련 전략 작업이면 `doc/strategies/`의 해당 revision 명세
-5. 백테스트 자동 실행 작업이면 `doc/automation.md`
-6. Agent handover가 필요한 작업이면 `ai-share/PROTOCOL.md`
-7. 모든 신규 Run/마이그레이션/결과 분석 작업이면 `doc/run-output-contract.md` (필수 산출물 및 AI 컨텍스트 규약)
+3. DB/Run 저장·Catalog·stock.db 연동이면 `doc/database/specifications.md` (Baseline v2, 물리 DDL·grain·검증 기준의 유일한 source of truth)
+4. Reporting 개발·변경이면 `doc/reporting/specifications.md`와 `doc/reporting/architecture.md`
+5. 관련 전략 작업이면 `doc/strategies/`의 해당 revision 명세
+6. 백테스트 자동 실행 작업이면 `doc/automation.md`
+7. Agent handover가 필요한 작업이면 `ai-share/PROTOCOL.md`
+8. 모든 신규 Run/결과 분석 작업이면 `doc/run-output-contract.md` (필수 산출물 및 AI 컨텍스트 규약)
 
-LITE 연구는 기존 GitHub Actions 자동화, FULL 연구는 MCSVR OMP 로컬 실행을 기본 경로로 사용한다. 연구 프로파일은 사용자와 합의하고 AI가 임의 변경하지 않는다. Codex Agent는 workflow 실패, 데이터 이상, 구현 결함 등 deterministic automation만으로 해결하기 어려운 예외 진단에 사용한다.
+LITE/FULL 프로파일은 실행 호스트나 연구 규모가 아니라 **표준 Run DB 관리 모델의 준수 여부**를 뜻한다. LITE 연구는 기존 GitHub Actions 자동화, FULL 연구는 MCSVR OMP 로컬 실행을 기본 경로로 사용한다. 연구 프로파일은 사용자와 합의하고 AI가 임의 변경하지 않으며, manifest에 없는 과거 Run의 프로파일을 추정하지 않는다. 사용자가 특정 Run 하나에 한해 근거와 함께 소급 분류를 명시 승인한 경우에만 그 Run의 Catalog `settings_json`에 결정과 근거를 기록한다. Codex Agent는 workflow 실패, 데이터 이상, 구현 결함 등 deterministic automation만으로 해결하기 어려운 예외 진단에 사용한다.
 
 ## Development principles
 
@@ -113,8 +114,9 @@ YYYYMMDD-NNNN
 - 4자리 serial은 같은 전략 revision의 같은 날짜 안에서 `0001`부터 순차 증가한다.
 - 날짜가 바뀌면 serial은 다시 `0001`부터 시작한다.
 - 실행마다 새 run directory를 만든다. 기존 run 결과를 덮어쓰지 않는다.
-- 신규 Run/마이그레이션의 LITE/FULL 프로파일별 산출물·보관·검증·게시 및 AI 조회 규약은 [`doc/run-output-contract.md`](doc/run-output-contract.md)를 반드시 따른다. 연구별 추가 산출물은 승인된 명세에서 정의한다.
+- 신규 Run의 LITE/FULL 프로파일별 산출물·보관·검증·게시 및 AI 조회 규약은 [`doc/run-output-contract.md`](doc/run-output-contract.md)를 반드시 따른다. 연구별 추가 산출물은 승인된 명세에서 정의한다.
 - LITE는 기존 non-DB CSV 및 GitHub Actions 경로를 유지한다. FULL은 Run별 `research.sqlite`와 프로파일/연구 명세에 필요한 Research Output을 생성하고 전체 원본은 MCSVR에 보존한다. 모든 Run에 SQLite나 7종 분석을 강제하지 않는다. 기존 archive는 불변 보존한다.
+- LITE/FULL은 실행 호스트나 데이터 크기가 아니라 **표준 Run DB 관리 모델**의 준수 여부다. `20261129-0005`는 2026-11-30 사용자 승인에 따라 이 Run 하나만 Catalog에 `LITE`/`legacy_summary`/`unknown`/`schema_version=NULL` 요약으로 소급 등록하며, 근거는 `runs.settings_json.retroactive_classification`에 기록한다. 다른 과거 Run에 일반화하지 않는다.
 - GPT/Codex/OMP 및 모든 subagent는 대용량 Raw CSV/DB 전체를 컨텍스트에 직접 읽지 않는다. 프로그램/SQL로 처리하고 제한된 결과(기본 100행 및 10,000 UTF-8 bytes)와 요약만 받는다.
 - LITE는 작은 원본 CSV를 GitHub에 보존한다. FULL은 승인된 Research Output/게시용 최소 추출물만 GitHub에 저장한다. 신규 외부 파일 저장소 도입은 보류한다.
 - 자동 실행은 analysis report를 만들지 않는다.
@@ -124,6 +126,32 @@ YYYYMMDD-NNNN
 - `Agreed Insights`는 자동 생성하지 않는다.
 - 기존 `llm-analysis.md`는 과거 운영 방식의 유효한 historical artifact로 유지하며 자동화가 생성하거나 덮어쓰지 않는다.
 - Run Analysis와 전략 전역 report는 상호 배타적일 필요가 없으며 필요한 evidence와 insight는 중복 기록할 수 있다.
+
+### Database baseline (v2 rev 2.1, approved design)
+
+DB·Run·Catalog·stock.db의 물리 모델, grain, DDL 및 검증 기준은 `doc/database/specifications.md` commit `6019e68c3fe5b3c08635fdb1b3d46544d0b522cd`(Baseline v2 revision 2.1, OPT01~08)를 따른다. 이 절은 운영 규칙 요약이며 충돌 시 그 문서를 우선한다. 설계는 사용자 승인되었으며, 구현·실행 결과의 검증과 GPT/사용자 승격 승인 전에는 신규 Baseline을 공식 확정·게시하지 않는다. `20261201-0002`는 2026-12-01 사용자 승인으로 공식 FULL common baseline이 되었으며, 아래 identity를 따른다.
+
+- 신규 FULL Run은 전략을 **실제로 재실행**한다. `20261129-0005`의 확정 입력 snapshot을 Runtime에 전달하고 결과를 새 Run SQLite에 직접 기록한 뒤 `20261129-0007` 확정 결과와 비교한다. 기존 상세 Run 데이터를 새 DB로 이관하지 않으며 전략 로직도 변경하지 않는다.
+- Run ID는 기존 `YYYYMMDD-NNNN` 자동 배정 규칙을 따르고 특정 serial을 하드코딩하지 않는다. `0005`/`0006.staging`/`0007`은 수정·재실행하지 않고 read-only 입력/비교 기준으로만 쓴다.
+- 신규 물리 키는 **INTEGER `run_pk`/`case_pk`/`asset_pk` PK/FK**이고 논리 문자열 ID는 dimension에 보존한다(OPT01). Catalog는 **schema version 2**, Run은 **schema version 3**이며 **view를 하나도 만들지 않는다**.
+- `case_state`(case×timestamp)가 nav, cash, authoritative performance index, external flow, prestart, aggregate actual exposure, target exposure(정의 시)를 직접 보유한다. prestart 행은 Case당 정확히 1개로 nav=initial_cash, cash=initial_cash, performance_index=initial_performance, external_flow=0, actual_exposure=0, target_exposure NULL이다.
+- `asset_holdings`는 **sparse snapshot**이다: 실제 보유 수량(0 제외)만 저장하고, 일별 `target_weight` 물리 컬럼을 두지 않으며(OPT03), `valuation_price_override`는 실제 평가가격이 공통 입력가와 다르거나 매핑 불가능한 예외에만 기록한다(NULL=공통 입력가 일치, OPT02). 없는 자산은 보유량 0으로 해석하되 누락/미수집을 정상 완료로 기록하지 않는다(OPT06).
+- 판단·목표·체결은 `decisions`/`decision_targets`/`fills`에, 성과는 `cases`+`metrics_json`에 기록한다. 목표는 판단 시점 carry-forward 변경값(해제는 명시적 0, 최초 전/비적용은 NULL)이며 기간 시작 직전 목표를 포함해 1회 as-of 전개한다. 실제 판단 시점과 체결 시점을 구분하고 no-fill 판단도 보존한다(OPT03/OPT05).
+- 전략별 반복 지표는 typed 확장 테이블을 쓰며, `indicator_series`는 입력/파라미터/알고리즘/기간/warm-up이 모두 같을 때만 fingerprint로 공유하고 미사용 지표 테이블을 강제 생성하지 않는다(OPT07). 전체 테이블·키·제약은 Database 명세 5절 DDL을 그대로 구현한다.
+- `stock.db`는 Backtest-Lab에서 **read-only**다. 별도 market DB를 만들지 않으며 기간 부족/NULL/비정상 가격/중복/달력 차이는 보고하고 자동 기간 축소·소스 혼합은 금지한다.
+- Catalog(`data/catalog.sqlite`)는 확정 Run의 요약 인덱스다. 신규 완료 Run은 `run_pk`/`case_pk`를 결정적으로 할당하고 cases/assets/artifacts를 한 트랜잭션으로 등록하며, 과거 Run은 상세 시계열 없이 **요약만** 소급 등록한다. Catalog에서 독립 성과 계산을 하지 않는다.
+- 분석·리포트는 canonical physical table을 parameterized SQL로 직접 읽고 INTEGER 키를 논리 ID로 1회 매핑한다. SQL은 항상 parameterize하고 식별자는 allow-list로 제한하며 read-only 연결과 허용된 Run root, allowed SELECT만 사용한다. 대량 raw 출력은 공통 context 한도(5 samples, 100 rows AND 10,000 UTF-8 bytes, 30초 timeout)를 따른다.
+- **raw 데이터의 AI 분석은 SQLite/SQL만 사용한다.** LITE raw CSV는 필요 시 결정적 프로그램으로 분석용 SQLite로 변환한 뒤 동일 제한을 적용하며, 이 변환은 데이터 이관이 아니다. 기존 CSV query 유틸리티가 raw 분석을 제공하면 SQLite 인터페이스로 변경한다.
+- 완료 Gate는 OPT01~08 검증과 신규 경로 전체의 구 DDL/stale-path 감사다. TEXT PK/FK, dense holdings, `valuation_price`/`target_weight` 물리 컬럼, 중복 인덱스, 구 View/중복 테이블 잔재를 확인하고 허용 잔재의 이유를 보고한다. 파괴적 reset/delete와 검증되지 않은 이전 staging의 공식 승격은 금지한다.
+- 분석/리포트가 반환하는 값은 archive에서 결정적으로 도출되어야 하며, Reporting은 투자 수치를 다시 계산하지 않는다. host-side 게시 파생물은 승인된 asset/case에 한해 한 번만 계산하고 원본 Run에 영속하지 않는다.
+
+#### 공식 FULL common baseline (2026-12-01 사용자 승인)
+
+- `gold_trend_research/r01/20261201-0002`를 공식 FULL common baseline으로 지정한다. schema version 3, view 0, 72 cases/8 assets/16 indicator methods이며 clean `research.sqlite` SHA-256은 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22`(77,807,616 bytes)다.
+- Lineage는 frozen `20261129-0005` 입력 snapshot과 `20261129-0007` 비교 기준이다. `0005`/`0006.staging`/`0007`과 그 이전 archive는 수정하지 않는다.
+- 실행 provenance는 Run manifest의 `dirty_code_sha256`와 일치하는 `20261201-0002-sources.zip`(SHA-256 `61c9350a82dd49e878a52b17c7b19bc020adef71aa758af3150a44037d4f34dc`, 20 files)이다. Run manifest에 git commit SHA는 없으므로 특정 commit SHA를 실행 SHA로 주장하지 않는다. 이후 비교 Reporting/UI 소스는 실행 provenance가 아니며 데이터 재실행 없이 표시 계층에만 적용한다.
+- 공개 범위는 SPY/QQQ/GLD와 공개 6개 전략(Buy & Hold, Trend 2.0, Trend 2.5, Fixed 80/20, SMA105 LONG, 3LB LineBreak Long/Cash)이다. 기존 72-case DB/Research Output은 보존하고 `CONTRA*`/`FIXMATCH_CONTRA2`와 `FIXMATCH_TREND2`는 selector/게시에서 제외한다. 공개 HTML만 게시하며 SQLite/raw CSV/민감 로컬 경로는 올리지 않는다.
+- 실제 브라우저/스크린샷/시각·사용성 검증은 사용자 담당이며 OMP는 비UI 검증과 HTML 정적 검사만 수행한다.
 
 LITE CSV archive 예 (신규 필수 요건은 Run 계약 참조):
 

@@ -9,7 +9,7 @@ The research SQLite on MCSVR remains independent of Pages.
 
 - `/`: published strategies, run history, and case metrics from
   `publication/catalog_summary.json`. Strategy selection filters Runs and Cases;
-  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained. The Dashboard publication filter shows all, published, or unpublished cases based on the presence of the exact-run report link, independently of execution and verification status.
+  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained. The Dashboard publication filter shows all, published, or unpublished cases based on the presence of the case's own exact published asset report link, independently of execution and verification status. A run index alone does not mark its cases published.
 - `/legacy/`: historical document/run discovery, existing unversioned research
   dashboards, unregistered archives and previously approved review previews.
   A review preview is not an official Run promotion. Registered exact-run links
@@ -17,9 +17,15 @@ The research SQLite on MCSVR remains independent of Pages.
 - `/catalog/`: compatibility redirect to the root (no second catalog payload).
 - Existing detailed report paths remain unchanged. Run links point only to
   existing exact-run archive index pages under
-  `research/archive/<strategy_id>/<revision>/<run_id>/`. Single-asset case links
-  use an existing matching asset HTML within that exact run when available,
-  otherwise its run index. No link is fabricated from an unversioned/latest report.
+  `research/archive/<strategy_id>/<revision>/<run_id>/`. A case link points only
+  to an existing matching asset HTML for that case's single declared symbol in
+  that exact run, and only when that page contains the case's exact ID as a
+  complete token; otherwise the case is unpublished and has no detail link. A
+  run index is never substituted for a case link, so the presence of a run does
+  not mark its cases published. Cases with multiple or unmatched symbols, or a
+  page that does not include the case, also have no detail link. Legitimate
+  legacy asset HTML under the same run archive is retained. No link is
+  fabricated from an unversioned/latest report.
   For a new approved static report package, commit only the report files under
   `publication/archive/<strategy_id>/<revision>/<run_id>/`. Pages copies this
   tree before building the unified index; review files remain under
