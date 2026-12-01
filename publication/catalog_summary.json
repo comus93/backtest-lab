@@ -18,7 +18,10 @@
       "execution_at": "2026-11-29T04:22:25.230145+00:00",
       "time_source": "run_started",
       "archive_created_at": null,
-      "case_count": 72
+      "case_count": 72,
+      "run_name": "Momentum Trend - Pyramiding Study",
+      "description": "Initial multi-asset pyramiding concept and strategy comparison.",
+      "verification_status": "pass"
     },
     {
       "run_key": "gold_trend_research/r01/20261129-0007",
@@ -36,7 +39,10 @@
       "execution_at": null,
       "time_source": "unknown",
       "archive_created_at": "2026-11-29T10:20:37.597183+00:00",
-      "case_count": 72
+      "case_count": 72,
+      "run_name": "Momentum Trend - FULL Optimization",
+      "description": "FULL archive and database optimization verification using the earlier research results.",
+      "verification_status": "pass"
     },
     {
       "run_key": "gold_trend_research/r01/20261201-0002",
@@ -54,3657 +60,1548 @@
       "execution_at": "2026-11-30T23:16:14.927452+00:00",
       "time_source": "run_started",
       "archive_created_at": null,
-      "case_count": 72
+      "case_count": 72,
+      "run_name": "Momentum Trend - Multi-strategy Comparison",
+      "description": "Native FULL run with SMA105 and 3LB, six public strategies, and updated comparison reporting.",
+      "verification_status": "pass"
     }
   ],
   "cases": [
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.094495937102538,
-      "cagr": 0.037884522250148045,
-      "max_drawdown": -0.6643427571939715,
-      "sharpe": 0.27248956260351365,
-      "volatility": 0.2801498420493652,
-      "calmar": 0.057025566757382004,
-      "avg_exposure": 1.0,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5954298198163652,
-      "cagr": 0.023773655027088614,
-      "max_drawdown": -0.496872978746698,
-      "sharpe": 0.2331792395716684,
-      "volatility": 0.1463235024265528,
-      "calmar": 0.04784654437650199,
-      "avg_exposure": 0.24436511852700246,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.776817784004437,
-      "cagr": 0.02933337450622764,
-      "max_drawdown": -0.46502159429522727,
-      "sharpe": 0.25879662463194114,
-      "volatility": 0.16341272519196803,
-      "calmar": 0.06307959644472945,
-      "avg_exposure": 0.5999039019052848,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9724407758993732,
-      "cagr": 0.03475501039114093,
-      "max_drawdown": -0.5738179733483006,
-      "sharpe": 0.26518139784389855,
-      "volatility": 0.220625902610299,
-      "calmar": 0.06056800589277647,
-      "avg_exposure": 0.7998451717947259,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.32463164349406726,
-      "cagr": 0.01424039592967441,
-      "max_drawdown": -0.21762657015096987,
-      "sharpe": 0.24907709132513633,
-      "volatility": 0.06543640818549391,
-      "calmar": 0.0654350060279666,
-      "avg_exposure": 0.24436511852700674,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9412236813665869,
-      "cagr": 0.03392507288395996,
-      "max_drawdown": -0.5551975926949086,
-      "sharpe": 0.26394136093698095,
-      "volatility": 0.20991990660454962,
-      "calmar": 0.06110450284787603,
-      "avg_exposure": 0.762945102010656,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9936313459863482,
-      "cagr": 0.03531130441416197,
-      "max_drawdown": -0.5870097405563208,
-      "sharpe": 0.2661056728518541,
-      "volatility": 0.22848520926127364,
-      "calmar": 0.060154545954717455,
-      "avg_exposure": 0.8267703321705919,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5836107595905418,
-      "cagr": 0.023390851797353562,
-      "max_drawdown": -0.3975025161857184,
-      "sharpe": 0.21766984679256604,
-      "volatility": 0.18627386584591657,
-      "calmar": 0.058844537694511215,
-      "avg_exposure": 0.7629451020106683,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EEM__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.880592821489113,
-      "cagr": 0.03227627711909942,
-      "max_drawdown": -0.4339575639554589,
-      "sharpe": 0.25987207020438685,
-      "volatility": 0.19805622056190053,
-      "calmar": 0.07437657457772122,
-      "avg_exposure": 0.8267703321705985,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.055452257551845,
-      "cagr": 0.03690271012071711,
-      "max_drawdown": -0.5355017672173059,
-      "sharpe": 0.279119332201671,
-      "volatility": 0.20584846988141006,
-      "calmar": 0.06891239652201192,
-      "avg_exposure": 1.0,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.05479863498669513,
-      "cagr": 0.002686892167925281,
-      "max_drawdown": -0.44844825834983426,
-      "sharpe": 0.0794705938665421,
-      "volatility": 0.11203830610336818,
-      "calmar": 0.005991532173215038,
-      "avg_exposure": 0.2058402997151376,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.6484534936488993,
-      "cagr": 0.02545853250758423,
-      "max_drawdown": -0.35831980337440694,
-      "sharpe": 0.2674945439414715,
-      "volatility": 0.1218612237272494,
-      "calmar": 0.07104975016126226,
-      "avg_exposure": 0.6000430894107004,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8617407306774654,
-      "cagr": 0.03175331456426167,
-      "max_drawdown": -0.4525075428231633,
-      "sharpe": 0.2731639163041013,
-      "volatility": 0.163503025053835,
-      "calmar": 0.07017190114921606,
-      "avg_exposure": 0.7999864931013665,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.21420662208110564,
-      "cagr": 0.009809810566565824,
-      "max_drawdown": -0.1364722592892348,
-      "sharpe": 0.2569950912155189,
-      "volatility": 0.04136229530541814,
-      "calmar": 0.07188135242764053,
-      "avg_exposure": 0.20584029971513879,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8737389606713037,
-      "cagr": 0.032086727393656256,
-      "max_drawdown": -0.4576674398544829,
-      "sharpe": 0.27350437804621,
-      "volatility": 0.1659619855639209,
-      "calmar": 0.0701092640626966,
-      "avg_exposure": 0.8116965885569369,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9230418526958319,
-      "cagr": 0.03343583049821186,
-      "max_drawdown": -0.47879371855140396,
-      "sharpe": 0.27493629510661005,
-      "volatility": 0.17625198882663806,
-      "calmar": 0.0698334777644376,
-      "avg_exposure": 0.8605760598770438,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9189340568415909,
-      "cagr": 0.03332468841912717,
-      "max_drawdown": -0.2944856194547907,
-      "sharpe": 0.29503572438298326,
-      "volatility": 0.14895382464338833,
-      "calmar": 0.11316236249778289,
-      "avg_exposure": 0.8116965885569369,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWJ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9920105562171833,
-      "cagr": 0.035268954309932044,
-      "max_drawdown": -0.28962642988920595,
-      "sharpe": 0.3003180653897624,
-      "volatility": 0.1563812976892856,
-      "calmar": 0.121773949716619,
-      "avg_exposure": 0.8605760598770438,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.407514855436564,
-      "cagr": 0.06360292330446549,
-      "max_drawdown": -0.7414300377737387,
-      "sharpe": 0.35153279020130923,
-      "volatility": 0.32977316142056357,
-      "calmar": 0.08578411996288059,
-      "avg_exposure": 1.0,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.496198123200275,
-      "cagr": 0.020472399293169907,
-      "max_drawdown": -0.6184550252176046,
-      "sharpe": 0.19968217980730435,
-      "volatility": 0.18999508247371008,
-      "calmar": 0.0331024867749545,
-      "avg_exposure": 0.2725929981089818,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6661039288066406,
-      "cagr": 0.050557771086852554,
-      "max_drawdown": -0.5364924230094487,
-      "sharpe": 0.3523168692990224,
-      "volatility": 0.19300908557724067,
-      "calmar": 0.09423762371749682,
-      "avg_exposure": 0.600043299204369,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.1393996611783983,
-      "cagr": 0.059227939176489164,
-      "max_drawdown": -0.6508625831397767,
-      "sharpe": 0.35136443259668504,
-      "volatility": 0.2600812520735252,
-      "calmar": 0.09099914591920796,
-      "avg_exposure": 0.7998870887341759,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.7110451337684622,
-      "cagr": 0.0273824271262626,
-      "max_drawdown": -0.28500890203906937,
-      "sharpe": 0.3556359253315679,
-      "volatility": 0.08660217506034554,
-      "calmar": 0.09607569072529876,
-      "avg_exposure": 0.272592998109132,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9989086750837117,
-      "cagr": 0.05679164860993313,
-      "max_drawdown": -0.6153591988326106,
-      "sharpe": 0.3515739252991664,
-      "volatility": 0.23733388873983854,
-      "calmar": 0.09229024075315975,
-      "avg_exposure": 0.732810954778745,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.151861708194451,
-      "cagr": 0.05943902005720192,
-      "max_drawdown": -0.6541681197824786,
-      "sharpe": 0.35135056507408263,
-      "volatility": 0.2623070956879925,
-      "calmar": 0.09086199443189978,
-      "avg_exposure": 0.806408144899501,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9472723581927855,
-      "cagr": 0.05586888232457232,
-      "max_drawdown": -0.4371225794502609,
-      "sharpe": 0.35675941397690014,
-      "volatility": 0.22165719081528887,
-      "calmar": 0.12781056150161538,
-      "avg_exposure": 0.7328109547787527,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "EWY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.3179745260676645,
-      "cagr": 0.0621793718849426,
-      "max_drawdown": -0.4796010428314139,
-      "sharpe": 0.3726519707331256,
-      "volatility": 0.23909115166535813,
-      "calmar": 0.1296481165217138,
-      "avg_exposure": 0.8064081448995106,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.181577234878259,
-      "cagr": 0.08626209119508155,
-      "max_drawdown": -0.45555012734257216,
-      "sharpe": 0.5450192683730734,
-      "volatility": 0.18273010409658194,
-      "calmar": 0.18935806625340432,
-      "avg_exposure": 1.0,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.43660886616334893,
-      "cagr": 0.018388552917662837,
-      "max_drawdown": -0.17156328421036793,
-      "sharpe": 0.3081844488396105,
-      "volatility": 0.06632520424796015,
-      "calmar": 0.10718233217729216,
-      "avg_exposure": 0.3005350396923238,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.8877516723629957,
-      "cagr": 0.05478597446713285,
-      "max_drawdown": -0.2960805644641896,
-      "sharpe": 0.5409452397192901,
-      "volatility": 0.10991803182818337,
-      "calmar": 0.1850373886117037,
-      "avg_exposure": 0.6008811498206686,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.9158167621206377,
-      "cagr": 0.07106697858002664,
-      "max_drawdown": -0.37947237827222546,
-      "sharpe": 0.543095410800116,
-      "volatility": 0.14634205080137316,
-      "calmar": 0.18727839666117857,
-      "avg_exposure": 0.8005461409186573,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.7459045466874608,
-      "cagr": 0.028425124144101366,
-      "max_drawdown": -0.1566333304755857,
-      "sharpe": 0.5372393643841212,
-      "volatility": 0.05506402001953138,
-      "calmar": 0.1814755777572639,
-      "avg_exposure": 0.3005350396922365,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.4185604457716208,
-      "cagr": 0.06377606317172502,
-      "max_drawdown": -0.34237859351164524,
-      "sharpe": 0.5421442220067841,
-      "volatility": 0.12974430654649835,
-      "calmar": 0.1862735123641888,
-      "avg_exposure": 0.7095542413036625,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.153010432540726,
-      "cagr": 0.07423976535594079,
-      "max_drawdown": -0.39549119906619246,
-      "sharpe": 0.543503853966942,
-      "volatility": 0.15372657660499425,
-      "calmar": 0.1877153411535599,
-      "avg_exposure": 0.8410294649845391,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.0544627050570208,
-      "cagr": 0.07294300132429155,
-      "max_drawdown": -0.3805538852519854,
-      "sharpe": 0.5565250959780452,
-      "volatility": 0.14588093692682777,
-      "calmar": 0.19167588126446802,
-      "avg_exposure": 0.7095542413035358,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "GLD__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.4857212776296027,
-      "cagr": 0.07841171444014394,
-      "max_drawdown": -0.4168914693089285,
-      "sharpe": 0.5611724562904356,
-      "volatility": 0.15665237208022534,
-      "calmar": 0.1880866369612342,
-      "avg_exposure": 0.8410294649845032,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 15.436228445735278,
-      "cagr": 0.15119809136608908,
-      "max_drawdown": -0.5340402273455868,
-      "sharpe": 0.7441094138061476,
-      "volatility": 0.22294712529589064,
-      "calmar": 0.2831211650807836,
-      "avg_exposure": 1.0,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5306467295282595,
-      "cagr": 0.021641398240383802,
-      "max_drawdown": -0.3741985986925189,
-      "sharpe": 0.28518792489751305,
-      "volatility": 0.08901830888736158,
-      "calmar": 0.057833990602852735,
-      "avg_exposure": 0.13350637842758956,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.932042841609058,
-      "cagr": 0.09367712868786104,
-      "max_drawdown": -0.3562257846518796,
-      "sharpe": 0.745472650677206,
-      "volatility": 0.13198345252953747,
-      "calmar": 0.262971218603411,
-      "avg_exposure": 0.6012120122542061,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 9.041416823047996,
-      "cagr": 0.12301703182591783,
-      "max_drawdown": -0.4505165684680791,
-      "sharpe": 0.7447290977048265,
-      "volatility": 0.1770930488166431,
-      "calmar": 0.2730577306939469,
-      "avg_exposure": 0.8007471601292774,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5223084589538955,
-      "cagr": 0.021360751866740246,
-      "max_drawdown": -0.08911136687484067,
-      "sharpe": 0.7475496335574501,
-      "volatility": 0.028867806501910273,
-      "calmar": 0.23970849753367604,
-      "avg_exposure": 0.13350637842769777,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 11.361218685066424,
-      "cagr": 0.13481843434627194,
-      "max_drawdown": -0.48631123819303634,
-      "sharpe": 0.7444566646358037,
-      "volatility": 0.19595633373302015,
-      "calmar": 0.2772266477887914,
-      "avg_exposure": 0.8831694104070968,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 12.012375647079221,
-      "cagr": 0.13775236755991438,
-      "max_drawdown": -0.49502557656977586,
-      "sharpe": 0.7443917856769627,
-      "volatility": 0.20071856052656198,
-      "calmar": 0.27827323289930583,
-      "avg_exposure": 0.903878829791816,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 10.05389686855258,
-      "cagr": 0.12845622171715387,
-      "max_drawdown": -0.34062684436972945,
-      "sharpe": 0.7599429779070346,
-      "volatility": 0.1808494664208952,
-      "calmar": 0.3771171410604461,
-      "avg_exposure": 0.8831694104070298,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "QQQ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 11.002643481112969,
-      "cagr": 0.13313949744245046,
-      "max_drawdown": -0.3794105543577424,
-      "sharpe": 0.7690910672318663,
-      "volatility": 0.18510696167596585,
-      "calmar": 0.35091142276689163,
-      "avg_exposure": 0.9038788297917769,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9424689173355993,
-      "cagr": 0.05578226346156234,
-      "max_drawdown": -0.7628015142556759,
-      "sharpe": 0.3326219224916721,
-      "volatility": 0.33193135618203307,
-      "calmar": 0.07312814987787929,
-      "avg_exposure": 1.0,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.40374298851955737,
-      "cagr": 0.017203828817960343,
-      "max_drawdown": -0.42643671009704387,
-      "sharpe": 0.18664665643920353,
-      "volatility": 0.16392129100632233,
-      "calmar": 0.04034321720108309,
-      "avg_exposure": 0.4281716806389467,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.469175258065556,
-      "cagr": 0.046511042874274766,
-      "max_drawdown": -0.5367991443178386,
-      "sharpe": 0.3286123749823042,
-      "volatility": 0.20040256543055426,
-      "calmar": 0.0866451509221028,
-      "avg_exposure": 0.6005072025785307,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.813493175061215,
-      "cagr": 0.053404811727144175,
-      "max_drawdown": -0.6630306306778726,
-      "sharpe": 0.3308444052363763,
-      "volatility": 0.26610131962309874,
-      "calmar": 0.08054652267353606,
-      "avg_exposure": 0.8001900231086828,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.060281331817488,
-      "cagr": 0.03702509970037671,
-      "max_drawdown": -0.4057602293840531,
-      "sharpe": 0.3260878714031034,
-      "volatility": 0.14354813922625753,
-      "calmar": 0.09124871542137353,
-      "avg_exposure": 0.42817168063894673,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.429293892796978,
-      "cagr": 0.04565430257456593,
-      "max_drawdown": -0.5238085410964317,
-      "sharpe": 0.3283741525021139,
-      "volatility": 0.19435463586121063,
-      "calmar": 0.08715837752283062,
-      "avg_exposure": 0.5821419810701155,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6629339570394763,
-      "cagr": 0.050494910626150524,
-      "max_drawdown": -0.6029588845130185,
-      "sharpe": 0.32979596598832794,
-      "volatility": 0.23306265971709797,
-      "calmar": 0.08374519709902424,
-      "avg_exposure": 0.699754007111137,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.8088490693695083,
-      "cagr": 0.05331728793097956,
-      "max_drawdown": -0.7050438388158904,
-      "sharpe": 0.3388275373295217,
-      "volatility": 0.24246470713375115,
-      "calmar": 0.07562265634506513,
-      "avg_exposure": 0.5821419810701155,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SLV__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.5479176083510406,
-      "cagr": 0.04816468903837845,
-      "max_drawdown": -0.7833602698584036,
-      "sharpe": 0.31388718103090435,
-      "volatility": 0.2612998443733621,
-      "calmar": 0.061484722791831745,
-      "avg_exposure": 0.6997540071112616,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.990804652674916,
-      "cagr": 0.10274828357143062,
-      "max_drawdown": -0.551894372777572,
-      "sharpe": 0.5986300451743873,
-      "volatility": 0.19559809279477205,
-      "calmar": 0.18617381991832863,
-      "avg_exposure": 1.0,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.09713445295760503,
-      "cagr": 0.004673418850710709,
-      "max_drawdown": -0.4589143631696796,
-      "sharpe": 0.09647612631359866,
-      "volatility": 0.09743019342604707,
-      "calmar": 0.010183640403912904,
-      "avg_exposure": 0.132407759566479,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.456076011673521,
-      "cagr": 0.06436017967038854,
-      "max_drawdown": -0.3719268713219619,
-      "sharpe": 0.6004146652375333,
-      "volatility": 0.11506172409601503,
-      "calmar": 0.173045253336037,
-      "avg_exposure": 0.6008598199219048,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.9767394510253844,
-      "cagr": 0.08406065882734848,
-      "max_drawdown": -0.4679355120049241,
-      "sharpe": 0.5994967156861524,
-      "volatility": 0.15484037155389502,
-      "calmar": 0.17964154604804583,
-      "avg_exposure": 0.8005266741099883,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.33819268685001447,
-      "cagr": 0.014760117174536624,
-      "max_drawdown": -0.09358419150832009,
-      "sharpe": 0.602608233513236,
-      "volatility": 0.024858957558333703,
-      "calmar": 0.15772019757444158,
-      "avg_exposure": 0.13240775956650813,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.78021047572277,
-      "cagr": 0.09225178962864833,
-      "max_drawdown": -0.5055668053835918,
-      "sharpe": 0.5991155377553565,
-      "volatility": 0.17229120298981093,
-      "calmar": 0.18247200695594237,
-      "avg_exposure": 0.8865983897546088,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.016400617253783,
-      "cagr": 0.09445414178171974,
-      "max_drawdown": -0.5154615859747376,
-      "sharpe": 0.5990135531653594,
-      "volatility": 0.1770885407765299,
-      "calmar": 0.1832418638977859,
-      "avg_exposure": 0.9100884238759752,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.235767712886388,
-      "cagr": 0.09642728077388285,
-      "max_drawdown": -0.31251690320758796,
-      "sharpe": 0.6947299456097412,
-      "volatility": 0.14865189395719008,
-      "calmar": 0.3085506088924459,
-      "avg_exposure": 0.8865983897545908,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "SPY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.206579010580149,
-      "cagr": 0.09616857516088961,
-      "max_drawdown": -0.31251690320758785,
-      "sharpe": 0.6746056730623243,
-      "volatility": 0.15391664489947726,
-      "calmar": 0.3077227957075016,
-      "avg_exposure": 0.910088423875966,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.646861808865361,
-      "cagr": -0.05100614961659855,
-      "max_drawdown": -0.9818692538851105,
-      "sharpe": 0.051159364527852316,
-      "volatility": 0.37635214507434,
-      "calmar": -0.051948005719473146,
-      "avg_exposure": 0.9999999999999997,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.7403992318202166,
-      "cagr": -0.06558049111417275,
-      "max_drawdown": -0.9063184185248838,
-      "sharpe": -0.17960249040265377,
-      "volatility": 0.22931486088917175,
-      "calmar": -0.07235921699672726,
-      "avg_exposure": 0.3369299335881384,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.18279576553833787,
-      "cagr": -0.01010170809213784,
-      "max_drawdown": -0.8750182900478026,
-      "sharpe": 0.06580925822944829,
-      "volatility": 0.22208181973191313,
-      "calmar": -0.011544567933072552,
-      "avg_exposure": 0.5991964787781576,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.416972301761377,
-      "cagr": -0.026770893585244093,
-      "max_drawdown": -0.9490227013119888,
-      "sharpe": 0.05906346443411793,
-      "volatility": 0.29807097258905896,
-      "calmar": -0.028208907487918173,
-      "avg_exposure": 0.7992166407916309,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.027083108280030688,
-      "cagr": 0.0013449578091579983,
-      "max_drawdown": -0.6564842334916321,
-      "sharpe": 0.07307697645838739,
-      "volatility": 0.12423039554779645,
-      "calmar": 0.002048728271819405,
-      "avg_exposure": 0.3369299335881384,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.2632300932591418,
-      "cagr": -0.015246992165280582,
-      "max_drawdown": -0.9080759147171596,
-      "sharpe": 0.06352053973224797,
-      "volatility": 0.24909467111891775,
-      "calmar": -0.01679043780170031,
-      "avg_exposure": 0.6707550204873612,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.34879828525579415,
-      "cagr": -0.02134273348542548,
-      "max_drawdown": -0.9335435751404092,
-      "sharpe": 0.061076656520752975,
-      "volatility": 0.276481073917014,
-      "calmar": -0.022862064561062868,
-      "avg_exposure": 0.742811348128051,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.1155005204761257,
-      "cagr": 0.038405546506555144,
-      "max_drawdown": -0.7451503455426449,
-      "sharpe": 0.2773493932624964,
-      "volatility": 0.2411794077941558,
-      "calmar": 0.051540667915260595,
-      "avg_exposure": 0.6707550204873614,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0005",
       "case_id": "USO__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9344104033490788,
-      "cagr": 0.03374225089271299,
-      "max_drawdown": -0.7814746740037113,
-      "sharpe": 0.2582406523418041,
-      "volatility": 0.2586308899537812,
-      "calmar": 0.04317766399241333,
-      "avg_exposure": 0.742811348128051,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0005"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.094495937102538,
-      "cagr": 0.037884522250148045,
-      "max_drawdown": -0.6643427571939715,
-      "sharpe": 0.27248956260351365,
-      "volatility": 0.2801498420493652,
-      "calmar": 0.057025566757382004,
-      "avg_exposure": 1.0,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5954298198163652,
-      "cagr": 0.023773655027088614,
-      "max_drawdown": -0.496872978746698,
-      "sharpe": 0.2331792395716684,
-      "volatility": 0.1463235024265528,
-      "calmar": 0.04784654437650199,
-      "avg_exposure": 0.24436511852700246,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.776817784004437,
-      "cagr": 0.02933337450622764,
-      "max_drawdown": -0.46502159429522727,
-      "sharpe": 0.25879662463194114,
-      "volatility": 0.16341272519196803,
-      "calmar": 0.06307959644472945,
-      "avg_exposure": 0.5999039019052848,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9724407758993732,
-      "cagr": 0.03475501039114093,
-      "max_drawdown": -0.5738179733483006,
-      "sharpe": 0.26518139784389855,
-      "volatility": 0.220625902610299,
-      "calmar": 0.06056800589277647,
-      "avg_exposure": 0.7998451717947259,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.32463164349406726,
-      "cagr": 0.01424039592967441,
-      "max_drawdown": -0.21762657015096987,
-      "sharpe": 0.24907709132513633,
-      "volatility": 0.06543640818549391,
-      "calmar": 0.0654350060279666,
-      "avg_exposure": 0.24436511852700674,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9412236813665869,
-      "cagr": 0.03392507288395996,
-      "max_drawdown": -0.5551975926949086,
-      "sharpe": 0.26394136093698095,
-      "volatility": 0.20991990660454962,
-      "calmar": 0.06110450284787603,
-      "avg_exposure": 0.762945102010656,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9936313459863482,
-      "cagr": 0.03531130441416197,
-      "max_drawdown": -0.5870097405563208,
-      "sharpe": 0.2661056728518541,
-      "volatility": 0.22848520926127364,
-      "calmar": 0.060154545954717455,
-      "avg_exposure": 0.8267703321705919,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5836107595905418,
-      "cagr": 0.023390851797353562,
-      "max_drawdown": -0.3975025161857184,
-      "sharpe": 0.21766984679256604,
-      "volatility": 0.18627386584591657,
-      "calmar": 0.058844537694511215,
-      "avg_exposure": 0.7629451020106683,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EEM__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.880592821489113,
-      "cagr": 0.03227627711909942,
-      "max_drawdown": -0.4339575639554589,
-      "sharpe": 0.25987207020438685,
-      "volatility": 0.19805622056190053,
-      "calmar": 0.07437657457772122,
-      "avg_exposure": 0.8267703321705985,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.055452257551845,
-      "cagr": 0.03690271012071711,
-      "max_drawdown": -0.5355017672173059,
-      "sharpe": 0.279119332201671,
-      "volatility": 0.20584846988141006,
-      "calmar": 0.06891239652201192,
-      "avg_exposure": 1.0,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.05479863498669513,
-      "cagr": 0.002686892167925281,
-      "max_drawdown": -0.44844825834983426,
-      "sharpe": 0.0794705938665421,
-      "volatility": 0.11203830610336818,
-      "calmar": 0.005991532173215038,
-      "avg_exposure": 0.2058402997151376,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.6484534936488993,
-      "cagr": 0.02545853250758423,
-      "max_drawdown": -0.35831980337440694,
-      "sharpe": 0.2674945439414715,
-      "volatility": 0.1218612237272494,
-      "calmar": 0.07104975016126226,
-      "avg_exposure": 0.6000430894107004,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8617407306774654,
-      "cagr": 0.03175331456426167,
-      "max_drawdown": -0.4525075428231633,
-      "sharpe": 0.2731639163041013,
-      "volatility": 0.163503025053835,
-      "calmar": 0.07017190114921606,
-      "avg_exposure": 0.7999864931013665,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.21420662208110564,
-      "cagr": 0.009809810566565824,
-      "max_drawdown": -0.1364722592892348,
-      "sharpe": 0.2569950912155189,
-      "volatility": 0.04136229530541814,
-      "calmar": 0.07188135242764053,
-      "avg_exposure": 0.20584029971513879,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8737389606713037,
-      "cagr": 0.032086727393656256,
-      "max_drawdown": -0.4576674398544829,
-      "sharpe": 0.27350437804621,
-      "volatility": 0.1659619855639209,
-      "calmar": 0.0701092640626966,
-      "avg_exposure": 0.8116965885569369,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9230418526958319,
-      "cagr": 0.03343583049821186,
-      "max_drawdown": -0.47879371855140396,
-      "sharpe": 0.27493629510661005,
-      "volatility": 0.17625198882663806,
-      "calmar": 0.0698334777644376,
-      "avg_exposure": 0.8605760598770438,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9189340568415909,
-      "cagr": 0.03332468841912717,
-      "max_drawdown": -0.2944856194547907,
-      "sharpe": 0.29503572438298326,
-      "volatility": 0.14895382464338833,
-      "calmar": 0.11316236249778289,
-      "avg_exposure": 0.8116965885569369,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWJ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9920105562171833,
-      "cagr": 0.035268954309932044,
-      "max_drawdown": -0.28962642988920595,
-      "sharpe": 0.3003180653897624,
-      "volatility": 0.1563812976892856,
-      "calmar": 0.121773949716619,
-      "avg_exposure": 0.8605760598770438,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.407514855436564,
-      "cagr": 0.06360292330446549,
-      "max_drawdown": -0.7414300377737387,
-      "sharpe": 0.35153279020130923,
-      "volatility": 0.32977316142056357,
-      "calmar": 0.08578411996288059,
-      "avg_exposure": 1.0,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.496198123200275,
-      "cagr": 0.020472399293169907,
-      "max_drawdown": -0.6184550252176046,
-      "sharpe": 0.19968217980730435,
-      "volatility": 0.18999508247371008,
-      "calmar": 0.0331024867749545,
-      "avg_exposure": 0.2725929981089818,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6661039288066406,
-      "cagr": 0.050557771086852554,
-      "max_drawdown": -0.5364924230094487,
-      "sharpe": 0.3523168692990224,
-      "volatility": 0.19300908557724067,
-      "calmar": 0.09423762371749682,
-      "avg_exposure": 0.600043299204369,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.1393996611783983,
-      "cagr": 0.059227939176489164,
-      "max_drawdown": -0.6508625831397767,
-      "sharpe": 0.35136443259668504,
-      "volatility": 0.2600812520735252,
-      "calmar": 0.09099914591920796,
-      "avg_exposure": 0.7998870887341759,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.7110451337684622,
-      "cagr": 0.0273824271262626,
-      "max_drawdown": -0.28500890203906937,
-      "sharpe": 0.3556359253315679,
-      "volatility": 0.08660217506034554,
-      "calmar": 0.09607569072529876,
-      "avg_exposure": 0.272592998109132,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9989086750837117,
-      "cagr": 0.05679164860993313,
-      "max_drawdown": -0.6153591988326106,
-      "sharpe": 0.3515739252991664,
-      "volatility": 0.23733388873983854,
-      "calmar": 0.09229024075315975,
-      "avg_exposure": 0.732810954778745,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.151861708194451,
-      "cagr": 0.05943902005720192,
-      "max_drawdown": -0.6541681197824786,
-      "sharpe": 0.35135056507408263,
-      "volatility": 0.2623070956879925,
-      "calmar": 0.09086199443189978,
-      "avg_exposure": 0.806408144899501,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9472723581927855,
-      "cagr": 0.05586888232457232,
-      "max_drawdown": -0.4371225794502609,
-      "sharpe": 0.35675941397690014,
-      "volatility": 0.22165719081528887,
-      "calmar": 0.12781056150161538,
-      "avg_exposure": 0.7328109547787527,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "EWY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.3179745260676645,
-      "cagr": 0.0621793718849426,
-      "max_drawdown": -0.4796010428314139,
-      "sharpe": 0.3726519707331256,
-      "volatility": 0.23909115166535813,
-      "calmar": 0.1296481165217138,
-      "avg_exposure": 0.8064081448995106,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.181577234878259,
-      "cagr": 0.08626209119508155,
-      "max_drawdown": -0.45555012734257216,
-      "sharpe": 0.5450192683730734,
-      "volatility": 0.18273010409658194,
-      "calmar": 0.18935806625340432,
-      "avg_exposure": 1.0,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.43660886616334893,
-      "cagr": 0.018388552917662837,
-      "max_drawdown": -0.17156328421036793,
-      "sharpe": 0.3081844488396105,
-      "volatility": 0.06632520424796015,
-      "calmar": 0.10718233217729216,
-      "avg_exposure": 0.3005350396923238,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.8877516723629957,
-      "cagr": 0.05478597446713285,
-      "max_drawdown": -0.2960805644641896,
-      "sharpe": 0.5409452397192901,
-      "volatility": 0.10991803182818337,
-      "calmar": 0.1850373886117037,
-      "avg_exposure": 0.6008811498206686,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.9158167621206377,
-      "cagr": 0.07106697858002664,
-      "max_drawdown": -0.37947237827222546,
-      "sharpe": 0.543095410800116,
-      "volatility": 0.14634205080137316,
-      "calmar": 0.18727839666117857,
-      "avg_exposure": 0.8005461409186573,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.7459045466874608,
-      "cagr": 0.028425124144101366,
-      "max_drawdown": -0.1566333304755857,
-      "sharpe": 0.5372393643841212,
-      "volatility": 0.05506402001953138,
-      "calmar": 0.1814755777572639,
-      "avg_exposure": 0.3005350396922365,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.4185604457716208,
-      "cagr": 0.06377606317172502,
-      "max_drawdown": -0.34237859351164524,
-      "sharpe": 0.5421442220067841,
-      "volatility": 0.12974430654649835,
-      "calmar": 0.1862735123641888,
-      "avg_exposure": 0.7095542413036625,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.153010432540726,
-      "cagr": 0.07423976535594079,
-      "max_drawdown": -0.39549119906619246,
-      "sharpe": 0.543503853966942,
-      "volatility": 0.15372657660499425,
-      "calmar": 0.1877153411535599,
-      "avg_exposure": 0.8410294649845391,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.0544627050570208,
-      "cagr": 0.07294300132429155,
-      "max_drawdown": -0.3805538852519854,
-      "sharpe": 0.5565250959780452,
-      "volatility": 0.14588093692682777,
-      "calmar": 0.19167588126446802,
-      "avg_exposure": 0.7095542413035358,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "GLD__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.4857212776296027,
-      "cagr": 0.07841171444014394,
-      "max_drawdown": -0.4168914693089285,
-      "sharpe": 0.5611724562904356,
-      "volatility": 0.15665237208022534,
-      "calmar": 0.1880866369612342,
-      "avg_exposure": 0.8410294649845032,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 15.436228445735278,
-      "cagr": 0.15119809136608908,
-      "max_drawdown": -0.5340402273455868,
-      "sharpe": 0.7441094138061476,
-      "volatility": 0.22294712529589064,
-      "calmar": 0.2831211650807836,
-      "avg_exposure": 1.0,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5306467295282595,
-      "cagr": 0.021641398240383802,
-      "max_drawdown": -0.3741985986925189,
-      "sharpe": 0.28518792489751305,
-      "volatility": 0.08901830888736158,
-      "calmar": 0.057833990602852735,
-      "avg_exposure": 0.13350637842758956,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.932042841609058,
-      "cagr": 0.09367712868786104,
-      "max_drawdown": -0.3562257846518796,
-      "sharpe": 0.745472650677206,
-      "volatility": 0.13198345252953747,
-      "calmar": 0.262971218603411,
-      "avg_exposure": 0.6012120122542061,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 9.041416823047996,
-      "cagr": 0.12301703182591783,
-      "max_drawdown": -0.4505165684680791,
-      "sharpe": 0.7447290977048265,
-      "volatility": 0.1770930488166431,
-      "calmar": 0.2730577306939469,
-      "avg_exposure": 0.8007471601292774,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.5223084589538955,
-      "cagr": 0.021360751866740246,
-      "max_drawdown": -0.08911136687484067,
-      "sharpe": 0.7475496335574501,
-      "volatility": 0.028867806501910273,
-      "calmar": 0.23970849753367604,
-      "avg_exposure": 0.13350637842769777,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 11.361218685066424,
-      "cagr": 0.13481843434627194,
-      "max_drawdown": -0.48631123819303634,
-      "sharpe": 0.7444566646358037,
-      "volatility": 0.19595633373302015,
-      "calmar": 0.2772266477887914,
-      "avg_exposure": 0.8831694104070968,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 12.012375647079221,
-      "cagr": 0.13775236755991438,
-      "max_drawdown": -0.49502557656977586,
-      "sharpe": 0.7443917856769627,
-      "volatility": 0.20071856052656198,
-      "calmar": 0.27827323289930583,
-      "avg_exposure": 0.903878829791816,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 10.05389686855258,
-      "cagr": 0.12845622171715387,
-      "max_drawdown": -0.34062684436972945,
-      "sharpe": 0.7599429779070346,
-      "volatility": 0.1808494664208952,
-      "calmar": 0.3771171410604461,
-      "avg_exposure": 0.8831694104070298,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "QQQ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 11.002643481112969,
-      "cagr": 0.13313949744245046,
-      "max_drawdown": -0.3794105543577424,
-      "sharpe": 0.7690910672318663,
-      "volatility": 0.18510696167596585,
-      "calmar": 0.35091142276689163,
-      "avg_exposure": 0.9038788297917769,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.9424689173355993,
-      "cagr": 0.05578226346156234,
-      "max_drawdown": -0.7628015142556759,
-      "sharpe": 0.3326219224916721,
-      "volatility": 0.33193135618203307,
-      "calmar": 0.07312814987787929,
-      "avg_exposure": 1.0,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.40374298851955737,
-      "cagr": 0.017203828817960343,
-      "max_drawdown": -0.42643671009704387,
-      "sharpe": 0.18664665643920353,
-      "volatility": 0.16392129100632233,
-      "calmar": 0.04034321720108309,
-      "avg_exposure": 0.4281716806389467,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.469175258065556,
-      "cagr": 0.046511042874274766,
-      "max_drawdown": -0.5367991443178386,
-      "sharpe": 0.3286123749823042,
-      "volatility": 0.20040256543055426,
-      "calmar": 0.0866451509221028,
-      "avg_exposure": 0.6005072025785307,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.813493175061215,
-      "cagr": 0.053404811727144175,
-      "max_drawdown": -0.6630306306778726,
-      "sharpe": 0.3308444052363763,
-      "volatility": 0.26610131962309874,
-      "calmar": 0.08054652267353606,
-      "avg_exposure": 0.8001900231086828,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.060281331817488,
-      "cagr": 0.03702509970037671,
-      "max_drawdown": -0.4057602293840531,
-      "sharpe": 0.3260878714031034,
-      "volatility": 0.14354813922625753,
-      "calmar": 0.09124871542137353,
-      "avg_exposure": 0.42817168063894673,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.429293892796978,
-      "cagr": 0.04565430257456593,
-      "max_drawdown": -0.5238085410964317,
-      "sharpe": 0.3283741525021139,
-      "volatility": 0.19435463586121063,
-      "calmar": 0.08715837752283062,
-      "avg_exposure": 0.5821419810701155,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6629339570394763,
-      "cagr": 0.050494910626150524,
-      "max_drawdown": -0.6029588845130185,
-      "sharpe": 0.32979596598832794,
-      "volatility": 0.23306265971709797,
-      "calmar": 0.08374519709902424,
-      "avg_exposure": 0.699754007111137,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.8088490693695083,
-      "cagr": 0.05331728793097956,
-      "max_drawdown": -0.7050438388158904,
-      "sharpe": 0.3388275373295217,
-      "volatility": 0.24246470713375115,
-      "calmar": 0.07562265634506513,
-      "avg_exposure": 0.5821419810701155,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SLV__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.5479176083510406,
-      "cagr": 0.04816468903837845,
-      "max_drawdown": -0.7833602698584036,
-      "sharpe": 0.31388718103090435,
-      "volatility": 0.2612998443733621,
-      "calmar": 0.061484722791831745,
-      "avg_exposure": 0.6997540071112616,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.990804652674916,
-      "cagr": 0.10274828357143062,
-      "max_drawdown": -0.551894372777572,
-      "sharpe": 0.5986300451743873,
-      "volatility": 0.19559809279477205,
-      "calmar": 0.18617381991832863,
-      "avg_exposure": 1.0,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.09713445295760503,
-      "cagr": 0.004673418850710709,
-      "max_drawdown": -0.4589143631696796,
-      "sharpe": 0.09647612631359866,
-      "volatility": 0.09743019342604707,
-      "calmar": 0.010183640403912904,
-      "avg_exposure": 0.132407759566479,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.456076011673521,
-      "cagr": 0.06436017967038854,
-      "max_drawdown": -0.3719268713219619,
-      "sharpe": 0.6004146652375333,
-      "volatility": 0.11506172409601503,
-      "calmar": 0.173045253336037,
-      "avg_exposure": 0.6008598199219048,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.9767394510253844,
-      "cagr": 0.08406065882734848,
-      "max_drawdown": -0.4679355120049241,
-      "sharpe": 0.5994967156861524,
-      "volatility": 0.15484037155389502,
-      "calmar": 0.17964154604804583,
-      "avg_exposure": 0.8005266741099883,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.33819268685001447,
-      "cagr": 0.014760117174536624,
-      "max_drawdown": -0.09358419150832009,
-      "sharpe": 0.602608233513236,
-      "volatility": 0.024858957558333703,
-      "calmar": 0.15772019757444158,
-      "avg_exposure": 0.13240775956650813,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 4.78021047572277,
-      "cagr": 0.09225178962864833,
-      "max_drawdown": -0.5055668053835918,
-      "sharpe": 0.5991155377553565,
-      "volatility": 0.17229120298981093,
-      "calmar": 0.18247200695594237,
-      "avg_exposure": 0.8865983897546088,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.016400617253783,
-      "cagr": 0.09445414178171974,
-      "max_drawdown": -0.5154615859747376,
-      "sharpe": 0.5990135531653594,
-      "volatility": 0.1770885407765299,
-      "calmar": 0.1832418638977859,
-      "avg_exposure": 0.9100884238759752,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.235767712886388,
-      "cagr": 0.09642728077388285,
-      "max_drawdown": -0.31251690320758796,
-      "sharpe": 0.6947299456097412,
-      "volatility": 0.14865189395719008,
-      "calmar": 0.3085506088924459,
-      "avg_exposure": 0.8865983897545908,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "SPY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.206579010580149,
-      "cagr": 0.09616857516088961,
-      "max_drawdown": -0.31251690320758785,
-      "sharpe": 0.6746056730623243,
-      "volatility": 0.15391664489947726,
-      "calmar": 0.3077227957075016,
-      "avg_exposure": 0.910088423875966,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.646861808865361,
-      "cagr": -0.05100614961659855,
-      "max_drawdown": -0.9818692538851105,
-      "sharpe": 0.051159364527852316,
-      "volatility": 0.37635214507434,
-      "calmar": -0.051948005719473146,
-      "avg_exposure": 0.9999999999999997,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__CONTRA2",
       "label": "Contra 2.0",
-      "kind": "CONTRA2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.7403992318202166,
-      "cagr": -0.06558049111417275,
-      "max_drawdown": -0.9063184185248838,
-      "sharpe": -0.17960249040265377,
-      "volatility": 0.22931486088917175,
-      "calmar": -0.07235921699672726,
-      "avg_exposure": 0.3369299335881384,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__FIX60",
       "label": "Fixed 60/40",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.18279576553833787,
-      "cagr": -0.01010170809213784,
-      "max_drawdown": -0.8750182900478026,
-      "sharpe": 0.06580925822944829,
-      "volatility": 0.22208181973191313,
-      "calmar": -0.011544567933072552,
-      "avg_exposure": 0.5991964787781576,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.416972301761377,
-      "cagr": -0.026770893585244093,
-      "max_drawdown": -0.9490227013119888,
-      "sharpe": 0.05906346443411793,
-      "volatility": 0.29807097258905896,
-      "calmar": -0.028208907487918173,
-      "avg_exposure": 0.7992166407916309,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__FIXMATCH_CONTRA2",
       "label": "Fixed Match Contra 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.027083108280030688,
-      "cagr": 0.0013449578091579983,
-      "max_drawdown": -0.6564842334916321,
-      "sharpe": 0.07307697645838739,
-      "volatility": 0.12423039554779645,
-      "calmar": 0.002048728271819405,
-      "avg_exposure": 0.3369299335881384,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__FIXMATCH_TREND2",
       "label": "Fixed Match Trend 2.0",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.2632300932591418,
-      "cagr": -0.015246992165280582,
-      "max_drawdown": -0.9080759147171596,
-      "sharpe": 0.06352053973224797,
-      "volatility": 0.24909467111891775,
-      "calmar": -0.01679043780170031,
-      "avg_exposure": 0.6707550204873612,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__FIXMATCH_TREND25",
       "label": "Fixed Match Trend 2.5",
-      "kind": "FIX",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.34879828525579415,
-      "cagr": -0.02134273348542548,
-      "max_drawdown": -0.9335435751404092,
-      "sharpe": 0.061076656520752975,
-      "volatility": 0.276481073917014,
-      "calmar": -0.022862064561062868,
-      "avg_exposure": 0.742811348128051,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.1155005204761257,
-      "cagr": 0.038405546506555144,
-      "max_drawdown": -0.7451503455426449,
-      "sharpe": 0.2773493932624964,
-      "volatility": 0.2411794077941558,
-      "calmar": 0.051540667915260595,
-      "avg_exposure": 0.6707550204873614,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261129-0007",
       "case_id": "USO__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-01-03",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9344104033490788,
-      "cagr": 0.03374225089271299,
-      "max_drawdown": -0.7814746740037113,
-      "sharpe": 0.2582406523418041,
-      "volatility": 0.2586308899537812,
-      "calmar": 0.04317766399241333,
-      "avg_exposure": 0.742811348128051,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261129-0007"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8680114569227055,
-      "cagr": 0.03262606424058889,
-      "max_drawdown": -0.6643427571939708,
-      "sharpe": 0.2543381812882994,
-      "volatility": 0.2807679563605764,
-      "calmar": 0.04911028815666448,
-      "avg_exposure": 1.0,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.797872469413967,
-      "cagr": 0.030597626552112844,
-      "max_drawdown": -0.5738179733483,
-      "sharpe": 0.2468221099924845,
-      "volatility": 0.22104855728995448,
-      "calmar": 0.05332287933326983,
-      "avg_exposure": 0.7997938512831799,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.5806570161356743,
-      "cagr": -0.04366914507205677,
-      "max_drawdown": -0.6839566158855032,
-      "sharpe": -0.16448921394733723,
-      "volatility": 0.17662093162945755,
-      "calmar": -0.06384782902570409,
-      "avg_exposure": 0.5374566238007756,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6119711295925474,
-      "cagr": 0.05056571551765865,
-      "max_drawdown": -0.282320314146699,
-      "sharpe": 0.38839991368068927,
-      "volatility": 0.16025185007736567,
-      "calmar": 0.1791076057367368,
-      "avg_exposure": 0.5870585833843641,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.41453429538745756,
-      "cagr": 0.017977783303940065,
-      "max_drawdown": -0.39689166606099535,
-      "sharpe": 0.18916540649258243,
-      "volatility": 0.18511636034030826,
-      "calmar": 0.04529644948800006,
-      "avg_exposure": 0.7617507069299592,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EEM__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.6645983887089459,
-      "cagr": 0.026527424014575196,
-      "max_drawdown": -0.4339575639554607,
-      "sharpe": 0.23184349336320403,
-      "volatility": 0.19674193719419397,
-      "calmar": 0.06112907394165813,
-      "avg_exposure": 0.8256826527527036,
       "symbols": [
         "EEM"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9841899214196193,
-      "cagr": 0.03583216001246914,
-      "max_drawdown": -0.5241876945511627,
-      "sharpe": 0.2736765722989347,
-      "volatility": 0.2070703040063478,
-      "calmar": 0.06835749939370579,
-      "avg_exposure": 1.0,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8096669846473821,
-      "cagr": 0.03094392006141833,
-      "max_drawdown": -0.44183992630665225,
-      "sharpe": 0.2677312667728446,
-      "volatility": 0.16446120280082957,
-      "calmar": 0.0700342323521532,
-      "avg_exposure": 0.7999727486917962,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.28408942438588425,
-      "cagr": -0.017024130429618478,
-      "max_drawdown": -0.4575932654366579,
-      "sharpe": -0.0507197086475068,
-      "volatility": 0.14144004918751865,
-      "calmar": -0.03720362976359195,
-      "avg_exposure": 0.5278628291488059,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.2896630850106712,
-      "cagr": 0.01315550557194678,
-      "max_drawdown": -0.3012039008666726,
-      "sharpe": 0.16682636818675264,
-      "volatility": 0.12672982810083896,
-      "calmar": 0.04367641167359928,
-      "avg_exposure": 0.6113492549499898,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9394039560432104,
-      "cagr": 0.034617867916856726,
-      "max_drawdown": -0.29448561945479157,
-      "sharpe": 0.303077291696708,
-      "volatility": 0.1492908127927762,
-      "calmar": 0.11755367878726297,
-      "avg_exposure": 0.8103282647723704,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWJ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.046842975193798,
-      "cagr": 0.037487963746648756,
-      "max_drawdown": -0.2896264298892055,
-      "sharpe": 0.31415262609749545,
-      "volatility": 0.1562389807450764,
-      "calmar": 0.1294355758933655,
-      "avg_exposure": 0.8575865330921543,
       "symbols": [
         "EWJ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.776726064459086,
-      "cagr": 0.05387251274740623,
-      "max_drawdown": -0.7414300377737391,
-      "sharpe": 0.3236208725950505,
-      "volatility": 0.3315534742199559,
-      "calmar": 0.07266027811493445,
-      "avg_exposure": 0.9999999999999998,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6617121514695214,
-      "cagr": 0.051584445175486326,
-      "max_drawdown": -0.6508625831397759,
-      "sharpe": 0.32312347744227204,
-      "volatility": 0.261432382728545,
-      "calmar": 0.07925550878442235,
-      "avg_exposure": 0.7998033134351904,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.2799801807994794,
-      "cagr": -0.016735030422365793,
-      "max_drawdown": -0.7049414765614785,
-      "sharpe": 0.04075131231223911,
-      "volatility": 0.22833564838607823,
-      "calmar": -0.023739602475931657,
-      "avg_exposure": 0.5448050622576036,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.7593855796052162,
-      "cagr": 0.053533365957361356,
-      "max_drawdown": -0.4103605368109462,
-      "sharpe": 0.35202755359971505,
-      "volatility": 0.21285277102693045,
-      "calmar": 0.13045446907099711,
-      "avg_exposure": 0.5764441722800572,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.462286064971127,
-      "cagr": 0.04738511813963431,
-      "max_drawdown": -0.4243928520508897,
-      "sharpe": 0.3210185537423469,
-      "volatility": 0.2200709525642941,
-      "calmar": 0.11165390253545616,
-      "avg_exposure": 0.7274220987255992,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "EWY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.7119663945362822,
-      "cagr": 0.05259550829693005,
-      "max_drawdown": -0.4796010428314138,
-      "sharpe": 0.3348122486585147,
-      "volatility": 0.23876093958149602,
-      "calmar": 0.10966512496808327,
-      "avg_exposure": 0.8044279603062741,
       "symbols": [
         "EWY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.8622662424053074,
-      "cagr": 0.08464786943930469,
-      "max_drawdown": -0.4555501273425724,
-      "sharpe": 0.5363267494044044,
-      "volatility": 0.1829892211873759,
-      "calmar": 0.1858146104207973,
-      "avg_exposure": 1.0,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.7207753625755493,
-      "cagr": 0.06983871582884049,
-      "max_drawdown": -0.379472378272224,
-      "sharpe": 0.5346507809866898,
-      "volatility": 0.14654970811679008,
-      "calmar": 0.18404163208616975,
-      "avg_exposure": 0.800551487570155,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.766899270934063,
-      "cagr": 0.0835445455200674,
-      "max_drawdown": -0.2494899320012799,
-      "sharpe": 0.7070773691183876,
-      "volatility": 0.12466151312090167,
-      "calmar": 0.33486139039726387,
-      "avg_exposure": 0.5201061441110431,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.7744869527749345,
-      "cagr": 0.053828833145654675,
-      "max_drawdown": -0.38361840560719973,
-      "sharpe": 0.4421820459760713,
-      "volatility": 0.14145105736206903,
-      "calmar": 0.14031869263533694,
-      "avg_exposure": 0.617881200244948,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.7982053615618794,
-      "cagr": 0.07097144337411909,
-      "max_drawdown": -0.38055388525198686,
-      "sharpe": 0.5437932731277472,
-      "volatility": 0.1459052629642121,
-      "calmar": 0.18649512230606916,
-      "avg_exposure": 0.7065945600214747,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "GLD__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.209773052297331,
-      "cagr": 0.07664740052067454,
-      "max_drawdown": -0.4168914693089292,
-      "sharpe": 0.5497723061513452,
-      "volatility": 0.1570085822939552,
-      "calmar": 0.1838545668678015,
-      "avg_exposure": 0.8404094888633243,
       "symbols": [
         "GLD"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 13.927594748002127,
-      "cagr": 0.14899430741352981,
-      "max_drawdown": -0.5340402273455882,
-      "sharpe": 0.7322041508004398,
-      "volatility": 0.2243660919546427,
-      "calmar": 0.27899453970742283,
-      "avg_exposure": 1.0,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 8.293680520736125,
-      "cagr": 0.12135743497479501,
-      "max_drawdown": -0.4505165684680781,
-      "sharpe": 0.7328205309345225,
-      "volatility": 0.17820451776073803,
-      "calmar": 0.26937396639474304,
-      "avg_exposure": 0.8007076783570035,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.047016744351689,
-      "cagr": 0.03749248892249013,
-      "max_drawdown": -0.3959202456463071,
-      "sharpe": 0.338822671329859,
-      "volatility": 0.13630967584235593,
-      "calmar": 0.0946970743092128,
-      "avg_exposure": 0.5672586242090223,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.737877253704981,
-      "cagr": 0.10298168797634233,
-      "max_drawdown": -0.2387985015503179,
-      "sharpe": 0.7287539078495485,
-      "volatility": 0.1502097992036273,
-      "calmar": 0.4312493056186233,
-      "avg_exposure": 0.7587262706674831,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 10.041391917230886,
-      "cagr": 0.13132930103627927,
-      "max_drawdown": -0.2862932757093355,
-      "sharpe": 0.7794806892957233,
-      "volatility": 0.17918419184541592,
-      "calmar": 0.4587229675963949,
-      "avg_exposure": 0.8765900439927988,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "QQQ__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 10.487043111609491,
-      "cagr": 0.13363160669475183,
-      "max_drawdown": -0.3453855640987158,
-      "sharpe": 0.773930877192856,
-      "volatility": 0.1843050326766006,
-      "calmar": 0.3869055935891928,
-      "avg_exposure": 0.900057080966388,
       "symbols": [
         "QQQ"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.697191535287382,
-      "cagr": 0.052300110642527375,
-      "max_drawdown": -0.7628015142556754,
-      "sharpe": 0.3227352719104654,
-      "volatility": 0.33350455993634587,
-      "calmar": 0.06856319719496184,
-      "avg_exposure": 1.0,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.6226377506642975,
-      "cagr": 0.05078571599832915,
-      "max_drawdown": -0.6630306306778728,
-      "sharpe": 0.3212342020751541,
-      "volatility": 0.26736208554054924,
-      "calmar": 0.07659633454099485,
-      "avg_exposure": 0.8001765631617949,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.3419410490787633,
-      "cagr": 0.015226059085360122,
-      "max_drawdown": -0.5815115808263441,
-      "sharpe": 0.1842832400559217,
-      "volatility": 0.23055705591158318,
-      "calmar": 0.02618358702972599,
-      "avg_exposure": 0.4482547458665034,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.39379671547492934,
-      "cagr": 0.017205631100466023,
-      "max_drawdown": -0.810465125843602,
-      "sharpe": 0.19675741075551015,
-      "volatility": 0.2518291449751897,
-      "calmar": 0.02122932937127544,
-      "avg_exposure": 0.5223515003061849,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.5782075930615687,
-      "cagr": 0.04986367605597897,
-      "max_drawdown": -0.7050438388158891,
-      "sharpe": 0.32531820685391244,
-      "volatility": 0.24240345202211858,
-      "calmar": 0.07072422069487805,
-      "avg_exposure": 0.5733239272510956,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SLV__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.351095416945625,
-      "cagr": 0.04490142513152562,
-      "max_drawdown": -0.783360269858403,
-      "sharpe": 0.3019914132128203,
-      "volatility": 0.2611411213652075,
-      "calmar": 0.057318997221599985,
-      "avg_exposure": 0.6915103576198905,
       "symbols": [
         "SLV"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.41335102015227,
-      "cagr": 0.10018785097985705,
-      "max_drawdown": -0.5518943727775729,
-      "sharpe": 0.5838576882772291,
-      "volatility": 0.19702182601839302,
-      "calmar": 0.18153446732140396,
-      "avg_exposure": 1.0,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 3.643247691788459,
-      "cagr": 0.08208239006906326,
-      "max_drawdown": -0.46793551200492634,
-      "sharpe": 0.5845436570306043,
-      "volatility": 0.15595559995498165,
-      "calmar": 0.1754138935029131,
-      "avg_exposure": 0.800502286662891,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.7703927695603863,
-      "cagr": 0.02978237345984458,
-      "max_drawdown": -0.423362707068081,
-      "sharpe": 0.303579126508745,
-      "volatility": 0.12108851329369938,
-      "calmar": 0.07034718212687371,
-      "avg_exposure": 0.5686874872422943,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 2.956803926611579,
-      "cagr": 0.0732247669701982,
-      "max_drawdown": -0.23536817257170783,
-      "sharpe": 0.6805559901420544,
-      "volatility": 0.11346503174832889,
-      "calmar": 0.3111073437420234,
-      "avg_exposure": 0.7501530924678506,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.3587096125402,
-      "cagr": 0.09970429512138912,
-      "max_drawdown": -0.31251690320758807,
-      "sharpe": 0.7205718987334138,
-      "volatility": 0.1471491181666372,
-      "calmar": 0.31903648762051423,
-      "avg_exposure": 0.8789772052992262,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "SPY__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 5.590975187303526,
-      "cagr": 0.10173319291801342,
-      "max_drawdown": -0.3125169032075875,
-      "sharpe": 0.7193854169593765,
-      "volatility": 0.15069158668114208,
-      "calmar": 0.32552860940912925,
-      "avg_exposure": 0.8977584519480696,
       "symbols": [
         "SPY"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__BH",
       "label": "Buy & Hold",
-      "kind": "BH",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.6512389639894647,
-      "cagr": -0.05268207054606411,
-      "max_drawdown": -0.9818692538851106,
-      "sharpe": 0.04798431919908436,
-      "volatility": 0.3780238351496625,
-      "calmar": -0.05365487343412475,
-      "avg_exposure": 0.9999999999999997,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__FIX80",
       "label": "Fixed 80/20",
-      "kind": "FIX",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.42335118667189175,
-      "cagr": -0.02788872947284904,
-      "max_drawdown": -0.9490227013119886,
-      "sharpe": 0.05630750553350886,
-      "volatility": 0.29938490045183624,
-      "calmar": -0.02938678857133123,
-      "avg_exposure": 0.7992859922394621,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__LINEBREAK_LONG_CASH",
       "label": "3LB LineBreak Long/Cash",
-      "kind": "LINEBREAK3",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": -0.1935260311848025,
-      "cagr": -0.010989848619181064,
-      "max_drawdown": -0.6245601057680161,
-      "sharpe": 0.08207429609868878,
-      "volatility": 0.2493416029647246,
-      "calmar": -0.017596142497233222,
-      "avg_exposure": 0.5103082261686058,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__SMA105_LONG",
       "label": "SMA105 LONG",
-      "kind": "SMA105",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.8580781426512976,
-      "cagr": 0.03234322659336786,
-      "max_drawdown": -0.5775182126600286,
-      "sharpe": 0.25367485978527815,
-      "volatility": 0.23335066494083828,
-      "calmar": 0.05600382097803651,
-      "avg_exposure": 0.5521535007144315,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__TREND2",
       "label": "Trend 2.0",
-      "kind": "TREND2",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 1.1092737572849494,
-      "cagr": 0.03909074305619131,
-      "max_drawdown": -0.7451503455426443,
-      "sharpe": 0.2799171574879032,
-      "volatility": 0.24221729470408027,
-      "calmar": 0.05246020925847398,
-      "avg_exposure": 0.6707998675064992,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     },
     {
+      "run_key": "gold_trend_research/r01/20261201-0002",
       "case_id": "USO__TREND25",
       "label": "Trend 2.5",
-      "kind": "TREND25",
-      "start_date": "2007-06-05",
-      "end_date": "2026-11-20",
-      "currency": "USD",
-      "total_return": 0.9182693239260045,
-      "cagr": 0.03403557295342585,
-      "max_drawdown": -0.781474674003709,
-      "sharpe": 0.2593381362769745,
-      "volatility": 0.25979119151997987,
-      "calmar": 0.043553008287590796,
-      "avg_exposure": 0.7433172563864077,
       "symbols": [
         "USO"
-      ],
-      "run_key": "gold_trend_research/r01/20261201-0002"
+      ]
     }
   ]
 }

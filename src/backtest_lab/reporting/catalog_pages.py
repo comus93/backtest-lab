@@ -28,6 +28,30 @@ def _archive_created_at(db_path, archive_path):
     return None
 
 
+def _verification_status(db_path, archive_path):
+    if not archive_path:
+        return "unknown"
+    root = Path(db_path).resolve().parent.parent
+    archive = (root / archive_path).resolve()
+    if not archive.is_relative_to(root / "runs"):
+        return "unknown"
+    for name in ("research/verification.json", "verification.json"):
+        try:
+            data = json.loads((archive / name).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        status = data.get("status")
+        checks = data.get("checks", [])
+        if status in {"fail","failed","blocked"} or any(isinstance(c,dict) and c.get("status") in {"fail","failed"} for c in checks):
+            return "fail"
+        if status in {"pass","passed"}:
+            return "pass"
+        if status == "completed" and checks and all(isinstance(c,dict) and c.get("status") in {"pass","not_applicable"} for c in checks) and any(c.get("status") == "pass" for c in checks):
+            return "pass"
+    return "unknown"
+
 def export_catalog(db_path, run_keys):
     keys = sorted(set(run_keys))
     if not keys:
@@ -48,6 +72,7 @@ def export_catalog(db_path, run_keys):
                 raise ValueError(f"Run not eligible for publication: {key}")
             run = dict(r); pk = run.pop("run_pk")
             path = run.pop("archive_path")
+            run["verification_status"] = _verification_status(db_path, path)
             run["execution_at"] = run.pop("started_at")
             run["time_source"] = "run_started" if run["execution_at"] else "unknown"
             run["archive_created_at"] = None if run["execution_at"] else _archive_created_at(db_path, path)
@@ -135,9 +160,41 @@ def render_catalog(data, site, *, base="../"):
             if _case_on_page(pages[page], case_id):
                 row["report"] = prefix + quote(detail)
         cases.append(row)
-    payload = json.dumps({**data,"runs":runs,"cases":cases}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    # The index is a navigation surface, not a performance database.
+    # Keep individual case identities only during build-time coverage checks.
+    by_run = {}
+    for case in cases:
+        by_run.setdefault(case["run_key"], []).append(case)
+    records = []
+    for r in runs:
+        children = by_run.get(r["run_key"], [])
+        assets = sorted({symbol for c in children for symbol in (c.get("symbols") or []) if isinstance(symbol, str) and _SYMBOL.fullmatch(symbol)})
+        strategies = sorted({c.get("label") or c["case_id"] for c in children})
+        groups = {}
+        for c in children:
+            if c["report"]:
+                item = groups.setdefault(c["report"], {"label": c["symbols"][0], "href": c["report"], "case_count": 0})
+                item["case_count"] += 1
+        covered = sum(g["case_count"] for g in groups.values())
+        # Scope is the explicitly approved public cases, never the raw archive count.
+        publication = "published" if children and covered == len(children) else "partial" if covered else "unpublished"
+        record = {k: r.get(k) for k in ("run_id","run_key","strategy_id","revision","profile","execution_at","archive_created_at","start_date","end_date","verification_status")}
+        record.update(run_name=r.get("run_name") or r.get("strategy_name") or r["strategy_id"],
+                      description=r.get("description"), assets=assets, strategies=strategies,
+                      publication=publication, covered_cases=covered, public_case_count=len(children),
+                      dashboards=sorted(groups.values(), key=lambda g:g["label"]),
+                      report=r["report"] if covered else None)
+        records.append(record)
+    payload = json.dumps({"version": 3, "as_of": data.get("as_of"), "runs": records}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     template = Path(__file__).with_name("catalog_page.html").read_text(encoding="utf-8-sig")
     return template.replace("__LEGACY_HREF__", base + "legacy/").replace("__HOME_HREF__", base or "./").replace("__CATALOG_DATA__", payload, 1)
+
+
+def compact_publication(data):
+    """Discard obsolete duplicated performance metrics from the Pages snapshot."""
+    return {"version":2, "as_of":data.get("as_of"), "runs":data["runs"],
+            "cases":[{key:c[key] for key in ("run_key","case_id","label","symbols") if key in c}
+                     for c in data["cases"]]}
 
 
 def merge_publications(existing, addition):
@@ -146,7 +203,15 @@ def merge_publications(existing, addition):
     old_profiles = {r["run_key"]: r["profile"] for r in existing["runs"]}
     if any(old_profiles.get(r["run_key"],r["profile"]) != r["profile"] for r in addition["runs"]):
         raise ValueError("Run identity/profile collision")
-    runs = [r for r in existing["runs"] if r["run_key"] not in incoming] + addition["runs"]
+    old_runs = {r["run_key"]:r for r in existing["runs"]}
+    refreshed = []
+    for r in addition["runs"]:
+        row = dict(r)
+        for field in ("run_name","description"):
+            if not row.get(field) and old_runs.get(r["run_key"],{}).get(field):
+                row[field] = old_runs[r["run_key"]][field]
+        refreshed.append(row)
+    runs = [r for r in existing["runs"] if r["run_key"] not in incoming] + refreshed
     cases = [c for c in existing["cases"] if c["run_key"] not in incoming] + addition["cases"]
     return {"version": 2, "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "runs": sorted(runs, key=lambda r: r["run_key"]),
@@ -215,6 +280,7 @@ def import_lite(folder, existing):
         if not datetime.fromisoformat(started.replace("Z", "+00:00")).tzinfo:
             raise ValueError("Execution timestamp must include timezone")
     run = {"run_key":key, "strategy_id":parts[0], "strategy_name":m.get("strategy_name", parts[0]),
+           "run_name":m.get("run_name"), "description":m.get("description"),
            "revision":parts[1], "run_id":parts[2], "profile":"LITE", "registration_kind":"native",
            "status":"completed", "verification_status":"pass", "start_date":min(c["start_date"] for c in cases),
            "end_date":max(c["end_date"] for c in cases), "execution_at":started,
@@ -235,12 +301,12 @@ def main():
         if a.snapshot:
             data=merge_publications(json.loads(Path(a.snapshot).read_text(encoding="utf-8-sig")),data)
         out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
-        out.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+        out.write_text(json.dumps(compact_publication(data),ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         print(f"Exported {len(data['runs'])} runs / {len(data['cases'])} cases")
     elif a.action=="import-lite":
         data=import_lite(a.research,json.loads(Path(a.snapshot).read_text(encoding="utf-8-sig")))
         out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
-        out.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+        out.write_text(json.dumps(compact_publication(data),ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         print(f"Published snapshot: {len(data['runs'])} runs / {len(data['cases'])} cases")
     else:
         from .research_index import build_index

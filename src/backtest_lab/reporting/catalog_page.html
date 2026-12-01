@@ -1,91 +1,61 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Backtest-Lab</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#172033;font:15px/1.55 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:24px 16px 48px}a{color:#1d4ed8;text-underline-offset:3px}h1{font-size:clamp(24px,4vw,32px);margin:12px 0 4px}h2{font-size:20px;margin:24px 0 8px}p{margin:6px 0}.muted,small{color:#475569}.summary{display:flex;gap:24px;flex-wrap:wrap;margin:20px 0;padding:16px;background:white;border:1px solid #dbe2ea;border-radius:8px}.summary strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}label{display:grid;gap:4px;font-size:13px;font-weight:600;flex:1 1 140px}input,select,button{font:inherit;color:#172033;border:1px solid #94a3b8;background:white;border-radius:5px;min-height:40px;padding:6px 10px;max-width:100%}button{cursor:pointer}button:hover{background:#edf2f7}:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}.scroll{overflow-x:auto;background:white;border:1px solid #dbe2ea;border-radius:8px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px}th,td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left}.sort-head{background:transparent;border:0;min-height:28px;padding:0;font:inherit;color:inherit;white-space:nowrap}.sort-head:hover{background:#dce5ef}.sort-head::after{content:" ↕";color:#64748b}th[aria-sort=ascending] .sort-head::after{content:" ↑"}th[aria-sort=descending] .sort-head::after{content:" ↓"}th{background:#eef2f6;font-weight:600;position:sticky;top:0}td.num,th.num{text-align:right}tr:last-child td{border-bottom:0}tbody tr:hover{background:#f1f5f9}td.wrap{white-space:normal;min-width:140px}td.pos{color:#166534}td.neg{color:#9f1239}.note{border-left:3px solid #64748b;padding:8px 12px;background:#eef2f6;margin-top:14px;font-size:13px}footer{margin-top:24px;border-top:1px solid #dbe2ea;padding-top:12px}.empty{padding:16px}.filter-run{min-height:32px;padding:4px 8px;font-size:13px}@media(max-width:480px){main{padding:16px 12px}.summary{gap:16px}.controls label{flex-basis:calc(50% - 12px)}.controls label:first-child{flex-basis:100%}}
-#caseRows td.wrap{min-width:100px;max-width:172px;overflow-wrap:anywhere}#caseRows td.time-cell{min-width:98px}#caseRows td,#caseHead th{padding:7px 8px}#caseRows td small{font-size:11px}#caseRows td.num{white-space:nowrap}#caseRows td.time-cell small{white-space:normal}</style></head><body><main>
-<header><nav aria-label="주 메뉴"><a href="__HOME_HREF__">Backtest-Lab</a> · <a href="__LEGACY_HREF__">Legacy</a> · <a href="https://github.com/comus93/backtest-lab">GitHub</a></nav><h1>Backtest-Lab</h1><p>Strategies · Runs · Cases</p><p class="muted" id="asof"></p></header>
-<div class="summary" aria-label="카탈로그 요약"><div><small>Strategies</small><strong id="strategiesCount">0</strong></div><div><small>게시 Run</small><strong id="runsCount">0</strong></div><div><small>Case</small><strong id="casesCount">0</strong></div><div><small>FULL / LITE</small><strong id="profiles">0 / 0</strong></div></div>
-<section aria-labelledby="strategiesTitle"><h2 id="strategiesTitle">Strategies</h2><div class="controls"><label>Strategy<select id="strategy"><option value="">전체 전략</option></select></label></div><div class="scroll" tabindex="0" aria-label="전략 목록"><table><thead><tr><th scope="col">Strategy</th><th scope="col">Revisions</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Cases</th></tr></thead><tbody id="strategyRows"></tbody></table></div></section>
-<section aria-labelledby="runsTitle"><h2 id="runsTitle">Runs · 연구 실행 이력</h2><div class="scroll" tabindex="0" aria-label="Run 목록 가로 스크롤"><table><thead id="runHead"><tr><th scope="col"><button class="sort-head" type="button" data-sort="run_id">Run / 전략</button></th><th scope="col"><button class="sort-head" type="button" data-sort="execution_at">실행 일시 (KST)</button></th><th scope="col"><button class="sort-head" type="button" data-sort="profile">Profile</button></th><th scope="col"><button class="sort-head" type="button" data-sort="registration_kind">등록 방식</button></th><th scope="col"><button class="sort-head" type="button" data-sort="status">실행 상태</button></th><th scope="col"><button class="sort-head" type="button" data-sort="verification_status">검증 상태</button></th><th scope="col"><button class="sort-head" type="button" data-sort="start_date">기간</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="case_count">Cases</button></th><th scope="col">상세 리포트</th></tr></thead><tbody id="runRows"></tbody></table></div></section>
-<section aria-labelledby="casesTitle"><h2 id="casesTitle">Cases · 성과</h2><p class="muted">FFN · 주요 성과 지표 · 헤더 클릭으로 정렬 · 표 좌우 스크롤 가능</p><div class="controls">
-<label>검색<input id="search" type="search" placeholder="Case / 자산 / 전략 / Run"></label>
-<label>Profile<select id="profile"><option value="">전체</option><option>FULL</option><option>LITE</option></select></label>
-<label>Dashboard 게시 여부<select id="publication"><option value="">전체</option><option value="published">게시 완료</option><option value="unpublished">미게시</option></select></label>
-<label>Run<select id="run"><option value="">전체 Run</option></select></label>
-<label>정렬<select id="sort"><option value="execution_at">실행 일시 최신순</option><option value="default">Run / Case</option><option value="custom" hidden>열 정렬</option><option value="cagr">CAGR 높은 순</option><option value="max_drawdown">MDD 작은 순</option><option value="sharpe">Sharpe 높은 순</option><option value="total_return">누적수익 높은 순</option><option value="avg_exposure">평균 비중 높은 순</option><option value="calmar">Calmar 높은 순</option><option value="volatility">변동성 높은 순</option></select></label>
-<button id="reset" type="button">초기화</button></div><p id="count" class="muted" aria-live="polite"></p>
-<div class="scroll" tabindex="0" aria-label="Case 성과표 가로 스크롤"><table><thead id="caseHead"><tr><th scope="col"><button class="sort-head" type="button" data-sort="case_id">Case / Run</button></th><th scope="col"><button class="sort-head" type="button" data-sort="execution_at">실행 일시 (KST)</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="cagr">CAGR</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="max_drawdown">MDD</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="sharpe">Sharpe</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="total_return">누적수익</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="calmar">Calmar</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="volatility">변동성</button></th><th scope="col" class="num"><button class="sort-head" type="button" data-sort="avg_exposure">평균 비중</button></th><th scope="col"><button class="sort-head" type="button" data-sort="symbols">자산</button></th><th scope="col"><button class="sort-head" type="button" data-sort="start_date">기간 / 통화</button></th><th scope="col">Dashboard</th></tr></thead><tbody id="caseRows"></tbody></table></div>
-<p class="note">성과는 승인된 게시용 요약에 저장된 FFN/Runtime 주요 지표를 표시합니다. FULL과 LITE는 동일한 조회 규격을 사용하며 별도 웹 DB는 없습니다. 기간·통화가 다른 Case의 단순 순위는 동등 비교가 아닙니다. MDD는 음수 기준이며 0에 가까울수록 작습니다. 미확인 값은 —로 표시합니다. Case 실행 일시는 소속 Run 기준입니다. 실행 시각이 없는 과거 Run은 아카이브 생성 시각(별도 표기), 그것도 없으면 Run ID 날짜만 사용해 정렬합니다. 소급 등록은 Run의 등록 방식입니다. 게시용 요약에 없는 기존 연구 및 별도로 게시된 검토용 리포트는 Legacy에서 접근할 수 있습니다. 상세 링크는 같은 Run의 실제 게시 파일에만 연결합니다.</p></section>
-<footer><a href="__LEGACY_HREF__">Legacy</a> · <a href="https://github.com/comus93/backtest-lab">GitHub</a></footer>
-<noscript>이 페이지의 검색과 표 표시에는 JavaScript가 필요합니다.</noscript></main>
-<script type="application/json" id="catalog-data">__CATALOG_DATA__</script>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backtest-Lab</title>
+<style>
+:root{color-scheme:light;--ink:#182439;--muted:#586678;--line:#dbe1e9;--bg:#f6f8fb;--link:#245b8c}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,sans-serif}main{max-width:1760px;margin:auto;padding:24px 28px 36px}h1{font-size:27px;margin:0}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--link);outline-offset:3px}.filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:0 0 16px}.field{display:flex;flex-direction:column;gap:4px;min-width:124px}.field:first-child{flex:1;min-width:220px}label,.muted{color:var(--muted);font-size:12px}input,select,button{font:inherit;min-height:38px;border:1px solid #b8c3d1;border-radius:6px;background:white;color:var(--ink);padding:7px 10px}button{cursor:pointer}input{width:100%}.table-wrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:9px}table{width:100%;border-collapse:collapse;min-width:1350px}th,td{padding:12px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{background:#f0f3f7;font-size:12px;white-space:nowrap}th button{background:none;border:0;padding:0;min-height:0;font-weight:650;font-size:12px;text-align:left}th[aria-sort="ascending"] button:after{content:" ↑"}th[aria-sort="descending"] button:after{content:" ↓"}tr:last-child td{border-bottom:0}td.name{min-width:190px;max-width:230px}td.time{min-width:118px;white-space:nowrap}td.profile{white-space:nowrap}td.assets{min-width:140px;max-width:175px}td.strategies{min-width:195px;max-width:235px}td.description{min-width:230px;max-width:320px}td.period{white-space:nowrap;min-width:105px}td.verification,td.publication{white-space:nowrap}td.links{min-width:150px}td.links a{display:inline-block;margin:0 9px 5px 0;font-weight:650}.run-name{font-weight:650}.sub{display:block;color:var(--muted);font-size:12px;margin-top:5px}.pass{color:#28714c;font-weight:650}.fail{color:#9c3937;font-weight:650}.partial{color:#785711;font-weight:650}.empty{text-align:center;padding:35px;color:var(--muted)}#resultCount{margin:0 0 9px;color:var(--muted)}@media(max-width:650px){main{padding:16px 12px}.field{flex:1;min-width:115px}.field:first-child{flex-basis:100%}h1{font-size:23px}}
+</style></head><body><main>
+<header><div><h1><a href="__HOME_HREF__" style="color:inherit">Backtest-Lab</a></h1><div class="muted">Run List · 상세 분석은 Dashboard에서 조회</div></div><a href="__LEGACY_HREF__">Legacy</a></header>
+<section class="filters" aria-label="Run 검색 및 필터">
+<div class="field"><label for="search">검색</label><input id="search" type="search" placeholder="Run, Asset, Strategy, Description"></div>
+<div class="field"><label for="profile">Profile</label><select id="profile"><option value="">전체</option><option>FULL</option><option>LITE</option></select></div>
+<div class="field"><label for="publication">Dashboard 게시 여부</label><select id="publication"><option value="">전체</option><option value="published">게시 완료</option><option value="partial">부분 게시</option><option value="unpublished">미게시</option></select></div>
+<div class="field"><label for="verification">검증 상태</label><select id="verification"><option value="">전체</option><option value="pass">PASS</option><option value="fail">FAIL</option><option value="unknown">Unknown</option></select></div>
+<button type="button" id="reset">초기화</button>
+</section><p id="resultCount" aria-live="polite"></p>
+<div class="table-wrap" tabindex="0" aria-label="Run 목록, 가로 스크롤 가능"><table><thead><tr>
+<th scope="col"><button type="button" data-sort="run_name">Run Name</button></th>
+<th scope="col" aria-sort="descending"><button type="button" data-sort="execution_at">실행 일시 (KST)</button></th>
+<th scope="col"><button type="button" data-sort="profile">Profile</button></th>
+<th scope="col">Assets</th><th scope="col">Strategies</th><th scope="col">Description</th>
+<th scope="col"><button type="button" data-sort="start_date">검증 기간</button></th>
+<th scope="col"><button type="button" data-sort="verification_status">검증 상태</button></th>
+<th scope="col"><button type="button" data-sort="publication">게시 여부</button></th>
+<th scope="col">Dashboard</th>
+</tr></thead><tbody id="runRows"></tbody></table></div>
+<p class="muted">게시 여부는 공개 대상 전략과 자산의 실제 상세 HTML 포함 범위를 기준으로 계산합니다. 과거 실행 일시가 확인되지 않으면 아카이브 생성 일시를 구분해 표시합니다.</p>
+</main><script type="application/json" id="catalog-data">__CATALOG_DATA__</script>
 <script>
 "use strict";
-const data=JSON.parse(document.getElementById("catalog-data").textContent), $=id=>document.getElementById(id);
-const runs=new Map(data.runs.map(r=>[r.run_key,r]));
-const strategyMap=new Map();
-for(const r of data.runs){
- if(!strategyMap.has(r.strategy_id))strategyMap.set(r.strategy_id,{id:r.strategy_id,name:r.strategy_name,revisions:new Set(),runs:0,cases:0});
- const st=strategyMap.get(r.strategy_id);st.revisions.add(r.revision);st.runs++;st.cases+=r.case_count;
-}
-const strategies=[...strategyMap.values()].sort((a,b)=>a.name.localeCompare(b.name));
-$("strategiesCount").textContent=strategies.length;
-const text=v=>v==null||v===""?"—":String(v);
-const pct=v=>typeof v==="number"?(v>0?"+":"")+(v*100).toFixed(2)+"%":"—";
-const num=v=>typeof v==="number"?v.toFixed(2):"—";
-function cell(tr,v,cls=""){const td=document.createElement("td");td.textContent=v === "" ? "" : text(v);if(cls)td.className=cls;tr.append(td);return td}
-function metric(tr,v,percent=true){return cell(tr,percent?pct(v):num(v),"num"+(v>0?" pos":v<0?" neg":""))}
-function clear(t){t.replaceChildren()}
-function empty(t,n,msg){const tr=document.createElement("tr"), td=cell(tr,msg,"empty");td.colSpan=n;t.append(tr)}
-$("asof").textContent="게시용 요약 기준: "+data.as_of;
-$("runsCount").textContent=data.runs.length;$("casesCount").textContent=data.cases.length;
-$("profiles").textContent=data.runs.filter(r=>r.profile==="FULL").length+" / "+data.runs.filter(r=>r.profile==="LITE").length;
-const runSort={key:"execution_at",dir:-1},caseSort={key:"execution_at",dir:-1};
+const data=JSON.parse(document.getElementById("catalog-data").textContent);
+const $=id=>document.getElementById(id);
+const labels={published:"게시 완료",partial:"부분 게시",unpublished:"미게시"};
+let sort={key:"execution_at",dir:-1};
 const dateFormat=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
-function stamp(r){return r.execution_at||r.archive_created_at||null}
-function runDate(r){const d=stamp(r);if(d&&Number.isFinite(Date.parse(d)))return Date.parse(d);const m=/^(\d{4})(\d{2})(\d{2})-/.exec(r.run_id);return m?Date.parse(m[1]+"-"+m[2]+"-"+m[3]+"T00:00:00+09:00"):null}
-function timeCell(tr,r,compact=false){const d=stamp(r);const valid=d&&Number.isFinite(Date.parse(d));const formatted=valid?dateFormat.format(new Date(d)):r.run_id.slice(0,8).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");const td=cell(tr,formatted,"time-cell");if(compact&&valid){const [day,...rest]=formatted.split(" ");td.textContent=day;td.append(document.createElement("br"),document.createTextNode(rest.join(" ")))}if(!r.execution_at){const sm=document.createElement("small");sm.textContent=valid?(compact?"아카이브 생성":"아카이브 생성 · 실행 시각 미확인"):"실행 시각 미확인";td.append(document.createElement("br"),sm)}return td}
-function compare(x,y,dir){if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return dir*(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y)))}
-function value(row,key,run){if(key==="execution_at")return runDate(run);if(key==="symbols")return row.symbols.join(", ");return row[key]}
-function headers(id,state){for(const b of $(id).querySelectorAll("button[data-sort]")){const th=b.closest("th");if(b.dataset.sort===state.key)th.setAttribute("aria-sort",state.dir===1?"ascending":"descending");else th.removeAttribute("aria-sort")}}
-function bindHeaders(id,state,drawFn){for(const b of $(id).querySelectorAll("button[data-sort]"))b.addEventListener("click",()=>{const key=b.dataset.sort;state.dir=state.key===key?-state.dir:(["execution_at","total_return","cagr","max_drawdown","sharpe","calmar","volatility","avg_exposure","case_count"].includes(key)?-1:1);state.key=key;if(id==="caseHead")$("sort").value=state.dir===-1&&[...$("sort").options].some(o=>o.value===key)?key:"custom";drawFn()})}
-for(const st of strategies){const o=document.createElement("option");o.value=st.id;o.textContent=st.name;$("strategy").append(o)}
-function filteredRuns(){const st=$("strategy").value,profile=$("profile").value;return data.runs.filter(r=>(!st||r.strategy_id===st)&&(!profile||r.profile===profile))}
-function refreshRunOptions(){
- const old=$("run").value;
- $("run").replaceChildren(new Option("전체 Run",""));
- for(const r of filteredRuns().sort((a,b)=>b.run_id.localeCompare(a.run_id)))$("run").append(new Option(r.run_id+" · "+r.strategy_name,r.run_key));
- $("run").value=[...$("run").options].some(o=>o.value===old)?old:"";
+function val(r,k){if(k==="execution_at")return r.execution_at||r.archive_created_at||"";return r[k]||""}
+function compare(a,b){const x=val(a,sort.key),y=val(b,sort.key);if(x===""||y==="")return x===""?(y===""?0:1):-1;const v=sort.key==="execution_at"?Date.parse(x)-Date.parse(y):String(x).localeCompare(String(y));return sort.dir*v||b.run_id.localeCompare(a.run_id)}
+function add(tr,cls,text){const td=document.createElement("td");td.className=cls;td.textContent=text??"—";tr.append(td);return td}
+function sub(el,text){const s=document.createElement("span");s.className="sub";s.textContent=text;el.append(s)}
+function matchesPublication(r,publication){return !publication||r.publication===publication}
+function render(){
+ const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,pub=$("publication").value,verification=$("verification").value;
+ const rows=data.runs.filter(r=>(!profile||r.profile===profile)&&matchesPublication(r,pub)&&(!verification||(r.verification_status||"unknown")===verification)&&[r.run_name,r.run_id,r.strategy_id,r.description,...r.assets,...r.strategies].join(" ").toLowerCase().includes(q)).sort(compare);
+ $("resultCount").textContent=rows.length+" / "+data.runs.length+" Runs";
+ const body=$("runRows");body.replaceChildren();
+ for(const r of rows){
+  const tr=document.createElement("tr");body.append(tr);
+  const name=add(tr,"name","");const strong=document.createElement("span");strong.className="run-name";strong.textContent=r.run_name;name.append(strong);sub(name,r.run_id+" · "+r.revision);
+  const stamp=r.execution_at||r.archive_created_at;const time=add(tr,"time",stamp&&Number.isFinite(Date.parse(stamp))?dateFormat.format(new Date(stamp)):"미확인");if(!r.execution_at&&r.archive_created_at)sub(time,"아카이브 생성 일시");
+  add(tr,"profile",r.profile);add(tr,"assets",r.assets.join(", ")||"—");add(tr,"strategies",r.strategies.join(", ")||"—");add(tr,"description",r.description||"—");
+  const period=add(tr,"period",r.start_date||"—");sub(period,"~ "+(r.end_date||"—"));
+  const verification=r.verification_status||"unknown";add(tr,"verification "+verification,verification==="unknown"?"Unknown":verification.toUpperCase());
+  const publication=add(tr,"publication "+r.publication,labels[r.publication]||"미확인");
+  const coveredAssets=r.dashboards.length;if(r.assets.length)sub(publication,coveredAssets+" / "+r.assets.length+" Assets");
+  if(r.publication==="partial")sub(publication,r.covered_cases+" / "+r.public_case_count+" 공개 Case");
+  const links=add(tr,"links",r.dashboards.length?"":"—");for(const d of r.dashboards){const a=document.createElement("a");a.href=d.href;a.textContent=d.label;links.append(a)}
+ }
+ if(!rows.length){const tr=document.createElement("tr"),td=add(tr,"empty","조건에 해당하는 Run이 없습니다.");td.colSpan=10;body.append(tr)}
 }
-function drawStrategies(){
- const t=$("strategyRows");clear(t);
- for(const st of strategies){const tr=document.createElement("tr"),td=cell(tr,"");
- const b=document.createElement("button");b.type="button";b.className="filter-run";b.textContent=st.name;b.setAttribute("aria-pressed",String($("strategy").value===st.id));
- b.addEventListener("click",()=>{$("strategy").value=$("strategy").value===st.id?"":st.id;$("run").value="";refresh();});td.append(b);
- cell(tr,[...st.revisions].sort().join(", "));cell(tr,st.runs,"num");cell(tr,st.cases,"num");t.append(tr)}
- if(!strategies.length)empty(t,4,"게시된 전략 없음");
-}
-function refresh(){refreshRunOptions();drawStrategies();drawRuns();draw()}
-function drawRuns(){clear($("runRows"));headers("runHead",runSort);
-for(const r of filteredRuns().sort((a,b)=>compare(value(a,runSort.key,a),value(b,runSort.key,b),runSort.dir)||b.run_id.localeCompare(a.run_id))){
- const tr=document.createElement("tr"),td=cell(tr,"","wrap");
- const b=document.createElement("button");b.type="button";b.className="filter-run";b.textContent=r.run_id;b.addEventListener("click",()=>{$("run").value=r.run_key;draw();$("casesTitle").scrollIntoView({block:"start"})});td.append(b,document.createElement("br"),document.createTextNode(r.strategy_name+" / "+r.revision));
- timeCell(tr,r);cell(tr,r.profile);cell(tr,r.registration_kind);cell(tr,r.status === "unknown" ? "미확인" : r.status === "completed" ? "완료" : r.status);cell(tr,r.verification_status==="pass"?"PASS":r.verification_status||"미확인");cell(tr,text(r.start_date)+" ~ "+text(r.end_date));cell(tr,r.case_count,"num");if(r.parent_run_key&&runs.has(r.parent_run_key)){const parent=document.createElement("small");parent.textContent="이전 Run: "+runs.get(r.parent_run_key).run_id;td.append(document.createElement("br"),parent)}
- const link=cell(tr,r.report?"":"미게시");if(r.report){const a=document.createElement("a");a.href=r.report;a.textContent="상세 리포트";link.append(a)}
- $("runRows").append(tr)
-}
-if(!filteredRuns().length)empty($("runRows"),9,"게시된 연구 없음");}
-function matchesPublication(c,publication){return !publication||(publication==="published"?Boolean(c.report):!c.report)}
-function draw(){
- const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,run=$("run").value,strategy=$("strategy").value,publication=$("publication").value;headers("caseHead",caseSort);
- const rows=data.cases.filter(c=>{const r=runs.get(c.run_key);return matchesPublication(c,publication)&&(!strategy||r.strategy_id===strategy)&&(!profile||r.profile===profile)&&(!run||c.run_key===run)&&[c.case_id,c.label,c.kind,c.symbols.join(" "),r.strategy_name,r.run_id].join(" ").toLowerCase().includes(q)});
- rows.sort((a,b)=>{const ra=runs.get(a.run_key),rb=runs.get(b.run_key);return (caseSort.key==="default"?0:compare(value(a,caseSort.key,ra),value(b,caseSort.key,rb),caseSort.dir))||rb.run_id.localeCompare(ra.run_id)||a.case_id.localeCompare(b.case_id)});
- $("count").textContent=rows.length+" / "+data.cases.length+" Cases";const t=$("caseRows");clear(t);
- if(!rows.length)empty(t,12,"검색 결과 없음");
- for(const c of rows){const tr=document.createElement("tr"),td=cell(tr,"","wrap");const strong=document.createElement("strong");strong.textContent=c.label||c.case_id;td.append(strong,document.createElement("br"));const sm=document.createElement("small");sm.textContent=runs.get(c.run_key).run_id+" · "+c.case_id;td.append(sm);timeCell(tr,runs.get(c.run_key),true);metric(tr,c.cagr);metric(tr,c.max_drawdown);metric(tr,c.sharpe,false);metric(tr,c.total_return);metric(tr,c.calmar,false);metric(tr,c.volatility);metric(tr,c.avg_exposure);cell(tr,c.symbols.join(", "));cell(tr,text(c.start_date)+" ~ "+text(c.end_date)+" / "+text(c.currency));const report=cell(tr,c.report?"":"미게시");if(c.report){const a=document.createElement("a");a.href=c.report;a.textContent="Dashboard";report.append(a)}t.append(tr)}
-}
-$("search").addEventListener("input",draw);$("run").addEventListener("change",draw);$("publication").addEventListener("change",draw);for(const id of ["strategy","profile"])$(id).addEventListener("change",()=>{$("run").value="";refresh()});
-$("sort").addEventListener("change",()=>{caseSort.key=$("sort").value;caseSort.dir=-1;draw()});
-$("reset").addEventListener("click",()=>{for(const id of ["search","profile","strategy","run","publication"])$(id).value="";$("sort").value="execution_at";caseSort.key="execution_at";caseSort.dir=-1;refresh()});
-bindHeaders("runHead",runSort,drawRuns);bindHeaders("caseHead",caseSort,draw);refresh();
+for(const id of ["search","profile","publication","verification"])$(id).addEventListener(id==="search"?"input":"change",render);
+$("reset").addEventListener("click",()=>{for(const id of ["search","profile","publication","verification"])$(id).value="";render()});
+document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.sort;sort={key,dir:sort.key===key?-sort.dir:key==="execution_at"?-1:1};document.querySelectorAll("th[aria-sort]").forEach(t=>t.removeAttribute("aria-sort"));b.parentElement.setAttribute("aria-sort",sort.dir===1?"ascending":"descending");render()}));
+render();
 </script></body></html>

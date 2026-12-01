@@ -1,22 +1,30 @@
 # Backtest-Lab unified publication index
 
-The root GitHub Pages URL is the single entry point for Strategies / Runs / Cases.
+The root GitHub Pages URL is the single Run-level navigation list. Run and Case storage remain independent of Pages.
 The publication snapshot is a static, explicitly approved projection of stored results,
 not a new database, a replica of the local database, or a live SQLite connection.
 The research SQLite on MCSVR remains independent of Pages.
 
 ## Navigation
 
-- `/`: published strategies, run history, and case metrics from
-  `publication/catalog_summary.json`. Strategy selection filters Runs and Cases;
-  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained. The Dashboard publication filter shows all, published, or unpublished cases based on the presence of the case's own exact published asset report link, independently of execution and verification status. A run index alone does not mark its cases published.
+- `/`: one row per published catalog Run, showing Run name/ID, actual execution
+  time (KST), profile, assets, strategies, description, backtest period,
+  verification, Dashboard publication state and exact report links.
+  Search matches Run, assets, strategies and description. Profile, publication,
+  verification and column sorting are supported. There are no separate Strategy
+  or Case tables, duplicated performance statistics, Baseline markers or Run
+  version/history management. Performance analysis remains in detailed HTML.
+  Publication is complete when all approved public cases have exact detail
+  coverage, partial when only some do, and unpublished when none do.
+  The public HTML embeds only aggregated Run records; individual case IDs are
+  used at build time to prove exact report coverage, not shown as rows.
 - `/legacy/`: historical document/run discovery, existing unversioned research
   dashboards, unregistered archives and previously approved review previews.
   A review preview is not an official Run promotion. Registered exact-run links
   are not duplicated here; legacy document/overview links remain accessible.
 - `/catalog/`: compatibility redirect to the root (no second catalog payload).
-- Existing detailed report paths remain unchanged. Run links point only to
-  existing exact-run archive index pages under
+- Existing detailed report paths remain unchanged. Dashboard links resolve
+  only within the exact-run archive under
   `research/archive/<strategy_id>/<revision>/<run_id>/`. A case link points only
   to an existing matching asset HTML for that case's single declared symbol in
   that exact run, and only when that page contains the case's exact ID as a
@@ -52,7 +60,7 @@ python -m backtest_lab.reporting.catalog_pages import-lite --research runs/<stra
 Use this command only when the run and **all** summary cases have publication approval.
 The adapter requires completed LITE status, matching verification run ID, recorded
 passing checks, matching case count, canonical ratio-valued summary fields and
-unique case IDs. Unknown metrics remain null. Input symbols are linked only when
+unique case IDs. Performance values remain in the original research outputs. Input symbols are linked only when
 the asset ID explicitly matches a declared symbol; otherwise no symbol is inferred.
 The adapter projects the stored verification status, not a new independent
 verification of the research. Noncanonical legacy mappings require an explicit
@@ -64,6 +72,11 @@ Both paths use the same snapshot format and retain previously approved unrelated
 runs. Identical run keys with a different profile are rejected. A full refresh
 without `--snapshot` remains a deliberate replacement of the snapshot.
 
+The persisted publication snapshot contains Run metadata and only
+`run_key`, `case_id`, `label`, `symbols` for individual approved cases; the
+CLI removes duplicated numeric metrics and per-case dates and currency.
+Display names and descriptions can be set explicitly on the Run publication
+record; merge preserves them when a refreshed source has no replacement.
 Do not export the database, local paths, settings, parameters, detailed prices,
 fills, or holdings. Review the summary diff before committing. Build:
 
@@ -76,6 +89,4 @@ The existing Pages workflow builds detailed reports and copies approved review
 HTML before the unified index; it does not access the local DB or rerun research
 for the index. Current historical Runs 20261129-0005 and 20261129-0007 have no
 exact published archive HTML in the snapshot's site, so they show no detail link.
-Previously published candidate review HTML remains accessible via Legacy until
-explicit catalog publication approval. This change does not alter research
-schema, strategy implementation, archives, run status or official promotion.
+Official 20261201-0002 has three exact asset reports (18 of 48 approved public cases). Existing archives and review links remain intact. This change does not alter research schema, strategy implementation, archives, or official promotion. Decisions on future Baseline and Run version management are deferred.

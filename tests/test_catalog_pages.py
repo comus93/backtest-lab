@@ -71,7 +71,7 @@ def test_render_safe_and_only_exact_archive_links(tmp_path):
     archive=tmp_path/'research/archive/s/r01/20261129-0005';archive.mkdir(parents=True);(archive/'index.html').write_text('published')
     html=render_catalog(data,tmp_path)
     assert '<script>test</script>' not in html
-    assert '../research/archive/s/r01/20261129-0005/' in html
+    assert published_records(html)['runs'][0]['publication']=='unpublished'
     assert '../research/archive/s/r01/20261129-0007/' not in html
     assert '20261130-0001' not in html
     assert 'aria-live' in html
@@ -99,23 +99,22 @@ def test_execution_time_and_sort_controls(tmp_path):
     assert a['execution_at']=='2026-11-29T04:22:25+00:00' and a['time_source']=='run_started'
     assert b['execution_at'] is None and b['archive_created_at']=='2026-11-29T10:20:37+00:00'
     html=render_catalog(data,tmp_path)
-    for field in ('execution_at','profile','registration_kind','status','cagr','sharpe','max_drawdown'):
+    for field in ('execution_at','profile','run_name','verification_status','publication','start_date'):
         assert f'data-sort="{field}"' in html
     assert 'Asia/Seoul' in html and 'aria-sort' in html
 
 
-def test_case_table_prioritizes_stored_metrics(tmp_path):
+def test_index_does_not_duplicate_stored_metrics(tmp_path):
     p=tmp_path/'catalog.sqlite';make_db(p)
     data=export_catalog(p,['s/r01/20261129-0005'])
     assert data['cases'][0]['volatility']==.12
     assert data['cases'][0]['calmar']==.33
-    assert 'metric_basis' not in data['cases'][0]
     html=render_catalog(data,tmp_path)
-    head=html.split('<thead id="caseHead">')[1].split('</thead>')[0]
-    assert 'data-sort="metric_basis"' not in head
-    assert head.index('data-sort="cagr"') < head.index('data-sort="start_date"')
-    for key in ('execution_at','total_return','cagr','max_drawdown','sharpe','volatility','calmar','avg_exposure'):
-        assert f'data-sort="{key}"' in head
+    assert 'caseHead' not in html
+    assert 'cagr' not in html and 'volatility' not in html
+    from backtest_lab.reporting.catalog_pages import compact_publication
+    compact=compact_publication(data)
+    assert set(compact['cases'][0])=={'run_key','case_id','label','symbols'}
 
 
 def test_unified_index_uses_publication_snapshot_and_exact_reports(tmp_path):
@@ -131,9 +130,9 @@ def test_unified_index_uses_publication_snapshot_and_exact_reports(tmp_path):
     preview=site/'research/review/s/r01/20261130-0001'
     preview.mkdir(parents=True); (preview/'index.html').write_text('review')
     html=build_index(tmp_path,site).read_text(encoding='utf-8')
-    assert 'id="strategyRows"' in html and 'id="strategy"' in html
+    assert 'id="runRows"' in html and 'id="strategyRows"' not in html
     assert 'href="legacy/"' in html
-    assert '"report": "research/archive/s/r01/20261129-0005/spy_research_report.html"' in html
+    assert '"href": "research/archive/s/r01/20261129-0005/spy_research_report.html"' in html
     assert '20261130-0001' not in html and 'unlisted' not in html
     assert '검증 상태' in html
     legacy=(site/'legacy/index.html').read_text(encoding='utf-8')
@@ -185,25 +184,28 @@ def test_empty_publication_keeps_unregistered_report_accessible(tmp_path):
     folder=site/'research/archive/old_report/r01/20260101-0001'
     folder.mkdir(parents=True); (folder/'index.html').write_text('archived')
     html=build_index(tmp_path,site).read_text(encoding='utf-8')
-    assert '"runs": [], "cases": []' in html
+    assert published_records(html)['runs']==[]
     assert 'old_report' not in html
     assert '../research/archive/old_report/r01/20260101-0001/' in (site/'legacy/index.html').read_text(encoding='utf-8')
 
 
 def test_dashboard_publication_filter(tmp_path):
-    p=tmp_path/'catalog.sqlite';make_db(p)
-    data=export_catalog(p,['s/r01/20261129-0005','s/r01/20261129-0007'])
-    archive=tmp_path/'research/archive/s/r01/20261129-0005'
-    archive.mkdir(parents=True);(archive/'index.html').write_text('published')
+    data=make_asset_catalog(['SPY'],kinds=1)
+    folder=tmp_path/'research/archive/s/r01/20261201-0002'
+    folder.mkdir(parents=True)
+    (folder/'index.html').write_text('run index')
     html=render_catalog(data,tmp_path)
     assert 'id="publication"' in html
-    assert 'value="published"' in html and 'value="unpublished"' in html
-    assert 'matchesPublication(c,publication)' in html
-    assert '"report": "../research/archive/s/r01/20261129-0005/"' in html
-    assert '"report": null' in html
-    published=published_records(html)
-    assert published['runs'][0]['report']=='../research/archive/s/r01/20261129-0005/'
-    assert all(c['report'] is None for c in published['cases'])
+    for value in ('published','partial','unpublished'):
+        assert f'value="{value}"' in html
+    assert 'matchesPublication(r,pub)' in html
+    row=published_records(html)['runs'][0]
+    assert row['publication']=='unpublished' and row['dashboards']==[]
+    assert row['report'] is None
+    (folder/'spy_research_report.html').write_text('"SPY__C0"')
+    row=published_records(render_catalog(data,tmp_path))['runs'][0]
+    assert row['publication']=='published'
+    assert row['covered_cases']==1 and len(row['dashboards'])==1
 
 
 def test_case_links_require_exact_asset_detail_not_run_index(tmp_path):
@@ -215,97 +217,64 @@ def test_case_links_require_exact_asset_detail_not_run_index(tmp_path):
         ids=' '.join(f'"{asset}__C{number}"' for number in range(6))
         (folder/f'{asset.lower()}_research_report.html').write_text(ids)
     published=published_records(render_catalog(data,tmp_path,base=''))
-    assert published['runs'][0]['report']=='research/archive/s/r01/20261201-0002/'
-    assert len(published['cases'])==48
-    linked=[c for c in published['cases'] if c['report']]
-    assert len(linked)==18
-    for asset in ('SPY','QQQ','GLD'):
-        reports={c['report'] for c in published['cases'] if c['symbols']==[asset]}
-        assert reports=={f'research/archive/s/r01/20261201-0002/{asset.lower()}_research_report.html'}
-    for asset in ('EEM','EWJ','EWY','SLV','USO'):
-        assert all(c['report'] is None for c in published['cases'] if c['symbols']==[asset])
-    assert all(c['report']!='research/archive/s/r01/20261201-0002/' for c in published['cases'])
+    row=published['runs'][0]
+    assert row['publication']=='partial'
+    assert row['public_case_count']==48 and row['covered_cases']==18
+    assert {d['href'] for d in row['dashboards']}=={
+        f'research/archive/s/r01/20261201-0002/{asset.lower()}_research_report.html'
+        for asset in ('SPY','QQQ','GLD')}
+    assert all(d['case_count']==6 for d in row['dashboards'])
 
 
-def test_run_index_alone_leaves_every_case_unpublished(tmp_path):
+def test_run_index_alone_leaves_run_unpublished(tmp_path):
     data=make_asset_catalog(['SPY','EEM'],kinds=2)
     folder=tmp_path/'research/archive/s/r01/20261201-0002'
     folder.mkdir(parents=True);(folder/'index.html').write_text('run index')
-    published=published_records(render_catalog(data,tmp_path,base=''))
-    assert published['runs'][0]['report']=='research/archive/s/r01/20261201-0002/'
-    assert all(c['report'] is None for c in published['cases'])
+    row=published_records(render_catalog(data,tmp_path,base=''))['runs'][0]
+    assert row['publication']=='unpublished' and row['covered_cases']==0
+    assert row['dashboards']==[] and row['report'] is None
 
 
 def test_case_links_ignore_multisymbol_missing_and_traversal_symbols(tmp_path):
-    run={'run_key':'s/r01/20261201-0002','strategy_id':'s','strategy_name':'Example','revision':'r01',
-         'run_id':'20261201-0002','profile':'LITE','registration_kind':'native','status':'completed',
-         'verification_status':'pass','start_date':'2020-01-02','end_date':'2025-01-02',
-         'execution_at':None,'finished_at':None,'time_source':'unknown','archive_created_at':None,
-         'parent_run_key':None,'case_count':8}
+    data=make_asset_catalog(['SPY'],kinds=1)
+    run=data['runs'][0]
     symbols={'SPY__OK':['SPY'],'MULTI':['SPY','QQQ'],'MISSING':['EEM'],'EMPTY':[],
-             'TRAVERSAL':['../../spy'],'DOTS':['..'],'BACKSLASH':['..\\spy'],'SLASH':['SPY/QQQ'],
+             'TRAVERSAL':['../../spy'],'DOTS':['..'],'BACKSLASH':[r'..\spy'],'SLASH':['SPY/QQQ'],
              'HIDDEN':['.spy']}
-    cases=[{'run_key':run['run_key'],'case_id':cid,'label':cid,'kind':'trend','start_date':'2020-01-02',
-            'end_date':'2025-01-02','currency':'USD','total_return':.1,'cagr':.05,'max_drawdown':-.2,
-            'sharpe':.4,'volatility':.1,'calmar':.25,'avg_exposure':.8,'symbols':chosen}
-           for cid,chosen in symbols.items()]
+    data['cases']=[{'run_key':run['run_key'],'case_id':cid,'label':cid,'symbols':chosen}
+                   for cid,chosen in symbols.items()]
     folder=tmp_path/'research/archive/s/r01/20261201-0002'
     folder.mkdir(parents=True);(folder/'index.html').write_text('run index')
     (folder/'spy_research_report.html').write_text('"SPY__OK"')
-    published=published_records(render_catalog({'version':2,'as_of':None,'runs':[run],'cases':cases},tmp_path,base=''))
-    by_case={c['case_id']:c for c in published['cases']}
-    assert by_case['SPY__OK']['report']=='research/archive/s/r01/20261201-0002/spy_research_report.html'
-    assert all(by_case[cid]['report'] is None for cid in symbols if cid!='SPY__OK')
-    assert all('..' not in (c['report'] or '') and '\\' not in (c['report'] or '') for c in published['cases'])
+    row=published_records(render_catalog(data,tmp_path,base=''))['runs'][0]
+    assert row['covered_cases']==1 and row['publication']=='partial'
+    assert row['dashboards']==[{'label':'SPY','href':'research/archive/s/r01/20261201-0002/spy_research_report.html','case_count':1}]
+    assert '../../spy' not in row['assets']
 
 
 def test_case_link_requires_case_token_on_existing_asset_page(tmp_path):
-    run_key='s/r01/20261201-0002'
-    run={'run_key':run_key,'strategy_id':'s','strategy_name':'Example','revision':'r01',
-         'run_id':'20261201-0002','profile':'LITE','registration_kind':'native','status':'completed',
-         'verification_status':'pass','start_date':'2020-01-02','end_date':'2025-01-02',
-         'execution_at':None,'finished_at':None,'time_source':'unknown','archive_created_at':None,
-         'parent_run_key':None,'case_count':4}
-    def case(cid):
-        return {'run_key':run_key,'case_id':cid,'label':cid,'kind':'trend','start_date':'2020-01-02',
-                'end_date':'2025-01-02','currency':'USD','total_return':.1,'cagr':.05,
-                'max_drawdown':-.2,'sharpe':.4,'volatility':.1,'calmar':.25,'avg_exposure':.8,
-                'symbols':['SPY']}
-    cases=[case('SPY__TREND2'),case('SPY__TREND25'),case('SPY__BH'),case('SPY__PRIVATE')]
+    data=make_asset_catalog(['SPY'],kinds=4)
+    for c,cid in zip(data['cases'],('SPY__TREND2','SPY__TREND25','SPY__BH','SPY__PRIVATE')):
+        c['case_id']=cid
     folder=tmp_path/'research/archive/s/r01/20261201-0002'
-    folder.mkdir(parents=True);(folder/'index.html').write_text('run index')
-    (folder/'spy_research_report.html').write_text('"SPY__TREND25" "SPY__BH"')
-    published=published_records(render_catalog({'version':2,'as_of':None,'runs':[run],'cases':cases},tmp_path,base=''))
-    by_case={c['case_id']:c for c in published['cases']}
-    detail='research/archive/s/r01/20261201-0002/spy_research_report.html'
-    assert by_case['SPY__TREND25']['report']==detail
-    assert by_case['SPY__BH']['report']==detail
-    assert by_case['SPY__TREND2']['report'] is None
-    assert by_case['SPY__PRIVATE']['report'] is None
+    folder.mkdir(parents=True);(folder/'spy_research_report.html').write_text('"SPY__TREND25" "SPY__BH"')
+    row=published_records(render_catalog(data,tmp_path,base=''))['runs'][0]
+    assert row['covered_cases']==2 and row['public_case_count']==4
+    assert row['publication']=='partial'
 
 
 def test_legacy_exact_asset_link_only_when_file_exists(tmp_path):
     p=tmp_path/'catalog.sqlite';make_db(p)
     with sqlite3.connect(p) as db:
         db.execute("UPDATE runs SET status='unknown' WHERE run_pk=3")
-        db.execute("INSERT INTO cases(run_pk,case_pk,case_id,label,kind,start_date,end_date,currency,metric_basis,total_return,cagr,max_drawdown,sharpe,avg_exposure) VALUES(3,2,'D','legacy missing','trend','2020','2025','USD','index',0.1,0.05,-0.2,0.4,0.7)")
         db.execute("INSERT INTO case_assets VALUES(3,1,'GLD','trade')")
-        db.execute("INSERT INTO case_assets VALUES(3,2,'EEM','trade')")
     data=export_catalog(p,['s/r01/20261129-0005','s/r01/20261129-0007'])
-    site=tmp_path/'site'
-    old=site/'research/archive/s/r01/20261129-0005'
-    old.mkdir(parents=True);(old/'index.html').write_text('run index')
-    legacy=site/'research/archive/s/r01/20261129-0007'
-    legacy.mkdir(parents=True);(legacy/'index.html').write_text('run index')
-    (legacy/'gld_research_report.html').write_text('"C"')
-    published=published_records(render_catalog(data,site,base=''))
-    by_case={c['case_id']:c for c in published['cases']}
-    assert by_case['A']['report'] is None
-    assert by_case['C']['report']=='research/archive/s/r01/20261129-0007/gld_research_report.html'
-    assert by_case['D']['report'] is None
-    by_run={r['run_key']:r for r in published['runs']}
-    assert by_run['s/r01/20261129-0005']['report']=='research/archive/s/r01/20261129-0005/'
-    assert by_run['s/r01/20261129-0007']['report']=='research/archive/s/r01/20261129-0007/'
+    folder=tmp_path/'research/archive/s/r01/20261129-0007'
+    folder.mkdir(parents=True);(folder/'gld_research_report.html').write_text('"C"')
+    rows=published_records(render_catalog(data,tmp_path,base=''))['runs']
+    assert rows[0]['publication']=='unpublished'
+    assert rows[1]['publication']=='published'
+    assert rows[1]['dashboards'][0]['label']=='GLD'
 
 
 def test_render_rejects_unsafe_archive_components(tmp_path):
@@ -319,3 +288,24 @@ def test_render_rejects_unsafe_archive_components(tmp_path):
     data['runs'][0]['revision']='r01/../r02'
     with pytest.raises(ValueError): render_catalog(data,tmp_path)
     assert not (tmp_path/'escape').exists()
+
+
+def test_run_only_payload_and_partial_coverage(tmp_path):
+    data=make_asset_catalog(['SPY','QQQ','GLD'],kinds=2)
+    data['runs'][0]['description']='A comparison run'
+    folder=tmp_path/'research/archive/s/r01/20261201-0002'
+    folder.mkdir(parents=True)
+    (folder/'spy_research_report.html').write_text('"SPY__C0" "SPY__C1"')
+    (folder/'qqq_research_report.html').write_text('"QQQ__C1"')
+    html=render_catalog(data,tmp_path,base='')
+    payload=published_records(html)
+    assert set(payload)=={'version','as_of','runs'}
+    row=payload['runs'][0]
+    assert row['assets']==['GLD','QQQ','SPY']
+    assert row['description']=='A comparison run'
+    assert row['publication']=='partial'
+    assert row['covered_cases']==3 and row['public_case_count']==6
+    assert {d['label'] for d in row['dashboards']}=={'SPY','QQQ'}
+    assert 'caseRows' not in html and 'strategyRows' not in html
+    assert 'cagr' not in html and 'SPY__C1' not in html
+    assert 'value="partial"' in html
