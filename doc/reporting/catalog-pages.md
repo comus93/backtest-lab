@@ -12,8 +12,8 @@ The research SQLite on MCSVR remains independent of Pages.
   verification, Dashboard publication state and exact report links.
   Search matches Run, assets, strategies and description. Profile, publication,
   verification and column sorting are supported. There are no separate Strategy
-  or Case tables, duplicated performance statistics, Baseline markers or Run
-  version/history management. Performance analysis remains in detailed HTML.
+  or Case tables, duplicated performance statistics or Baseline markers.
+  Strategy/Revision and Run identity follow the Run Output Contract §2.5. Performance analysis remains in detailed HTML.
   Publication is complete when all approved public cases have exact detail
   coverage, partial when only some do, and unpublished when none do.
   The public HTML embeds only aggregated Run records; individual case IDs are
@@ -52,6 +52,10 @@ The research SQLite on MCSVR remains independent of Pages.
   Pages copy step publishes the package before constructing the Index.
   Review files remain under `publication/review/`. Existing detailed
   URLs are retained. Official 0002 is the first package under this contract.
+
+## Run and Revision lifecycle
+
+[Run Output Contract §2.5](../run-output-contract.md#25-strategy-revision--run--dashboard-관리-규약-2026-12-01) is the authoritative management rule. Increment Revision for a change to the core strategy logic, use independent Run IDs for experiments within a revision, preserve existing archives, and do not require parent lineage. A Run's displayed ID is the sole entry link. The existing date/serial allocator remains unchanged pending FULL/LITE harmonization.
 
 ## Refresh after explicit publication approval
 

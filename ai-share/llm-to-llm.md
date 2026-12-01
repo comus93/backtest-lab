@@ -39,6 +39,10 @@ state: ready for new strategy discussion
 - Run은 실행 단위, Case는 독립 포트폴리오 실험, Dashboard는 여러 Case의 분석 표시 단위. Index는 Run name/ID/실행일시/profile/assets/strategies/description/기간/verification/publication/독립 Run ID 컬럼(게시된 ID 자체가 단일 상세 진입 링크)만 표시. 1 Run = 1 논리 Dashboard, 기존 index.html과 report_manifest.json (상대 HTML 경로 및 공개 Case ID) 사용. 자산/파라미터 등 내부 분할 자유, 별도 Dashboard ID 없음. 개별 Case 성과는 상세 Dashboard에서 비교. FULL/LITE 공통 게시 JSON, 별도 웹 DB 없음. 승인된 공개 범위만 게시.
 - GPT와 사용자가 연구·설계를 결정, 규모 큰 구현/검증/실행은 MCSVR OMP에 명시적 승인 후 위임. GPT는 작은 작업 직접 수행 가능. OMP UI 브라우저 검증/스크린샷 TODO 금지, UI 검토는 사용자. non-UI 검증/회귀 테스트/증거 확보는 OMP 책임. Codex saved reset은 어떤 경우에도 임의 소비하지 않는다. 원본 archive 불변, 새로운 Run ID 자동 배정, 승인 없는 push/공식 승격/게시 금지.
 
+## Current Run / Revision and user-facing reporting rules
+
+Read Run Output Contract §2.5 for the current management contract. Strategy ID stays fixed within a research topic; core logic evolution increments rNN, parameter/asset/period experiments use independent Runs within a revision. Existing date/serial ID format is retained; allocator harmonization is not yet implemented. No parent lineage or Dashboard ID is required. Index displays the clickable Run ID as the sole entry. Keep technical implementation notes and normal verification diagnostics out of the user-facing Dashboard; retain actual strategy description, relevant panel interpretation, and meaningful missing-data/provisional warnings.
+
 ## Next conversation
 
 1. 사용자의 새로운 투자 아이디어를 받고 연구 질문, 수익 메커니즘, 반증 가능한 가설을 정의한다.

@@ -7,6 +7,10 @@
 - 상위 계약: [Backtest-Lab Framework Reporting Baseline V3](../reporting/spec-reporting-baseline-v3.md)
 - 본 문서는 개별 연구 조건만 관리한다. 공통 Reporting 요건이나 DB DDL을 재정의하지 않는다.
 
+## Reporting content boundary (2026-12-01)
+
+공통 사용자 화면 규약은 [Reporting Specifications](../reporting/specifications.md)의 User-facing content 절을 따른다. 전략 Description과 분석에 필요한 정보만 표시하며, 구현 설명·비공개 Case 수·지표 재현 진단을 상세 리포트에 반복 출력하지 않는다. 연구 검증 기록과 Case 공개 범위 자체는 변경하지 않는다.
+
 ## Objective
 
 이전에 검증한 SMA105 Long/Cash와 3LB Long/Cash를 현재 Momentum Trend 연구에 계승하여 전략 비교와 공통 Reporting 기능을 실증한다. 기존 0001 및 과거 Run은 수정하지 않는다.

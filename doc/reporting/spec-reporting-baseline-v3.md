@@ -203,6 +203,13 @@ Annual Returns는 다른 접이/표시 패널과 동일한 Show/Hide 체크박�
 
 ## 12. 변경 추적
 
+### 2026-12-01 사용자 화면 기술 고지 제거
+
+- 장황한 공통 안내문(archive/read-only, Primary/Compare 내부 동작, X/Y range, glyph 및 체결 처리, 계산 provenance)과 정상 진단(비공개 Case 수, 지표 replay 성공)은 상세 페이지에서 제거한다. 기존 RPT/EX/AC 동작·정합성 요구사항은 그대로 유지하며 사용자에게 해당 내용을 고지하라는 요구로 해석하지 않는다.
+- 실제 전략 설명, 패널 단위/해석 기준, 데이터 누락·잠정 결과 경고는 필요한 위치에 간결하게 표시한다. 내부 검증과 진단은 원본 검증 기록/메타데이터에 유지한다.
+- Run/Revision 및 Dashboard 1:1 관리 규약은 Run Output Contract 2.5와 catalog-pages.md를 따른다.
+
+
 ### 2026-12-01 Run 단위 Index 최종 합의
 
 - 공통 Index는 [게시 규약](catalog-pages.md)에 따라 Run 목록만 제공한다. Run Name/ID, 실제 실행 일시, Profile, Assets, Strategies, Description, 기간, 검증 상태, 게시 여부와 상세 Dashboard 링크. Case 성과 테이블/성과 정렬/Case 단위 게시 필터는 폐기한다.

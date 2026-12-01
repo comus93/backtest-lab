@@ -31,6 +31,9 @@ LITE/FULL 프로파일은 실행 호스트나 연구 규모가 아니라 **표�
 
 ## Reporting subsystem
 
+- 사용자 Dashboard에 개발 명세·정상 실행 진단·비공개 Case 수·지표 재현 로그 등의 장황한 기술 설명을 출력하지 않는다. 설계·검증 기록에 보존한다. 실제 분석에 필요한 전략 설명, 패널별 수치 해석 및 데이터 누락/잠정 결과 경고만 간결하게 제공한다. Run/Revision/게시 관리의 최신 규약은 `doc/run-output-contract.md` 2.5와 `doc/reporting/catalog-pages.md`를 따른다.
+
+
 - Reporting 계약은 `doc/reporting/specifications.md`, 설계는 `doc/reporting/architecture.md`를 따른다.
 - Reporting은 이미 계산된 Runtime/FFN 결과를 읽기 전용으로 시각화하며, 매매·회계·성과 지표를 재계산하지 않는다.
 - 신규 실험은 `reporting/composer.py`의 ChartComposer/Layer/Glyph 합성 계약 및 공통 selectable 성과 패널을 사용한다. 데이터 계산 기준과 렌더링은 분리하고 공통 엔진에는 전략/종목/지표별 조건을 하드코딩하지 않는다.

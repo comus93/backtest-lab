@@ -2,6 +2,10 @@
 
 작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 2026-12-01 `20261201-0002` 공식 FULL common baseline 승인·구현·비UI 검증·Catalog 등록·게시 완료(12절). 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. Run Output Contract 및 AGENTS.md의 역사적 v1/이전 v2 내용과 충돌하면 현재 DB 구현에는 본 문서를 우선 적용한다.
 
+## 관리 규약 참조 (2026-12-01)
+
+Strategy ID, Revision, Run ID의 분리 컬럼과 기존 물리 제약을 유지한다. [Run Output Contract](../run-output-contract.md) 2.5에서 Revision 증가 기준과 Run/Dashboard 1:1 관리 규칙을 정의한다. 부모 계보는 필수 관리하지 않으며 기존 nullable parent_run_pk는 호환성을 위해 보존한다. 별도 Dashboard 테이블/ID를 도입하지 않는다. 기존 Run ID allocator와 DB DDL은 변경하지 않는다.
+
 ## 1. 범위 및 역할
 
 - GPT + 사용자: DB/투자 전략 설계, 실험 조건·검증 기준 정의, 결과 검토. OMP: 승인된 명세대로 소스 수정, 실행, DB 적재, 테스트 및 결과 보고. 설계 변경은 사용자/GPT에게 회부.

@@ -4176,7 +4176,13 @@ def _build_page(data: PageData):
     pnl_panel.figure.title.text = initial_pnl["title"]
     legend.text = _div_legend(data.initial_case, None)
 
-    notes = list(data.notes)
+    # Normal execution diagnostics belong to verification artifacts, not the UI.
+    notes = [
+        note for note in data.notes
+        if "archived case(s) are not published by the recorded visibility/selection metadata." not in str(note)
+        and not ("indicator series from recorded metadata once per asset/fingerprint;" in str(note)
+                 and "verified host-side." in str(note))
+    ]
     notes_html = "".join(
         f"<p>· {_html.escape(str(note))}</p>" for note in notes
     )
@@ -4198,34 +4204,6 @@ def _build_page(data: PageData):
         text=(
             '<div class="opt-head">'
             f"<h1>{data.asset} · strategy research report</h1>"
-            "<p>Recorded archive outputs only. This page executes no strategy, "
-            "matches no fills to trades, and recomputes no investment metric. P&amp;L, "
-            "annual returns and FFN statistics come from the host-side analysis of "
-            "stored rows; missing analysis is shown as an em dash, never filled in.</p>"
-            "<p>Strategy is the primary case; Compare optionally adds one more case "
-            "to Performance, MDD and Relative performance. Performance/MDD always "
-            "include buy &amp; hold, use each case's own colour, and show only the "
-            "visible strategies in their legends and hover. Compare never changes "
-            "the primary case, the shared X range, section collapse, or the "
-            "primary-only price, fills, alternative, P&amp;L, exposure and default "
-            "indicator layers.</p>"
-            "<p>All panels share one X range and each panel fits its own visible Y "
-            "(exposure uses a fixed 0–100% long/cash axis). Use pan, wheel zoom, box "
-            "zoom, and reset. The Full period button restores the whole X range "
-            "without changing the selected cases or the shown layers.</p>"
-            "<p>Actual fills only: START/EXIT are large triangles and ADD/PARTIAL are "
-            "small triangles at their recorded fill price; one fill is one glyph. "
-            "The same primary fills are drawn on every alternative chart. Holding "
-            "connectors appear only for cases whose explicit metadata declares a "
-            "full-rotation strategy; partial-trade cases keep their real markers and "
-            "draw no holding spans. OPEN spans are dashed to the last observation and "
-            "never shown as a fake exit.</p>"
-            "<p>P&amp;L is a percentage axis: completed-trade net returns for "
-            "full-rotation cases and monthly NAV returns otherwise; no monetary axis "
-            "is drawn. Underperformance and regime windows overlap and are "
-            "descriptive, not causal. Fixed-exposure matches in the event tables are "
-            "ex-post comparisons, not tradable portfolios, and are not auto-drawn as "
-            "chart series. Contrarian cases are not published here.</p>"
             "</div>"
         ),
         sizing_mode="stretch_width",
@@ -4235,10 +4213,7 @@ def _build_page(data: PageData):
     summary_heading = Div(
         text=(
             '<div class="opt-head"><h2>Performance summary</h2>'
-            "<p>Stored case metrics where present; otherwise the host-side analysis "
-            "value, with units kept as recorded. Average exposure falls back to the "
-            "mean of recorded daily actual exposure only when the case row has no "
-            "stored value. Click a row to select that strategy.</p></div>"
+            "<p>Click a row to select that strategy.</p></div>"
         ),
         sizing_mode="stretch_width",
     )
@@ -4246,16 +4221,14 @@ def _build_page(data: PageData):
         text=(
             '<div class="opt-head"><h2>Annual returns</h2>'
             "<p>Actual calendar-year returns per strategy. A trailing * marks a "
-            "partial year, also listed in the last column. The monthly returns table "
-            "is intentionally not published.</p></div>"
+            "partial year, also listed in the last column.</p></div>"
         ),
         sizing_mode="stretch_width",
     )
     ffn_heading = Div(
         text=(
             '<div class="opt-head"><h2>FFN comparison summary</h2>'
-            "<p>Selected FFN statistics from stored analysis. Missing values are "
-            "shown as —; the raw FFN dump is not published.</p></div>"
+            "<p>Missing values are shown as —.</p></div>"
         ),
         sizing_mode="stretch_width",
     )

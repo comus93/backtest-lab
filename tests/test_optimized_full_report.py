@@ -1454,6 +1454,12 @@ def test_provisional_notice_and_missing_equity_are_reported(tmp_path):
     assert "SPY__FIX60" in data.case_ids
     assert "SPY__FIX60" not in data.equity
     assert any("no archived equity" in note for note in data.notes)
+    # Preserve missing-equity / provisional warnings but suppress routine diagnostics.
+    from dataclasses import replace
+    data = replace(data, notes=tuple(data.notes) + (
+        "SPY: 3 archived case(s) are not published by the recorded visibility/selection metadata.",
+        "SPY: replayed 2 indicator series from recorded metadata once per asset/fingerprint; the recorded identity was verified host-side.",
+    ))
     layout = _build_page(data)
     summary_source = next(
         source for source in layout.select({"type": ColumnDataSource})
@@ -1463,6 +1469,8 @@ def test_provisional_notice_and_missing_equity_are_reported(tmp_path):
     notes_div = next(layout.select({"name": "optimized-notes"}))
     assert "Provisional local preview" in notes_div.text
     assert "no archived equity" in notes_div.text
+    assert "archived case(s)" not in notes_div.text
+    assert "verified host-side" not in notes_div.text
 
 
 
@@ -1483,6 +1491,11 @@ def test_render_pages_writes_three_standalone_pages(research_inputs, tmp_path):
         assert record["cases"] == 4
         assert record["provisional"] is False
         html = path.read_text(encoding="utf-8")
+        assert "Recorded archive outputs only" not in html
+        assert "Strategy is the primary case" not in html
+        assert "All panels share one X range" not in html
+        assert "Actual fills only: START/EXIT" not in html
+        assert "P&amp;amp;L is a percentage axis" not in html
         # Inline Bokeh JS embeds its own "</head>" template strings; the real
         # rendered head is the last head boundary in the document.
         head = html.rsplit("</head>", 1)[0]
@@ -1537,7 +1550,7 @@ def test_render_pages_writes_three_standalone_pages(research_inputs, tmp_path):
         assert "optimized-holdings-source" not in html
         assert "optimized-holding-mark-source" not in html
         assert "relative_drawdown" not in html
-        assert "Holding connectors appear only for cases" in html
+        assert "Holding connectors appear only for cases" not in html
         for excluded in (f"{asset}__CONTRA2", f"{asset}__FIXMATCH_CONTRA2"):
             assert excluded not in html
         assert f"{asset}__TREND2" in html

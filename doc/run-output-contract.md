@@ -100,6 +100,16 @@ Clean DB는 원 실행 DB에서 저장된 SMA 계산값 78,384개(39,192 numeric
 
 공개/게시 범위: SPY/QQQ/GLD, 공개 6개 전략(Buy & Hold, Trend 2.0 (2/2), Trend 2.5 (2.5/2), Fixed 80/20, SMA105 LONG, 3LB LineBreak Long/Cash). 기존 72-case DB와 Research Output은 보존하며 `Equal Exposure (Trend 2.0)`/`FIXMATCH_TREND2`는 공개/향후 기본 실행에서 제외하고 `CONTRA*`/`FIXMATCH_CONTRA2`는 selector/게시에서 제외한다. 실제 브라우저/스크린샷/시각·사용성 검증은 사용자 담당이며 OMP는 비UI 검증만 수행한다.
 
+### 2.5 Strategy Revision / Run / Dashboard 관리 규약 (2026-12-01)
+
+- Strategy ID는 연구 주제의 고정 식별자. Revision은 해당 Strategy ID 내 `r01`, `r02`, `r03` 순차 번호이며 핵심 투자 로직 변경 시 증가시킨다. 동일 로직의 자산·기간·파라미터 변경이나 추가 검증은 동일 Revision의 독립 신규 Run으로 저장한다.
+- 화면 표기는 `strategy_id-rNN`, 실제 Catalog의 `strategy_id`, `revision`, `run_id`는 별도 컬럼. 전체 논리 식별자는 `strategy_id/revision/run_id`; Run 내부 Case 식별과 기존 PK/FK는 유지한다. 부모 Revision/Run 계보는 필수 관리하지 않으며 기존 nullable parent 컬럼은 호환성으로 보존한다.
+- Run ID는 현재 `YYYYMMDD-NNNN` 자동 발급을 유지하고, 날짜와 실행 시작 시각은 구분한다. Strategy·Revision별 날짜 serial을 공통화하는 안은 제안 상태이며 FULL/LITE의 탐색 범위·동시 실행 충돌·날짜 기준을 합의하기 전 allocator를 변경하지 않는다. 기존 Run 번호의 소급 변경·재사용 금지.
+- 하나의 Run은 하나의 논리 Dashboard와 하나의 진입 URL을 가진다. 별도 Dashboard ID 없음. Index에서는 Run Name 옆 독립 Run ID 컬럼을 표시하고 게시된 ID만 링크로 제공한다. 내부 페이지 분할 기준과 파일명은 자산에 종속되지 않으며 `index.html` 및 `report_manifest.json`의 명시적 Case coverage를 따른다.
+- 0002는 첫 적용 사례. 기존 research.sqlite 및 72 Case 원본은 불변; 승인 공개 48 Case 중 SPY/QQQ/GLD 18 Case를 게시한 부분 게시 상태. 새 연구에 이 공개 범위를 일반화하지 않는다.
+- 상세 Dashboard는 분석을 위한 사용자 화면이다. 구현 규약, 내부 검증 진단·정상 동작 확인·비공개 Case 수 등은 설계 문서와 검증 산출물에 기록하고 UI에 반복 고지하지 않는다. 실제 분석에 영향을 주는 누락·잠정 결과 경고와 전략 설명, 패널별 수익률 단위/해석 기준만 간결하게 표시한다.
+- Baseline 표시 및 새로운 자동 승격/버전 관리 기능은 별도 합의 전 도입하지 않는다. 0002의 공식 기술적 reference identity는 유지한다.
+
 ## 3. FULL Run SQLite schema version 3
 
 이 절은 FULL에만 적용한다. LITE에는 DB schema나 DB 변환을 강제하지 않는다. **물리 DDL은 `doc/database/specifications.md` 5절(commit `6019e68`)을 그대로 구현한다.** 아래는 구현 계약 요지이며 DDL을 재정의하지 않는다.

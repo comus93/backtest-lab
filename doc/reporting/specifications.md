@@ -10,6 +10,10 @@
 
 [Run-level publication contract](catalog-pages.md)는 공통 Index의 권위 있는 명세다. 하나의 Run당 한 행, Run 메타데이터와 실제 Dashboard 링크만 표시한다. 별도 Strategy/Case 성과 테이블 및 Case 필터를 폐기하고 Run 단위 게시 완료/부분 게시/미게시 필터를 사용한다. Case 결과의 원본은 변경하지 않는다. 1 Run = 1 논리 Dashboard이며 Index의 독립 Run ID 컬럼에서 게시된 ID를 클릭하면 Run 대표 index.html로 이동한다. 내부 HTML과 포함 Case는 report_manifest.json으로 명시한다. Baseline 표시 및 FULL/LITE ID 발급 규칙 통일은 후속 합의 대상으로 남긴다.
 
+## User-facing content (2026-12-01)
+
+상세 리포트 상단에는 제목과 필요한 분석·선택 UI만 둔다. 구현 원칙, 차트 내부 동작 규약, 정상 검증 로그, 숨겨진 Case 수 및 지표 replay 성공 로그는 사용자 화면의 필수 고지 대상이 아니며 표시하지 않는다. 내부 진단은 기존 검증 산출물/메타데이터에 유지한다. 잠정 결과 또는 분석값 누락처럼 해석에 실질적인 영향을 주는 경고는 유지한다. P&L 단위, Underperformance 기준, Strategy Description 등 분석에 필요한 설명은 해당 패널에서 간결하게 제공한다. Run/Revision 및 단일 진입 규약은 [Run Output Contract](../run-output-contract.md) 2.5를 따른다.
+
 ## Current authoritative contract: composable renderer (v2)
 
 Effective 2026-11-27, the user designated the layer-based Bokeh ChartComposer as the canonical renderer for new backtest-lab experiments. Gold Trend Research is the first consumer; Multi-Asset Weekly SMA is the second active consumer. PSAR-specific ReportData/ReportConfig, charts.py and render_report are deprecated for new work, retained for historical reproduction and existing URLs. Older requirements below describe legacy reports, not restrictions on v2.
