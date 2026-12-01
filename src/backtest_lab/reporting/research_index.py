@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from html import escape
 from pathlib import Path
 import re
@@ -34,8 +35,10 @@ def _repo_link(root, path, label):
     return _link(f"{REPO}/{mode}/main/{quote(path.relative_to(root).as_posix())}", label)
 
 
-def render_index(repo_root, site_dir):
+def render_index(repo_root, site_dir, *, legacy=False, published_keys=()):
     root, site = Path(repo_root), Path(site_dir)
+    base = "../" if legacy else ""
+    published_keys = set(published_keys)
     docs = root / "doc" / "strategies"
     specs = {}
     for p in docs.glob("*.md"):
@@ -46,6 +49,9 @@ def render_index(repo_root, site_dir):
     runs = root / "runs"
     ids = set(specs) | {p.name for p in runs.glob("*") if p.is_dir()}
     ids |= {p.stem for p in (docs / "reports").glob("*.md")}
+    if legacy:
+        ids |= {p.name for p in (site / "research/archive").glob("*") if p.is_dir()}
+        ids |= {p.parent.name for p in (site / "research").glob("*/index.html") if p.parent.name not in {"archive", "review"}}
     sections = []
     for label, keys in (
         ("진행 중인 연구", ACTIVE & ids),
@@ -58,14 +64,14 @@ def render_index(repo_root, site_dir):
             title = key.replace("_", " ").title()
             if versions:
                 title = versions[-1][1].read_text(encoding="utf-8-sig").splitlines()[0].lstrip("# ").strip()
-            paths = sorted((p for p in (runs/key).glob("r*/*") if p.is_dir() and RUN.fullmatch(p.name)),
+            paths = sorted((p for p in (runs/key).glob("r*/*") if p.is_dir() and RUN.fullmatch(p.name) and f"{key}/{p.parent.name}/{p.name}" not in published_keys),
                            key=lambda p:(p.name,p.parent.name))
             latest = paths[-1] if paths else None
             details = f"Latest run: {latest.parent.name} / {latest.name}" if latest else "아카이브 Run 없음"
             links = []
             page = site / "research" / key / "index.html"
             if page.is_file():
-                links.append(_link(f"research/{quote(key)}/", "대시보드"))
+                links.append(_link(f"{base}research/{quote(key)}/", "대시보드"))
             else:
                 links.append('<span class="muted">전용 대시보드 미게시</span>')
             report = docs / "reports" / f"{key}.md"
@@ -75,10 +81,11 @@ def render_index(repo_root, site_dir):
                 links.append(_repo_link(root, versions[-1][1], "최신 전략 명세"))
             if latest:
                 links.append(_repo_link(root, latest, "최신 Run"))
-                links.append(_repo_link(root, runs/key, "전체 Run"))
+                links.append(_repo_link(root, runs/key, "저장소 Run 기록"))
             for archived in sorted((site/"research"/"archive"/key).glob("r*/*/index.html")):
                 rel = archived.parent.relative_to(site).as_posix()
-                links.append(_link(quote(rel)+"/",f"고정 Run {archived.parent.name}"))
+                if f"{key}/{archived.parent.parent.name}/{archived.parent.name}" not in published_keys:
+                    links.append(_link(base+quote(rel)+"/",f"고정 Run {archived.parent.name}"))
             cards.append(f'<article data-strategy="{escape(key,quote=True)}"><h3>{escape(title)}</h3>'
                          f'<p>{escape(DESCRIPTIONS.get(key,"전략 명세와 실행 기록을 참조해."))}</p>'
                          f'<p class="meta">{escape(details)}</p><nav aria-label="{escape(title,quote=True)} links">'
@@ -100,16 +107,41 @@ footer{margin-top:32px;border-top:1px solid #dbe2ea;padding-top:16px}
 </style></head><body><main><header><h1>Backtest-Lab</h1>
 <p>Research Index · 투자 전략 연구 및 백테스트</p>
 <p class="meta">연구 명세와 Run 기록에서 자동 생성된 목록. 기타 연구는 진행 상태 미지정이며 종료를 의미하지 않아.</p></header>"""
-    if (site / "catalog" / "index.html").is_file():
+    if legacy:
+        html = html.replace("Research Index · 투자 전략 연구 및 백테스트","Legacy · 이전 연구 및 미통합 리포트")
+        html += '<nav aria-label="메인"><a href="../">Backtest-Lab</a></nav><p class="meta">검토용 리포트는 공식 성과 목록과 구분됩니다.</p>'
+    elif (site / "catalog" / "index.html").is_file():
         html += '<nav aria-label="연구 카탈로그"><a href="catalog/">Research Catalog · 전체 연구 성과</a></nav>'
     for preview in sorted((site / "research" / "review").glob("*/*/*/index.html")):
         rel = preview.parent.relative_to(site).as_posix()
-        html += '<nav aria-label="검토용 리포트">' + _link(quote(rel)+"/", "검토용 Run " + preview.parent.name + " (공식 승격 전)") + "</nav>"
+        html += '<nav aria-label="검토용 리포트">' + _link(base+quote(rel)+"/", "검토용 Run " + preview.parent.name + " (공식 승격 전)") + "</nav>"
     html += "".join(sections)
     html += f'<footer>{_link(REPO,"GitHub Repository")} · {_link(REPO+"/tree/main/doc/strategies","전체 전략 명세")}</footer></main></body></html>'
     site.mkdir(parents=True,exist_ok=True)
-    output = site / "index.html"
+    output = site / ("legacy/index.html" if legacy else "index.html")
+    output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(html,encoding="utf-8")
+    return output
+
+
+def build_index(repo_root, site_dir, *, snapshot=None):
+    """Single public entry point; no discovery of unpublished runs in Main."""
+    from .catalog_pages import render_catalog
+    root, site = Path(repo_root), Path(site_dir)
+    path = Path(snapshot) if snapshot is not None else root / "publication/catalog_summary.json"
+    if snapshot is not None and not path.is_file():
+        raise FileNotFoundError(path)
+    data = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {
+        "version":2, "as_of":None, "runs":[], "cases":[]}
+    render_index(root, site, legacy=True, published_keys={r["run_key"] for r in data["runs"]})
+    output = site / "index.html"
+    output.write_text(render_catalog(data, site, base=""), encoding="utf-8")
+    alias = site / "catalog/index.html"
+    alias.parent.mkdir(parents=True, exist_ok=True)
+    alias.write_text('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+                     '<meta http-equiv="refresh" content="0;url=../"><title>Backtest-Lab</title>'
+                     '<link rel="canonical" href="../"></head><body><a href="../">Backtest-Lab</a></body></html>',
+                     encoding="utf-8")
     return output
 
 
@@ -118,7 +150,7 @@ def main():
     p.add_argument("--repo",default=".")
     p.add_argument("--site",required=True)
     a=p.parse_args()
-    print(render_index(a.repo,a.site))
+    print(build_index(a.repo,a.site))
 
 
 if __name__=="__main__":

@@ -1,6 +1,8 @@
 """Read-only, explicitly selected catalog summaries for static Pages."""
 from __future__ import annotations
 import argparse
+import csv
+import re
 from datetime import datetime, timezone
 from html import escape
 import json
@@ -69,7 +71,7 @@ def export_catalog(db_path, run_keys):
     finally:
         db.close()
 
-def render_catalog(data, site):
+def render_catalog(data, site, *, base="../"):
     root = Path(site)
     runs = []
     for r in data["runs"]:
@@ -78,27 +80,130 @@ def render_catalog(data, site):
         if any(not p or p in {".",".."} or "/" in p or "\\" in p for p in parts):
             raise ValueError("Invalid archive path component")
         relative = "research/archive/" + "/".join(parts)
-        row["report"] = "../" + "/".join(quote(p) for p in relative.split("/")) + "/" if (root / relative / "index.html").is_file() else None
+        row["report"] = base + "/".join(quote(p) for p in relative.split("/")) + "/" if (root / relative / "index.html").is_file() else None
         runs.append(row)
-    payload = json.dumps({**data,"runs":runs}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+    by_key = {r["run_key"]: r for r in runs}
+    cases = []
+    for c in data["cases"]:
+        row = dict(c)
+        run = by_key[c["run_key"]]
+        row["report"] = run["report"]
+        symbols = c.get("symbols", [])
+        if run["report"] and len(symbols) == 1 and re.fullmatch(r"[A-Za-z0-9._-]+", symbols[0]):
+            filename = symbols[0].lower() + "_research_report.html"
+            folder = root / "research" / "archive" / run["strategy_id"] / run["revision"] / run["run_id"]
+            if (folder / filename).is_file():
+                row["report"] += quote(filename)
+        cases.append(row)
+    payload = json.dumps({**data,"runs":runs,"cases":cases}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
     template = Path(__file__).with_name("catalog_page.html").read_text(encoding="utf-8-sig")
-    return template.replace("__CATALOG_DATA__", payload, 1)
+    return template.replace("__LEGACY_HREF__", base + "legacy/").replace("__HOME_HREF__", base or "./").replace("__CATALOG_DATA__", payload, 1)
+
+
+def merge_publications(existing, addition):
+    """Replace only explicitly supplied run keys; keep other published runs."""
+    incoming = {r["run_key"] for r in addition["runs"]}
+    old_profiles = {r["run_key"]: r["profile"] for r in existing["runs"]}
+    if any(old_profiles.get(r["run_key"],r["profile"]) != r["profile"] for r in addition["runs"]):
+        raise ValueError("Run identity/profile collision")
+    runs = [r for r in existing["runs"] if r["run_key"] not in incoming] + addition["runs"]
+    cases = [c for c in existing["cases"] if c["run_key"] not in incoming] + addition["cases"]
+    return {"version": 2, "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "runs": sorted(runs, key=lambda r: r["run_key"]),
+            "cases": sorted(cases, key=lambda c: (c["run_key"], c["case_id"]))}
+
+
+def import_lite(folder, existing):
+    """Project one explicitly approved, canonical LITE result without SQLite.
+
+    Do not infer performance, execution timestamps, or symbol mappings.
+    Older noncanonical archives remain accessible in Legacy until adapted.
+    """
+    folder = Path(folder)
+    def read_json(name):
+        return json.loads((folder / name).read_text(encoding="utf-8-sig"))
+    m, v = read_json("manifest.json"), read_json("verification.json")
+    parts = [m["strategy_id"], m["revision"], m["run_id"]]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", parts[0]) or not re.fullmatch(r"r[0-9]+", parts[1]) or not re.fullmatch(r"[0-9]{8}-[0-9]{4}", parts[2]):
+        raise ValueError("Invalid run identity")
+    checks = v.get("checks", [])
+    if (m.get("profile") != "LITE" or m.get("status") != "completed"
+            or v.get("run_id") != m["run_id"]
+            or v.get("status") not in {"pass", "passed", "completed"}
+            or not checks or not any(c.get("status") == "pass" for c in checks)
+            or any(c.get("status") not in {"pass", "not_applicable"} for c in checks)):
+        raise ValueError("LITE publication requires a completed run with passing verification")
+    key = "/".join(parts)
+    old = next((r for r in existing["runs"] if r["run_key"] == key), None)
+    if old and old["profile"] != "LITE":
+        raise ValueError("Run identity already belongs to FULL")
+    execution = m.get("execution", {})
+    symbols = m.get("inputs", {}).get("symbols", [])
+    symbols = {x for x in symbols if isinstance(x, str)} if isinstance(symbols, list) else set()
+    fields = {"total_return":"total_return", "cagr":"cagr", "max_drawdown":"max_drawdown",
+              "sharpe":"sharpe", "volatility":"volatility", "calmar":"calmar",
+              "avg_exposure":"avg_actual_exposure"}
+    cases, seen = [], set()
+    with (folder / "summary.csv").open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        required = {"case_id", "asset_id", "strategy_label", "case_kind", "start_date", "end_date", *fields.values()}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError("Canonical summary.csv fields required")
+        for c in reader:
+            cid = c["case_id"]
+            if not cid or cid in seen:
+                raise ValueError("Duplicate or empty case ID")
+            seen.add(cid)
+            start, end = c["start_date"], c["end_date"]
+            if not start or not end or datetime.fromisoformat(start) > datetime.fromisoformat(end):
+                raise ValueError("Invalid case dates")
+            row = {"run_key":key, "case_id":cid, "label":c["strategy_label"], "kind":c["case_kind"],
+                   "start_date":start, "end_date":end, "currency":execution.get("currency"),
+                   "symbols":[c["asset_id"]] if c["asset_id"] in symbols else []}
+            for out, source in fields.items():
+                value = float(c[source]) if c[source] not in ("", None) else None
+                if value is not None and not math.isfinite(value):
+                    raise ValueError("Non-finite metric; use an empty cell for missing")
+                row[out] = value
+            cases.append(row)
+    count = m.get("cases", {})
+    count = count.get("count", count.get("case_count")) if isinstance(count, dict) else None
+    if not cases or count != len(cases):
+        raise ValueError("Manifest/summary case count mismatch")
+    started = execution.get("started_at")
+    if started:
+        if not datetime.fromisoformat(started.replace("Z", "+00:00")).tzinfo:
+            raise ValueError("Execution timestamp must include timezone")
+    run = {"run_key":key, "strategy_id":parts[0], "strategy_name":m.get("strategy_name", parts[0]),
+           "revision":parts[1], "run_id":parts[2], "profile":"LITE", "registration_kind":"native",
+           "status":"completed", "verification_status":"pass", "start_date":min(c["start_date"] for c in cases),
+           "end_date":max(c["end_date"] for c in cases), "execution_at":started,
+           "finished_at":execution.get("finished_at"), "time_source":"run_started" if started else "unknown",
+           "archive_created_at":None, "parent_run_key":None, "case_count":len(cases)}
+    return merge_publications(existing, {"runs":[run], "cases":cases})
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="action",required=True)
-    e=sub.add_parser("export");e.add_argument("--db",required=True);e.add_argument("--run",action="append",required=True);e.add_argument("--output",required=True)
-    b=sub.add_parser("build");b.add_argument("--snapshot",required=True);b.add_argument("--site",required=True)
+    e=sub.add_parser("export");e.add_argument("--db",required=True);e.add_argument("--run",action="append",required=True);e.add_argument("--output",required=True);e.add_argument("--snapshot")
+    l=sub.add_parser("import-lite");l.add_argument("--research",required=True);l.add_argument("--snapshot",required=True);l.add_argument("--output",required=True)
+    b=sub.add_parser("build");b.add_argument("--snapshot",required=True);b.add_argument("--site",required=True);b.add_argument("--repo",default=".")
     a=p.parse_args()
     if a.action=="export":
         data=export_catalog(a.db,a.run)
+        if a.snapshot:
+            data=merge_publications(json.loads(Path(a.snapshot).read_text(encoding="utf-8-sig")),data)
         out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
         out.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
         print(f"Exported {len(data['runs'])} runs / {len(data['cases'])} cases")
+    elif a.action=="import-lite":
+        data=import_lite(a.research,json.loads(Path(a.snapshot).read_text(encoding="utf-8-sig")))
+        out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
+        out.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+        print(f"Published snapshot: {len(data['runs'])} runs / {len(data['cases'])} cases")
     else:
-        data=json.loads(Path(a.snapshot).read_text(encoding="utf-8-sig"))
-        out=Path(a.site)/"catalog"/"index.html";out.parent.mkdir(parents=True,exist_ok=True)
-        out.write_text(render_catalog(data,a.site),encoding="utf-8")
-        print(out)
+        from .research_index import build_index
+        print(build_index(a.repo,a.site,snapshot=a.snapshot))
 if __name__=="__main__":
     main()

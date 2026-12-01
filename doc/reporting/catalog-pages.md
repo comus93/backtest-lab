@@ -1,16 +1,75 @@
-# Research Catalog Pages
+# Backtest-Lab unified publication index
 
-The public catalog is a static projection of the local Catalog SQLite, not a database replica. The source database remains on MCSVR. The current public snapshot contains only explicitly selected historical runs; an unknown legacy completion status is displayed as such, never silently upgraded to completed. Native staging/failed/blocked/unknown runs are excluded.
+The root GitHub Pages URL is the single entry point for Strategies / Runs / Cases.
+The publication snapshot is a static, explicitly approved projection of stored results,
+not a new database, a replica of the local database, or a live SQLite connection.
+The research SQLite on MCSVR remains independent of Pages.
 
-## Refresh after publication approval
+## Navigation
 
-From a checkout containing this module, using the existing Python environment:
+- `/`: published strategies, run history, and case metrics from
+  `publication/catalog_summary.json`. Strategy selection filters Runs and Cases;
+  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained.
+- `/legacy/`: historical document/run discovery, existing unversioned research
+  dashboards, unregistered archives and previously approved review previews.
+  A review preview is not an official Run promotion. Registered exact-run links
+  are not duplicated here; legacy document/overview links remain accessible.
+- `/catalog/`: compatibility redirect to the root (no second catalog payload).
+- Existing detailed report paths remain unchanged. Run links point only to
+  existing exact-run archive index pages under
+  `research/archive/<strategy_id>/<revision>/<run_id>/`. Single-asset case links
+  use an existing matching asset HTML within that exact run when available,
+  otherwise its run index. No link is fabricated from an unversioned/latest report.
+  For a new approved static report package, commit only the report files under
+  `publication/archive/<strategy_id>/<revision>/<run_id>/`. Pages copies this
+  tree before building the unified index; review files remain under
+  `publication/review/`. Do not treat preview publication as official promotion.
+
+## Refresh after explicit publication approval
+
+FULL or already registered historical LITE/FULL results: extract an approved
+subset from the existing local research catalog, merging into the existing
+publication snapshot rather than replacing unrelated runs.
 
 ```powershell
-python -m backtest_lab.reporting.catalog_pages export --db D:\Workspace\github\backtest-lab\data\catalog.sqlite --run gold_trend_research/r01/20261129-0005 --run gold_trend_research/r01/20261129-0007 --output publication/catalog_summary.json
-python -m backtest_lab.reporting.catalog_pages build --snapshot publication/catalog_summary.json --site _site
+python -m backtest_lab.reporting.catalog_pages export --db D:\Workspace\github\backtest-lab\data\catalog.sqlite --run gold_trend_research/r01/20261129-0007 --snapshot publication/catalog_summary.json --output publication/catalog_summary.json
 ```
 
-Supply the full explicitly approved set on each export; the snapshot is a replacement. Add future run keys only after the required publication approval. Do not export the database, local paths, settings, parameters, detailed prices, fills, or holdings. Review the snapshot diff and commit only the summary. The existing Pages workflow builds the static catalog and links it from Research Index. Detailed report links are emitted only for exact run-specific pages present in the generated site.
+Canonical LITE results: use the approved run's existing `research/` folder,
+with `manifest.json`, `verification.json`, and `summary.csv` in the standard
+Run Output Contract shape. No SQLite conversion or new calculations are needed.
 
-Run tests with `python -m pytest tests/test_catalog_pages.py tests/test_research_index.py -q`. The catalog refresh is manual; hosted Actions cannot read the local Catalog database. The page displays stored metrics without computing new performance statistics.
+```powershell
+python -m backtest_lab.reporting.catalog_pages import-lite --research runs/<strategy_id>/<revision>/<run_id>/research --snapshot publication/catalog_summary.json --output publication/catalog_summary.json
+```
+
+Use this command only when the run and **all** summary cases have publication approval.
+The adapter requires completed LITE status, matching verification run ID, recorded
+passing checks, matching case count, canonical ratio-valued summary fields and
+unique case IDs. Unknown metrics remain null. Input symbols are linked only when
+the asset ID explicitly matches a declared symbol; otherwise no symbol is inferred.
+The adapter projects the stored verification status, not a new independent
+verification of the research. Noncanonical legacy mappings require an explicit
+adapter; failed, blocked and staging runs are not admitted. Existing legacy
+unknown execution/verification statuses remain unknown. Future LITE runs may use
+this same import command without MCSVR access; publication itself stays explicit.
+
+Both paths use the same snapshot format and retain previously approved unrelated
+runs. Identical run keys with a different profile are rejected. A full refresh
+without `--snapshot` remains a deliberate replacement of the snapshot.
+
+Do not export the database, local paths, settings, parameters, detailed prices,
+fills, or holdings. Review the summary diff before committing. Build:
+
+```powershell
+python -m backtest_lab.reporting.research_index --repo . --site _site
+python -m pytest tests/test_catalog_pages.py tests/test_research_index.py -q
+```
+
+The existing Pages workflow builds detailed reports and copies approved review
+HTML before the unified index; it does not access the local DB or rerun research
+for the index. Current historical Runs 20261129-0005 and 20261129-0007 have no
+exact published archive HTML in the snapshot's site, so they show no detail link.
+Previously published candidate review HTML remains accessible via Legacy until
+explicit catalog publication approval. This change does not alter research
+schema, strategy implementation, archives, run status or official promotion.

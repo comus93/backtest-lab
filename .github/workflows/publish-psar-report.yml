@@ -7,6 +7,7 @@ on:
       - 'src/backtest_lab/reporting/**'
       - 'publication/catalog_summary.json'
       - 'publication/review/**'
+      - 'publication/archive/**'
       - 'tests/test_catalog_pages.py'
       - 'tests/test_psar_reporting.py'
       - 'tests/test_reporting_golden.py'
@@ -122,12 +123,11 @@ jobs:
             fi
           fi
 
-      - name: Build research catalog
+      - name: Publish approved exact-run report packages
         run: |
-          python -m pytest -q tests/test_catalog_pages.py
-          if test -f publication/catalog_summary.json; then
-            python -m backtest_lab.reporting.catalog_pages build --snapshot publication/catalog_summary.json --site _site
-            test -s _site/catalog/index.html
+          if test -d publication/archive; then
+            mkdir -p _site/research/archive
+            cp -R publication/archive/. _site/research/archive/
           fi
 
       - name: Publish approved review previews
@@ -137,8 +137,13 @@ jobs:
             cp -R publication/review/. _site/research/review/
           fi
 
-      - name: Build research index
-        run: python -m backtest_lab.reporting.research_index --repo . --site _site
+      - name: Build unified research index
+        run: |
+          python -m pytest -q tests/test_catalog_pages.py tests/test_research_index.py
+          python -m backtest_lab.reporting.research_index --repo . --site _site
+          test -s _site/index.html
+          test -s _site/legacy/index.html
+          test -s _site/catalog/index.html
 
       - name: Upload HTML preview artifact
         uses: actions/upload-artifact@v4

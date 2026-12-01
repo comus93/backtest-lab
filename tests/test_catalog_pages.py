@@ -91,3 +91,75 @@ def test_case_table_prioritizes_stored_metrics(tmp_path):
     assert head.index('data-sort="cagr"') < head.index('data-sort="start_date"')
     for key in ('execution_at','total_return','cagr','max_drawdown','sharpe','volatility','calmar','avg_exposure'):
         assert f'data-sort="{key}"' in head
+
+
+def test_unified_index_uses_publication_snapshot_and_exact_reports(tmp_path):
+    from backtest_lab.reporting.research_index import build_index
+    p=tmp_path/'data'/'catalog.sqlite'; p.parent.mkdir(); make_db(p)
+    snapshot=tmp_path/'publication'/'catalog_summary.json'; snapshot.parent.mkdir()
+    snapshot.write_text(json.dumps(export_catalog(p,['s/r01/20261129-0005'])),encoding='utf-8')
+    (tmp_path/'runs'/'unlisted'/'r01'/'20261129-0006').mkdir(parents=True)
+    site=tmp_path/'site'
+    archive=site/'research/archive/s/r01/20261129-0005'
+    archive.mkdir(parents=True); (archive/'index.html').write_text('run')
+    (archive/'spy_research_report.html').write_text('asset')
+    preview=site/'research/review/s/r01/20261130-0001'
+    preview.mkdir(parents=True); (preview/'index.html').write_text('review')
+    html=build_index(tmp_path,site).read_text(encoding='utf-8')
+    assert 'id="strategyRows"' in html and 'id="strategy"' in html
+    assert 'href="legacy/"' in html
+    assert '"report": "research/archive/s/r01/20261129-0005/spy_research_report.html"' in html
+    assert '20261130-0001' not in html and 'unlisted' not in html
+    assert '검증 상태' in html
+    legacy=(site/'legacy/index.html').read_text(encoding='utf-8')
+    assert 'data-strategy="unlisted"' in legacy
+    assert 'href="../research/review/s/r01/20261130-0001/"' in legacy
+    assert 'href="../research/archive/s/r01/20261129-0005/"' not in legacy
+    alias=(site/'catalog/index.html').read_text(encoding='utf-8')
+    assert 'url=../' in alias and 'catalog-data' not in alias
+
+
+def test_lite_publication_without_db(tmp_path):
+    from backtest_lab.reporting.catalog_pages import import_lite
+    import csv
+    folder=tmp_path/'research'; folder.mkdir()
+    manifest={'contract_version':'1.1','profile':'LITE','run_id':'20261201-0001','strategy_id':'s','revision':'r01','status':'completed','execution':{'currency':'USD','started_at':'2026-12-01T03:00:00Z'},'inputs':{'symbols':['SPY']},'cases':{'count':1}}
+    (folder/'manifest.json').write_text(json.dumps(manifest))
+    verification={'run_id':manifest['run_id'],'status':'pass','checks':[{'check_id':'coverage','status':'pass'}]}
+    (folder/'verification.json').write_text(json.dumps(verification))
+    cols='case_id,asset_id,strategy_label,case_kind,start_date,end_date,total_return,cagr,max_drawdown,sharpe,volatility,calmar,avg_actual_exposure,turnover,cost_total'.split(',')
+    with (folder/'summary.csv').open('w',newline='') as out:
+        writer=csv.writer(out); writer.writerow(cols)
+        writer.writerow(['SPY__A','SPY','Trend','strategy','2020-01-02','2025-01-02',.2,.1,-.3,.5,.12,.33,.7,.01,1])
+    data=import_lite(folder,{'version':2,'runs':[],'cases':[]})
+    assert data['runs'][0]['profile']=='LITE'
+    assert data['runs'][0]['verification_status']=='pass'
+    assert data['cases'][0]['cagr']==.1 and data['cases'][0]['avg_exposure']==.7
+    assert data['cases'][0]['symbols']==['SPY']
+    assert import_lite(folder,data)['runs']==data['runs']
+    verification['checks'][0]['status']='fail'
+    (folder/'verification.json').write_text(json.dumps(verification))
+    with pytest.raises(ValueError): import_lite(folder,data)
+
+
+def test_merge_preserves_unrelated_publications_and_rejects_profile_collision(tmp_path):
+    from backtest_lab.reporting.catalog_pages import merge_publications
+    p=tmp_path/'catalog.sqlite';make_db(p)
+    lite=export_catalog(p,['s/r01/20261129-0005'])
+    full=export_catalog(p,['s/r01/20261129-0007'])
+    merged=merge_publications(lite,full)
+    assert len(merged['runs'])==2 and len(merged['cases'])==2
+    assert merge_publications(merged,lite)['cases']==merged['cases']
+    full['runs'][0]['run_key']=lite['runs'][0]['run_key']
+    with pytest.raises(ValueError): merge_publications(lite,full)
+
+
+def test_empty_publication_keeps_unregistered_report_accessible(tmp_path):
+    from backtest_lab.reporting.research_index import build_index
+    site=tmp_path/'site'
+    folder=site/'research/archive/old_report/r01/20260101-0001'
+    folder.mkdir(parents=True); (folder/'index.html').write_text('archived')
+    html=build_index(tmp_path,site).read_text(encoding='utf-8')
+    assert '"runs": [], "cases": []' in html
+    assert 'old_report' not in html
+    assert '../research/archive/old_report/r01/20260101-0001/' in (site/'legacy/index.html').read_text(encoding='utf-8')
