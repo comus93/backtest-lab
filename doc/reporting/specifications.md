@@ -6,6 +6,10 @@
 >
 > 2026-12-01 공식 FULL common baseline: `gold_trend_research/r01/20261201-0002`를 공식 baseline으로 지정한다. Clean DB SHA-256 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22`, schema v3/zero views/72 cases/8 assets/16 indicator methods. 실행 provenance는 candidate code snapshot source zip `61c9350a82dd49e878a52b17c7b19bc020adef71aa758af3150a44037d4f34dc`이며 이후 비교 Reporting/UI 소스는 실행 provenance가 아니다. 공개 범위는 SPY/QQQ/GLD × 공개 6개 전략이고 기존 72-case DB는 보존하며, 실제 UI 검증은 사용자 담당이다. 상세 identity/lineage는 [Run Output Contract](../run-output-contract.md) 2.4를 따른다.
 
+## Public Research Index (2026-12-01)
+
+[Run-level publication contract](catalog-pages.md)는 공통 Index의 권위 있는 명세다. 하나의 Run당 한 행, Run 메타데이터와 실제 Dashboard 링크만 표시한다. 별도 Strategy/Case 성과 테이블 및 Case 필터를 폐기하고 Run 단위 게시 완료/부분 게시/미게시 필터를 사용한다. Case 결과의 원본은 변경하지 않는다. Baseline 표시 및 신규 Run 버전/이력 관리 방식은 후속 합의 대상으로 남긴다.
+
 ## Current authoritative contract: composable renderer (v2)
 
 Effective 2026-11-27, the user designated the layer-based Bokeh ChartComposer as the canonical renderer for new backtest-lab experiments. Gold Trend Research is the first consumer; Multi-Asset Weekly SMA is the second active consumer. PSAR-specific ReportData/ReportConfig, charts.py and render_report are deprecated for new work, retained for historical reproduction and existing URLs. Older requirements below describe legacy reports, not restrictions on v2.

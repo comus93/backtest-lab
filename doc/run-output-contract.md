@@ -1,6 +1,6 @@
 # Run Output Contract (Baseline v2 rev 2.1 정합)
 
-상태: 2026-11-30 Baseline v2 revision 2.1 정합. 설계는 사용자 승인되었으며, 구현·실행 결과의 검증과 GPT/사용자 승격 승인 전에는 공식 확정·게시하지 않는다. `20261201-0002`는 2026-12-01 사용자 승인으로 공식 FULL common baseline이 되었으며(2.4), 다른 신규 Baseline에는 승인 Gate를 계속 적용한다. 물리 모델, grain, DDL, Catalog/Market/Run 책임, 검증 기준은 `doc/database/specifications.md` commit `6019e68c3fe5b3c08635fdb1b3d46544d0b522cd`(revision 2.1, OPT01~08)가 유일한 source of truth다. 본 문서와 충돌하면 그 문서를 우선한다. 이 문서는 LITE/FULL 프로파일, Research Output 형식, AI 컨텍스트 보호, legacy archive 불변 규칙을 유지하면서, 일시 중단된 이전 계획을 **실제 전략 재실행** 기준으로 대체한다.
+상태: 2026-11-30 Baseline v2 revision 2.1 정합. 설계는 사용자 승인되었으며, 구현·실행 결과의 검증과 GPT/사용자 승격 승인 전에는 공식 확정·게시하지 않는다. `20261201-0002`는 2026-12-01 사용자 승인으로 공식 FULL common baseline이 되었으며(2.4), 다른 신규 Baseline에는 승인 Gate를 계속 적용한다. 물리 모델, grain, DDL, Catalog/Market/Run 책임, 검증 기준은 현재 `doc/database/specifications.md`(revision 2.1, OPT01~08 및 2026-12-01 확정 변경)가 유일한 source of truth다. 최초 설계 commit `6019e68c3fe5b3c08635fdb1b3d46544d0b522cd`는 역사 참조다. 본 문서와 충돌하면 그 문서를 우선한다. 이 문서는 LITE/FULL 프로파일, Research Output 형식, AI 컨텍스트 보호, legacy archive 불변 규칙을 유지하면서, 일시 중단된 이전 계획을 **실제 전략 재실행** 기준으로 대체한다.
 
 적용 범위: 모든 신규 연구/백테스트 Run (로컬 OMP/Codex, GitHub Actions 공통).
 전략/Runtime/Portfolio/FFN 계산 계약과 Reporting 계약은 기존 명세를 유지한다. 전략별 연구 명세에서 사용자가 승인한 프로파일 및 연구 질문에 필요한 산출물과 분석 기준을 정의한다.
@@ -79,6 +79,8 @@ Run ID는 기존 YYYYMMDD-NNNN 자동 배정 규칙을 따른다. dispatcher가 
 - GitHub Pages 게시와 Run 생성/공식 승격은 별도 단계다. FULL은 게시용 추출물을 GitHub에 반영한 후 Actions가 기존 공통 renderer로 읽기 전용 게시한다. 기존 latest locator인 automation/backtest-result.md는 성과 복제 없이 Run identity, profile, 저장 위치, manifest와 승인된 report URL만 지칭한다.
 - 게시는 host-side에서 좁게 수행한다. 승인된 asset(GLD, SPY, QQQ)과 허용 case만 공통 direct reader로 읽어 시각화 파생 곡선(drawdown/relative path)을 선택 case당 정확히 한 번 계산하고 페이지에 넘긴다. `CONTRA*`와 `FIXMATCH_CONTRA2`는 DB와 Research Output에는 72 case 전체로 보존하지만 게시 dashboard/selector와 파생 계산 대상에서는 제외한다. 게시 제외는 원본 삭제나 재계산을 의미하지 않는다.
 - host-side 파생물은 Run 디렉토리에 영속하는 Research Output이 아니며 `relative_paths.csv`로 저장하지 않는다. 파생 대상 인터벌은 아카이브된 `start_date..end_date`(open A episode는 마지막 관측)와 정확히 일치해야 한다. matched comparator를 표시할 때도 동일 인터벌로만 잘라 쓰고 ex-post임을 명시하며, 없으면 NULL/미표시로 둔다. Reporting은 전달받은 파생값을 재계산하지 않는다.
+
+게시용 snapshot은 [Run 단위 Index 규약](reporting/catalog-pages.md)에 따른다. FULL은 기존 연구 Catalog에서, LITE는 표준 Research Output에서 승인된 메타데이터를 추출한다. 별도 웹 DB는 만들지 않으며, 개별 Case의 중복 성과 수치를 게시용 JSON에 보존하지 않는다. 개별 Case ID·label·symbols는 승인된 상세 Dashboard coverage 검증에 필요한 최소 정보로만 유지한다. Root Index는 Run 목록과 상세 링크를 제공하고 상세 차트에서 성과를 비교한다.
 
 ### 2.4 공식 FULL common baseline identity (2026-12-01 사용자 승인)
 

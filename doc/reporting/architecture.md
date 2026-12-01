@@ -9,6 +9,12 @@ Canonical path for new experiments: archived Runtime/FFN and indicator traces ->
 - Gold Trend Research is the first consumer, combining raw Close/candles, SMA105, extended 3LB and execution layers on shared dates (HA is retained in archived results but excluded from the active Trend Research report). New indicators can use existing generic glyphs without modifying the composer; add helpers only when useful across cases.
 - New experiments must use this composition contract and shared performance panels. Multi-Asset Weekly SMA is an active second consumer of the canonical composer, including its fixed-run dashboard. PSAR v1 alone remains deprecated for new development; historical URLs and raw runs remain intact.
 
+## FULL archive reporting and public navigation (2026-12-01)
+
+- 공식 reference Run은 `gold_trend_research/r01/20261201-0002`이다. `full_archive/direct_read.py`와 `research_query.py` 등 canonical reader를 통해 schema v3의 실제 기록을 읽고, 연구 adapter와 host-side indicator preparation을 거쳐 `reporting/optimized_full_report.py`의 standalone HTML을 생성한다. 지표 메서드를 host-side에서 실행해 필요한 표시값만 HTML에 전달하며, 브라우저에서 지표를 재계산하거나 계산값을 DB에 중복 저장하지 않는다.
+- 이 Run의 검증된 자산별 HTML은 공통 기능의 회귀 참조이며, 모든 새 연구의 자산 목록이나 Dashboard 분할 단위를 규정하지 않는다. 특히 현재 FULL renderer의 연구별 결합과 일반화가 필요한 지점은 신규 연구 설계에서 확인하고 승인받는다.
+- Pages는 별도의 웹 DB 없이 승인된 `publication/catalog_summary.json`과 실제 report 파일로 정적 Index를 생성한다. Index에는 Run만 표시하고, 여러 Case의 성과 비교는 상세 Dashboard에서 제공한다. 게시 상태는 승인된 공개 Case의 실제 리포트 포함 범위에 근거한다. [게시 규약](catalog-pages.md)이 UI 및 링크의 source of truth다.
+
 ## Legacy and historical architecture (v1)
 
 ## Module boundary

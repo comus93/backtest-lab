@@ -203,6 +203,14 @@ Annual Returns는 다른 접이/표시 패널과 동일한 Show/Hide 체크박�
 
 ## 12. 변경 추적
 
+### 2026-12-01 Run 단위 Index 최종 합의
+
+- 공통 Index는 [게시 규약](catalog-pages.md)에 따라 Run 목록만 제공한다. Run Name/ID, 실제 실행 일시, Profile, Assets, Strategies, Description, 기간, 검증 상태, 게시 여부와 상세 Dashboard 링크. Case 성과 테이블/성과 정렬/Case 단위 게시 필터는 폐기한다.
+- 공식 0002는 원본 72 Case 보존, 승인 공개 48 Case 중 SPY/QQQ/GLD 18 Case를 상세 게시(부분 게시). 게시 범위는 연구별 승인 사항이며 다른 Run에 일반화하지 않는다.
+- 2026-12-01 공식 승격 job의 [최종 완료 증거](https://github.com/comus93/llm_share/issues/28): FULL/native/completed Catalog 등록, 최종 공식 HTML 및 HTTP/hash 검증, 전체 pytest 732 passed / 2 host symlink skips. Run-level Index와 Case 필터 철회까지 합의 완료하여 Issue closed. 실제 UI 검증은 사용자 담당. 독립 off-host backup은 미검증.
+- 신규 Baseline UI 표시와 Run 버전·체계적 이력 관리의 설계/구현은 보류. 이미 승인된 0002의 기술적 기준 Run identity는 변경하지 않는다.
+
+
 ### 2026-12-01 공식 FULL common baseline `20261201-0002`
 
 - Identity: `gold_trend_research/r01/20261201-0002`, Run schema version 3, zero views, 72 cases / 8 assets / 16 indicator methods. Clean `research.sqlite` SHA-256 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22` (77,807,616 bytes).

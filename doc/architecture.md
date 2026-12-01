@@ -177,7 +177,7 @@ Strategy는 이 값을 직접 처리하지 않는다.
 
 ## 7. Market data boundary
 
-market data는 data boundary에서 선택한다. 기본 source는 `.env` 접속 정보를 사용하는 Local MySQL이며, FinanceDataReader와 Yahoo Finance(yfinance) on-demand source도 지원한다.
+market data는 data boundary에서 선택한다. 현재 FULL 운영 경로는 MCSVR의 기존 `D:/WORKSPACE/DB/stock.db` SQLite를 읽기 전용으로 사용하고, LITE는 승인된 기존 GitHub Actions/FDR/Yahoo 경로를 사용한다. 기존 Local MySQL loader는 호환 경로로 보존하며 신규 FULL의 기본 DB로 간주하지 않는다. DB 물리 모델과 입력 검증은 [DB 정의서](database/specifications.md), 실행·저장·게시 규약은 [Run Output Contract](run-output-contract.md)를 따른다.
 
 `MarketDataConfig`는 source, 명시적 symbol mapping, price column 같은 입력 설정만 가진다. 모든 loader는 timestamp index와 symbol별 가격을 가진 normalized DataFrame을 반환한다. source별 ticker 차이는 mapping으로 명시하며 자동 추측하지 않는다.
 

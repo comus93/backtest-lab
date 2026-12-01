@@ -1,6 +1,6 @@
 # Backtest-Lab DB 정의서 (Baseline v2, revision 2.1)
 
-작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 설계 정의; 2026-12-01 `20261201-0002` 공식 FULL common baseline 승인·검증 완료(12절). 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. 기존 run-output-contract.md, AGENTS.md의 v1/미검증 v2 내용과 충돌하면 신규 Baseline 구현에는 본 문서를 우선 적용하며, OMP가 구현 승인 후 관련 명세를 정합화한다.
+작성: 2026-11-30. 개정 2.1: 사용자 승인 OPT01~08 및 기존 구현 잔재 검증. 상태: 2026-12-01 `20261201-0002` 공식 FULL common baseline 승인·구현·비UI 검증·Catalog 등록·게시 완료(12절). 본 문서는 신규 FULL DB의 물리 모델 및 구현 계약이다. 기존 Run은 변경하지 않는다. Run Output Contract 및 AGENTS.md의 역사적 v1/이전 v2 내용과 충돌하면 현재 DB 구현에는 본 문서를 우선 적용한다.
 
 ## 1. 범위 및 역할
 

@@ -23,7 +23,7 @@ LITE/FULL 프로파일은 실행 호스트나 연구 규모가 아니라 **표�
 - Portfolio는 cash와 symbol별 aggregate position을 중심으로 현재 회계 상태를 관리한다.
 - Lot은 core에 추가하지 않는다. 특수 전략 상태는 Strategy에서 필요에 따라 관리한다.
 - fee/slippage는 단순 global/run-level 설정으로 유지한다.
-- market data source는 Local MySQL, FinanceDataReader, Yahoo Finance를 지원하며 Strategy와 Runtime은 source-agnostic하게 유지한다.
+- FULL의 현재 운영 market data source는 MCSVR의 read-only SQLite stock.db다. 기존 Local MySQL, FinanceDataReader, Yahoo Finance 경로는 호환 지원하며 Strategy와 Runtime은 source-agnostic하게 유지한다.
 - DB 접속 정보와 비밀값은 `.env`에서 읽고 repository에 commit하지 않는다.
 - FFN은 performance analysis에 사용한다. Runtime/Portfolio accounting을 FFN에 맡기지 않는다.
 - `bt`는 dependency가 아니라 설계 reference다.
@@ -36,7 +36,7 @@ LITE/FULL 프로파일은 실행 호스트나 연구 규모가 아니라 **표�
 - 신규 실험은 `reporting/composer.py`의 ChartComposer/Layer/Glyph 합성 계약 및 공통 selectable 성과 패널을 사용한다. 데이터 계산 기준과 렌더링은 분리하고 공통 엔진에는 전략/종목/지표별 조건을 하드코딩하지 않는다.
 - 전략 특수 데이터 매핑은 reporting adapter가 담당한다. PSAR v1 렌더러는 신규 개발에서 deprecated이며 기존 기록 재현용으로 보존한다. 신규 엔진은 레이어 합성, 단위, 공유 시간축, 표시 범위, archived 결과 불변성을 검증한다. 기존 PSAR 회귀 테스트는 호환성 유지용이다.
 
-- GitHub Pages 루트는 Run 단위의 공통 Research Index다. 승인된 게시용 snapshot에서 Run 메타데이터와 실제 상세 Dashboard 링크만 보여준다. Case 성과는 상세 Dashboard에서 분석하며 Index에 복제하지 않는다. 기존 파일 기반 연구 탐색은 Legacy에 유지한다. 게시 계약은 `doc/reporting/catalog-pages.md`를 따른다.
+- GitHub Pages 루트는 Run 단위의 공통 Research Index다. Run Name/ID, 실행 시각(KST), Profile, Assets, Strategies, Description, 기간, 검증 상태, 게시 여부, 상세 Dashboard 링크를 제공한다. 개별 Case 성과의 중복 게시와 Case 단위 필터는 폐기한다. Baseline 표시 및 신규 Run 버전·이력 관리 체계는 별도 합의 전 구현하지 않는다. 승인된 게시용 snapshot에서 Run 메타데이터와 실제 상세 Dashboard 링크만 보여준다. Case 성과는 상세 Dashboard에서 분석하며 Index에 복제하지 않는다. 기존 파일 기반 연구 탐색은 Legacy에 유지한다. 게시 계약은 `doc/reporting/catalog-pages.md`를 따른다.
 
 ## Strategy management
 
@@ -129,7 +129,7 @@ YYYYMMDD-NNNN
 
 ### Database baseline (v2 rev 2.1, approved design)
 
-DB·Run·Catalog·stock.db의 물리 모델, grain, DDL 및 검증 기준은 `doc/database/specifications.md` commit `6019e68c3fe5b3c08635fdb1b3d46544d0b522cd`(Baseline v2 revision 2.1, OPT01~08)를 따른다. 이 절은 운영 규칙 요약이며 충돌 시 그 문서를 우선한다. 설계는 사용자 승인되었으며, 구현·실행 결과의 검증과 GPT/사용자 승격 승인 전에는 신규 Baseline을 공식 확정·게시하지 않는다. `20261201-0002`는 2026-12-01 사용자 승인으로 공식 FULL common baseline이 되었으며, 아래 identity를 따른다.
+DB·Run·Catalog·stock.db의 물리 모델, grain, DDL 및 검증 기준은 현재 `doc/database/specifications.md`(Baseline v2 revision 2.1, OPT01~08 및 2026-12-01 확정 변경)를 따른다. 최초 설계 commit `6019e68c3fe5b3c08635fdb1b3d46544d0b522cd`는 역사 참조이며 최신 명세를 대체하지 않는다. 이 절은 운영 규칙 요약이며 충돌 시 그 문서를 우선한다. 설계는 사용자 승인되었으며, 구현·실행 결과의 검증과 GPT/사용자 승격 승인 전에는 신규 Baseline을 공식 확정·게시하지 않는다. `20261201-0002`는 2026-12-01 사용자 승인으로 공식 FULL common baseline이 되었으며, 아래 identity를 따른다.
 
 - 신규 FULL Run은 전략을 **실제로 재실행**한다. `20261129-0005`의 확정 입력 snapshot을 Runtime에 전달하고 결과를 새 Run SQLite에 직접 기록한 뒤 `20261129-0007` 확정 결과와 비교한다. 기존 상세 Run 데이터를 새 DB로 이관하지 않으며 전략 로직도 변경하지 않는다.
 - Run ID는 기존 `YYYYMMDD-NNNN` 자동 배정 규칙을 따르고 특정 serial을 하드코딩하지 않는다. `0005`/`0006.staging`/`0007`은 수정·재실행하지 않고 read-only 입력/비교 기준으로만 쓴다.

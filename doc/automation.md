@@ -4,6 +4,8 @@
 
 [Run Output Contract](run-output-contract.md)에 따라 GitHub Actions는 LITE(non-DB) 연구를 담당하며 아래 기존 CSV runner/보관/게시 경로를 유지한다. FULL 연구는 MCSVR OMP에서 수행하고 SQLite 원본은 MCSVR에 보존한다. FULL의 승인된 요약 및 게시용 최소 추출물만 GitHub에 반영하고 공통 Actions renderer로 게시한다. LITE에 SQLite나 FULL 분석을 강제하지 않는다. 신규 최소 산출물 적용은 점진적으로 진행하며 아직 구현되지 않은 요건을 충족한 것으로 간주하지 않는다.
 
+Pages는 [Run 단위 Index 게시 규약](reporting/catalog-pages.md)을 따른다. LITE의 신규 표준 산출물은 DB 없이 `import-lite`를 사용하여 승인된 게시 메타데이터로 변환할 수 있다. 실제 신규 LITE 실행부터 게시까지의 end-to-end 연동은 아직 별도 검증이 필요하다. 기존 LITE runner를 중단하거나 별도 SQLite를 강제하지 않는다. FULL/LITE의 실행·게시 승인과 데이터 보관 책임은 Run Output Contract가 우선한다.
+
 ## Purpose
 
 Backtest execution and mechanical verification are automated with GitHub Actions.

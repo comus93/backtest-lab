@@ -4,6 +4,8 @@
 
 - **공통 Framework**: [Framework Reporting Baseline V3 (2026-11-30)](reporting/spec-reporting-baseline-v3.md). 전략 독립적인 실행/분석/Reporting 요건 및 완료 검증 기준. 기존 Core, DB, Reporting 계약 상속.
 - **개별 연구 (별도 명세)**: [Momentum Trend r01 carry-over](strategies/spec-momentum-carryover.md). 전략 집합, 연구 데이터/기간, 비교 조건 및 연구별 미확정 사항. Framework 요건과 분리하여 관리한다.
+- 현재 운영 기준: `gold_trend_research/r01/20261201-0002` 공식 FULL common baseline. 이후 새로운 전략은 기존 Framework/DB/Reporting 계약을 재사용하되 이 Run의 전략, 자산, 기간을 자동 승계하지 않는다.
+- GitHub Pages: [Run 단위 Index 게시 규약](reporting/catalog-pages.md). 별도 Strategy/Case 성과 리스트 없음. Baseline 표시·Run 버전/이력 관리 체계의 신규 정의는 보류한다.
 - 명세 기록은 구현/실행/승격 승인이 아니다.
 
 
@@ -15,14 +17,14 @@ v1은 자유로운 Python Strategy를 실행하고, Portfolio 회계 상태와 �
 
 ### Market data
 
-기본 market data source는 **Local DB**이며, on-demand FinanceDataReader와 Yahoo Finance(yfinance)도 data boundary에서 선택할 수 있다.
+market data source는 연구별로 명시한다. FULL 운영 기본은 MCSVR의 읽기 전용 SQLite `D:/WORKSPACE/DB/stock.db`이며, LITE는 기존 FDR/Yahoo Finance 등 승인된 source를 선택한다.
 
-- 현재 DBMS: MySQL
+- 기존 Local MySQL loader는 호환 경로이며 신규 FULL 저장 모델의 기본이 아니다.
 - 접속 정보는 repository에 저장하지 않고 별도 `.env`로 제공한다.
 - `MarketDataConfig`는 source, 명시적 symbol mapping, price column, coverage 설정을 관리한다.
 - source별 ticker 차이는 명시적 mapping만 허용하며 자동 추측하지 않는다.
 - 모든 loader는 timestamp index와 symbol별 가격 정보를 가진 normalized DataFrame을 Runtime에 전달한다.
-- Runtime core와 Strategy는 MySQL 및 on-demand source에 종속되지 않는다.
+- Runtime core와 Strategy는 SQLite, MySQL 및 on-demand source에 종속되지 않는다.
 
 ### Global execution settings
 
