@@ -37,20 +37,19 @@ function sub(el,text){const s=document.createElement("span");s.className="sub";s
 function matchesPublication(r,publication){return !publication||r.publication===publication}
 function render(){
  const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,pub=$("publication").value,verification=$("verification").value;
- const rows=data.runs.filter(r=>(!profile||r.profile===profile)&&matchesPublication(r,pub)&&(!verification||(r.verification_status||"unknown")===verification)&&[r.run_name,r.run_id,r.strategy_id,r.description,...r.assets,...r.strategies].join(" ").toLowerCase().includes(q)).sort(compare);
+ const rows=data.runs.filter(r=>(!profile||r.profile===profile)&&matchesPublication(r,pub)&&(!verification||(r.verification_status||"unknown")===verification)&&[r.run_name,r.run_id,r.strategy_id,r.strategy_id+"-"+r.revision,r.description,...r.assets,...r.strategies].join(" ").toLowerCase().includes(q)).sort(compare);
  $("resultCount").textContent=rows.length+" / "+data.runs.length+" Runs";
  const body=$("runRows");body.replaceChildren();
  for(const r of rows){
   const tr=document.createElement("tr");body.append(tr);
-  const name=add(tr,"name","");const strong=document.createElement("span");strong.className="run-name";strong.textContent=r.run_name;name.append(strong);sub(name,r.run_id+" · "+r.revision);
+  const name=add(tr,"name","");const strong=document.createElement("span");strong.className="run-name";strong.textContent=r.run_name;name.append(strong);sub(name,r.strategy_id+"-"+r.revision);sub(name,r.run_id);
   const stamp=r.execution_at||r.archive_created_at;const time=add(tr,"time",stamp&&Number.isFinite(Date.parse(stamp))?dateFormat.format(new Date(stamp)):"미확인");if(!r.execution_at&&r.archive_created_at)sub(time,"아카이브 생성 일시");
   add(tr,"profile",r.profile);add(tr,"assets",r.assets.join(", ")||"—");add(tr,"strategies",r.strategies.join(", ")||"—");add(tr,"description",r.description||"—");
   const period=add(tr,"period",r.start_date||"—");sub(period,"~ "+(r.end_date||"—"));
   const verification=r.verification_status||"unknown";add(tr,"verification "+verification,verification==="unknown"?"Unknown":verification.toUpperCase());
   const publication=add(tr,"publication "+r.publication,labels[r.publication]||"미확인");
-  const coveredAssets=r.dashboards.length;if(r.assets.length)sub(publication,coveredAssets+" / "+r.assets.length+" Assets");
   if(r.publication==="partial")sub(publication,r.covered_cases+" / "+r.public_case_count+" 공개 Case");
-  const links=add(tr,"links",r.dashboards.length?"":"—");for(const d of r.dashboards){const a=document.createElement("a");a.href=d.href;a.textContent=d.label;links.append(a)}
+  const links=add(tr,"links",r.report?"":"—");if(r.report){const a=document.createElement("a");a.href=r.report;a.textContent="Open";links.append(a)}
  }
  if(!rows.length){const tr=document.createElement("tr"),td=add(tr,"empty","조건에 해당하는 Run이 없습니다.");td.colSpan=10;body.append(tr)}
 }

@@ -5,7 +5,7 @@
 - **공통 Framework**: [Framework Reporting Baseline V3 (2026-11-30)](reporting/spec-reporting-baseline-v3.md). 전략 독립적인 실행/분석/Reporting 요건 및 완료 검증 기준. 기존 Core, DB, Reporting 계약 상속.
 - **개별 연구 (별도 명세)**: [Momentum Trend r01 carry-over](strategies/spec-momentum-carryover.md). 전략 집합, 연구 데이터/기간, 비교 조건 및 연구별 미확정 사항. Framework 요건과 분리하여 관리한다.
 - 현재 운영 기준: `gold_trend_research/r01/20261201-0002` 공식 FULL common baseline. 이후 새로운 전략은 기존 Framework/DB/Reporting 계약을 재사용하되 이 Run의 전략, 자산, 기간을 자동 승계하지 않는다.
-- GitHub Pages: [Run 단위 Index 게시 규약](reporting/catalog-pages.md). 별도 Strategy/Case 성과 리스트 없음. Baseline 표시·Run 버전/이력 관리 체계의 신규 정의는 보류한다.
+- GitHub Pages: [Run 단위 Index 게시 규약](reporting/catalog-pages.md). 별도 Strategy/Case 성과 리스트 없음. Strategy ID + 순차 Revision, 기존 Run ID 및 1 Run = 1 논리 Dashboard 규약을 적용한다. Baseline 표시 및 FULL/LITE ID 발급 규칙 통일은 보류한다.
 - 명세 기록은 구현/실행/승격 승인이 아니다.
 
 

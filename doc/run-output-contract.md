@@ -80,7 +80,7 @@ Run ID는 기존 YYYYMMDD-NNNN 자동 배정 규칙을 따른다. dispatcher가 
 - 게시는 host-side에서 좁게 수행한다. 승인된 asset(GLD, SPY, QQQ)과 허용 case만 공통 direct reader로 읽어 시각화 파생 곡선(drawdown/relative path)을 선택 case당 정확히 한 번 계산하고 페이지에 넘긴다. `CONTRA*`와 `FIXMATCH_CONTRA2`는 DB와 Research Output에는 72 case 전체로 보존하지만 게시 dashboard/selector와 파생 계산 대상에서는 제외한다. 게시 제외는 원본 삭제나 재계산을 의미하지 않는다.
 - host-side 파생물은 Run 디렉토리에 영속하는 Research Output이 아니며 `relative_paths.csv`로 저장하지 않는다. 파생 대상 인터벌은 아카이브된 `start_date..end_date`(open A episode는 마지막 관측)와 정확히 일치해야 한다. matched comparator를 표시할 때도 동일 인터벌로만 잘라 쓰고 ex-post임을 명시하며, 없으면 NULL/미표시로 둔다. Reporting은 전달받은 파생값을 재계산하지 않는다.
 
-게시용 snapshot은 [Run 단위 Index 규약](reporting/catalog-pages.md)에 따른다. FULL은 기존 연구 Catalog에서, LITE는 표준 Research Output에서 승인된 메타데이터를 추출한다. 별도 웹 DB는 만들지 않으며, 개별 Case의 중복 성과 수치를 게시용 JSON에 보존하지 않는다. 개별 Case ID·label·symbols는 승인된 상세 Dashboard coverage 검증에 필요한 최소 정보로만 유지한다. Root Index는 Run 목록과 상세 링크를 제공하고 상세 차트에서 성과를 비교한다.
+게시용 snapshot은 [Run 단위 Index 규약](reporting/catalog-pages.md)에 따른다. FULL은 기존 연구 Catalog에서, LITE는 표준 Research Output에서 승인된 메타데이터를 추출한다. 별도 웹 DB는 만들지 않으며, 개별 Case의 중복 성과 수치를 게시용 JSON에 보존하지 않는다. 개별 Case ID·label·symbols는 승인된 상세 Dashboard coverage 검증에 필요한 최소 정보로만 유지한다. Root Index는 Run 목록과 하나의 Open 링크를 제공하고 상세 차트에서 성과를 비교한다. Run별 index.html과 report_manifest.json은 논리적 Dashboard의 게시 계약이며 별도 Dashboard ID를 도입하지 않는다. Strategy ID와 순차 Revision, Run ID는 기존 분리 컬럼 유지. 부모 Revision/Run 관리 요구사항 없음.
 
 ### 2.4 공식 FULL common baseline identity (2026-12-01 사용자 승인)
 

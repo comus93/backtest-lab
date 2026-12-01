@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "run_key": "gold_trend_research/r01/20261201-0002",
+  "pages": [
+    {
+      "path": "spy_research_report.html",
+      "case_ids": [
+        "SPY__BH",
+        "SPY__FIX80",
+        "SPY__LINEBREAK_LONG_CASH",
+        "SPY__SMA105_LONG",
+        "SPY__TREND2",
+        "SPY__TREND25"
+      ]
+    },
+    {
+      "path": "qqq_research_report.html",
+      "case_ids": [
+        "QQQ__BH",
+        "QQQ__FIX80",
+        "QQQ__LINEBREAK_LONG_CASH",
+        "QQQ__SMA105_LONG",
+        "QQQ__TREND2",
+        "QQQ__TREND25"
+      ]
+    },
+    {
+      "path": "gld_research_report.html",
+      "case_ids": [
+        "GLD__BH",
+        "GLD__FIX80",
+        "GLD__LINEBREAK_LONG_CASH",
+        "GLD__SMA105_LONG",
+        "GLD__TREND2",
+        "GLD__TREND25"
+      ]
+    }
+  ]
+}

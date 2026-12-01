@@ -26,7 +26,7 @@ state: ready for new strategy discussion
 - schema v3 Run DB, 0 views, 72 original cases / 8 assets / 16 indicator methods. Clean DB SHA-256 `b3d522bde9759e007b1ae34c020f9fda3b77a6332d2cd5939d27fe1479c9ee22`. 자세한 execution provenance는 Run Output Contract 2.4 참조. 소스 게시 commit을 실행 provenance로 오인하지 않는다.
 - OMP 공식 승격 [Issue #28](https://github.com/comus93/llm_share/issues/28) CLOSED, 732 pytest pass / 2 symlink skips. 실제 UI 사용성은 사용자 확인 영역, 독립 off-host backup 미검증.
 - [Main](https://comus93.github.io/backtest-lab/)은 Run당 한 행. [0002 Dashboard](https://comus93.github.io/backtest-lab/research/archive/gold_trend_research/r01/20261201-0002/)는 SPY/QQQ/GLD, 각 6 공개 전략. 48 공개 Case 중 18 상세 게시, 72 원본 보존. 이 숫자들은 기존 연구에 한정된다.
-- 0005, 0007, 기존 staging 및 PSAR historical archive는 임의 변경/삭제/재실행하지 않는다. 향후 Baseline 표시와 Run 버전/이력 관리 방식은 아직 합의되지 않았다.
+- 0005, 0007, 기존 staging 및 PSAR historical archive는 임의 변경/삭제/재실행하지 않는다. Baseline 표시와 FULL/LITE ID 발급 규칙 통일은 미확정이다. 핵심 로직 변경은 Strategy ID 내부 순차 Revision, 동일 Revision의 독립 실험은 새 Run으로 관리한다. 부모 추적은 요구하지 않는다.
 
 ## Reuse and boundaries
 
@@ -36,7 +36,7 @@ state: ready for new strategy discussion
 - AI 분석: 원본 대용량 CSV/SQLite dump/DataFrame을 AI 컨텍스트로 읽지 않는다. FULL은 bounded read-only SQL 기본 5행/최대 100행 및 10,000 UTF-8 bytes, 30초 timeout; LITE는 결정적 프로그램의 제한된 요약. manifest/검증/연구 요약은 필요한 만큼만 읽는다. 원본은 기존 경로에 보존한다.
 - 지표는 계산값이 아니라 method/fingerprint/provenance 관리. 기술지표 계산값의 DB/JSON/cache 중복 저장 금지. 실제 의사결정·체결·성과는 보존. host-side preparation과 공통 Reporting 계약 재사용.
 - Reporting: 같은 시간축의 Price/actual fills, Alternative, Performance, Relative Performance, P&L, MDD, Exposure, Annual, FFN, Underperformance 등 관련 패널. Primary/Compare, 거래일 tooltip 등 기존 계약 상속. 실제 사용자 필요 없는 패널·지표는 연구 명세로 결정. 기존 optimized renderer는 Momentum 연구 adapter 결합이 있으므로 새 전략에 재사용 가능한 경계 확인; 공통 엔진에 자산/전략을 하드코딩하지 않는다. 필요 시 작은 adapter 확장을 먼저 제안한다.
-- Run은 실행 단위, Case는 독립 포트폴리오 실험, Dashboard는 여러 Case의 분석 표시 단위. Index는 Run name/ID/실행일시/profile/assets/strategies/description/기간/verification/publication/실제 상세 링크만 표시. 개별 Case 성과는 상세 Dashboard에서 비교. FULL/LITE 공통 게시 JSON, 별도 웹 DB 없음. 승인된 공개 범위만 게시.
+- Run은 실행 단위, Case는 독립 포트폴리오 실험, Dashboard는 여러 Case의 분석 표시 단위. Index는 Run name/ID/실행일시/profile/assets/strategies/description/기간/verification/publication/단일 Open 링크만 표시. 1 Run = 1 논리 Dashboard, 기존 index.html과 report_manifest.json (상대 HTML 경로 및 공개 Case ID) 사용. 자산/파라미터 등 내부 분할 자유, 별도 Dashboard ID 없음. 개별 Case 성과는 상세 Dashboard에서 비교. FULL/LITE 공통 게시 JSON, 별도 웹 DB 없음. 승인된 공개 범위만 게시.
 - GPT와 사용자가 연구·설계를 결정, 규모 큰 구현/검증/실행은 MCSVR OMP에 명시적 승인 후 위임. GPT는 작은 작업 직접 수행 가능. OMP UI 브라우저 검증/스크린샷 TODO 금지, UI 검토는 사용자. non-UI 검증/회귀 테스트/증거 확보는 OMP 책임. Codex saved reset은 어떤 경우에도 임의 소비하지 않는다. 원본 archive 불변, 새로운 Run ID 자동 배정, 승인 없는 push/공식 승격/게시 금지.
 
 ## Next conversation
@@ -46,4 +46,4 @@ state: ready for new strategy discussion
 3. 해당 연구의 독립 전략 명세를 작성하고 승인받는다. 기존 프레임워크의 변경이 필요한 경우에만 별도로 제안하고, 전략 명세와 공통 프레임워크 명세를 혼합하지 않는다.
 4. 승인 후 구현/실행 및 검증, 결과 해석은 실제 데이터로 수행한다. 다음 Run의 공식 승격/공개 범위는 별도 승인으로 결정한다.
 
-Open: Run 버전/이력 관리 및 Baseline UI, OQ-04 HTML 정량 상한/FFN 최종 선별 통계, 실제 신규 LITE end-to-end 게시, 연구별 adapter 일반화 필요 여부, 독립 off-host backup. 신규 연구를 막는 항목으로 자동 간주하지 않는다.
+Open: FULL/LITE Run ID 발급 규칙 통일 및 Baseline UI, OQ-04 HTML 정량 상한/FFN 최종 선별 통계, 실제 신규 LITE end-to-end 게시, 연구별 adapter 일반화 필요 여부, 독립 off-host backup. 신규 연구를 막는 항목으로 자동 간주하지 않는다.

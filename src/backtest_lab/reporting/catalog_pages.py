@@ -5,6 +5,7 @@ import csv
 import re
 from datetime import datetime, timezone
 from html import escape
+from html.parser import HTMLParser
 import json
 import math
 from pathlib import Path
@@ -106,21 +107,49 @@ def _archive_part(value):
     return isinstance(value, str) and value not in {".", ".."} and bool(_ARCHIVE_PART.fullmatch(value))
 
 
-def _case_detail_name(run_folder, case):
-    """Exact per-case asset report inside this run, never the run index fallback.
+class _EntryLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.paths = set()
 
-    A case can be published only when its single declared symbol names an
-    existing asset report file in the exact run folder. The caller must also
-    verify the case itself is present in that page.
-    """
-    symbols = case.get("symbols") or []
-    if len(symbols) != 1 or not isinstance(symbols[0], str) or not _SYMBOL.fullmatch(symbols[0]):
-        return None
-    name = symbols[0].lower() + "_research_report.html"
-    detail = (run_folder / name).resolve()
-    if detail.parent != run_folder or not detail.is_file():
-        return None
-    return name
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if isinstance(href, str):
+                self.paths.add(href.removeprefix("./"))
+
+
+def _report_coverage(folder, run_key, approved_ids):
+    """Validate reachable HTML coverage; never infer pages from assets."""
+    entry = folder / "index.html"
+    manifest = folder / "report_manifest.json"
+    if not entry.is_file() or not manifest.is_file():
+        return set()
+    if entry.resolve().parent != folder or manifest.resolve().parent != folder:
+        raise ValueError("Invalid run package path")
+    doc = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    if doc.get("version") != 1 or doc.get("run_key") != run_key or not isinstance(doc.get("pages"), list):
+        raise ValueError("Invalid report manifest identity")
+    links = _EntryLinks()
+    links.feed(entry.read_text(encoding="utf-8", errors="replace"))
+    covered, seen = set(), set()
+    for item in doc["pages"]:
+        path, ids = item.get("path"), item.get("case_ids")
+        if not isinstance(path, str) or not path.endswith(".html") or not all(_archive_part(part) for part in path.split("/")):
+            raise ValueError("Invalid detail report path")
+        if path in seen:
+            raise ValueError("Duplicate report file")
+        seen.add(path)
+        if not isinstance(ids, list) or not ids or not all(isinstance(cid,str) and _CASE_ID.fullmatch(cid) and cid in approved_ids for cid in ids):
+            raise ValueError("Report includes undeclared or unapproved case")
+        page = (folder / path).resolve()
+        if not page.is_relative_to(folder):
+            raise ValueError("Report path outside run")
+        if not page.is_file() or (path != "index.html" and path not in links.paths):
+            continue
+        html = page.read_text(encoding="utf-8", errors="replace")
+        covered.update(cid for cid in ids if _case_on_page(html, cid))
+    return covered
 
 
 def _case_on_page(page, case_id):
@@ -145,44 +174,24 @@ def render_catalog(data, site, *, base="../"):
         row["report"] = base + "/".join(quote(p) for p in relative.split("/")) + "/" if (folder / "index.html").is_file() else None
         runs.append(row)
         folders[r["run_key"]] = (folder, base + "research/archive/" + "/".join(quote(p) for p in parts) + "/")
-    pages = {}
-    cases = []
-    for c in data["cases"]:
-        row = dict(c)
-        row["report"] = None
-        folder, prefix = folders[c["run_key"]]
-        case_id = c.get("case_id")
-        detail = _case_detail_name(folder, c)
-        if detail is not None and isinstance(case_id, str) and _CASE_ID.fullmatch(case_id):
-            page = folder / detail
-            if page not in pages:
-                pages[page] = page.read_text(encoding="utf-8", errors="replace")
-            if _case_on_page(pages[page], case_id):
-                row["report"] = prefix + quote(detail)
-        cases.append(row)
-    # The index is a navigation surface, not a performance database.
-    # Keep individual case identities only during build-time coverage checks.
+    # Coverage is derived from an explicit Run-local package manifest.
     by_run = {}
-    for case in cases:
+    for case in data["cases"]:
         by_run.setdefault(case["run_key"], []).append(case)
     records = []
     for r in runs:
         children = by_run.get(r["run_key"], [])
         assets = sorted({symbol for c in children for symbol in (c.get("symbols") or []) if isinstance(symbol, str) and _SYMBOL.fullmatch(symbol)})
         strategies = sorted({c.get("label") or c["case_id"] for c in children})
-        groups = {}
-        for c in children:
-            if c["report"]:
-                item = groups.setdefault(c["report"], {"label": c["symbols"][0], "href": c["report"], "case_count": 0})
-                item["case_count"] += 1
-        covered = sum(g["case_count"] for g in groups.values())
+        folder, _ = folders[r["run_key"]]
+        approved_ids = {c["case_id"] for c in children}
+        covered = len(_report_coverage(folder, r["run_key"], approved_ids))
         # Scope is the explicitly approved public cases, never the raw archive count.
         publication = "published" if children and covered == len(children) else "partial" if covered else "unpublished"
         record = {k: r.get(k) for k in ("run_id","run_key","strategy_id","revision","profile","execution_at","archive_created_at","start_date","end_date","verification_status")}
         record.update(run_name=r.get("run_name") or r.get("strategy_name") or r["strategy_id"],
                       description=r.get("description"), assets=assets, strategies=strategies,
                       publication=publication, covered_cases=covered, public_case_count=len(children),
-                      dashboards=sorted(groups.values(), key=lambda g:g["label"]),
                       report=r["report"] if covered else None)
         records.append(record)
     payload = json.dumps({"version": 3, "as_of": data.get("as_of"), "runs": records}, ensure_ascii=False, allow_nan=False).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")

@@ -23,21 +23,35 @@ The research SQLite on MCSVR remains independent of Pages.
   A review preview is not an official Run promotion. Registered exact-run links
   are not duplicated here; legacy document/overview links remain accessible.
 - `/catalog/`: compatibility redirect to the root (no second catalog payload).
-- Existing detailed report paths remain unchanged. Dashboard links resolve
-  only within the exact-run archive under
-  `research/archive/<strategy_id>/<revision>/<run_id>/`. A case link points only
-  to an existing matching asset HTML for that case's single declared symbol in
-  that exact run, and only when that page contains the case's exact ID as a
-  complete token; otherwise the case is unpublished and has no detail link. A
-  run index is never substituted for a case link, so the presence of a run does
-  not mark its cases published. Cases with multiple or unmatched symbols, or a
-  page that does not include the case, also have no detail link. Legitimate
-  legacy asset HTML under the same run archive is retained. No link is
-  fabricated from an unversioned/latest report.
-  For a new approved static report package, commit only the report files under
-  `publication/archive/<strategy_id>/<revision>/<run_id>/`. Pages copies this
-  tree before building the unified index; review files remain under
-  `publication/review/`. Do not treat preview publication as official promotion.
+- Run identity is `strategy_id/revision/run_id`. Display the strategy as
+  `strategy_id-rNN` and Run ID separately; do not introduce a Dashboard ID
+  or parent Revision/Run tracking requirement. The existing nullable parent
+  field is retained for compatibility. One Run has one logical Dashboard and
+  one entry URL, `research/archive/<strategy_id>/<revision>/<run_id>/`.
+  The Run entry `index.html` may itself contain charts, or link to multiple
+  internal HTML files according to the research design (asset, parameter,
+  portfolio, etc.). The main Index exposes just one Open link.
+- The approved Run package must contain `index.html` and
+  `report_manifest.json` (version 1, exact `run_key`, `pages` list of
+  relative HTML `path` and approved `case_ids`). Example:
+  ```json
+  {"version":1,"run_key":"example/r01/20261201-0001","pages":[{"path":"parameter_compare.html","case_ids":["CASE_A","CASE_B"]}]}
+  ```
+  Each listed page must exist inside the exact Run folder, be directly linked
+  from its entry (or be index.html itself), and contain the declared case ID
+  tokens. Coverage is the union of verified approved case IDs, not number
+  of files, assets or links. Repeated cases are counted once. Missing
+  manifests/entries/pages do not confer publication. Unsafe paths, wrong
+  run identity and unapproved IDs are rejected. No filename inference from
+  asset symbols. This is a static file inventory, not a second managed entity
+  or DB schema. Future renderer/adapters must emit the approved package;
+  the current Momentum renderer's SPY/QQQ/GLD grouping is a study-specific
+  implementation, not a common contract.
+- Commit only approved files under
+  `publication/archive/<strategy_id>/<revision>/<run_id>/`. The existing
+  Pages copy step publishes the package before constructing the Index.
+  Review files remain under `publication/review/`. Existing detailed
+  URLs are retained. Official 0002 is the first package under this contract.
 
 ## Refresh after explicit publication approval
 
@@ -88,5 +102,5 @@ python -m pytest tests/test_catalog_pages.py tests/test_research_index.py -q
 The existing Pages workflow builds detailed reports and copies approved review
 HTML before the unified index; it does not access the local DB or rerun research
 for the index. Current historical Runs 20261129-0005 and 20261129-0007 have no
-exact published archive HTML in the snapshot's site, so they show no detail link.
-Official 20261201-0002 has three exact asset reports (18 of 48 approved public cases). Existing archives and review links remain intact. This change does not alter research schema, strategy implementation, archives, or official promotion. Decisions on future Baseline and Run version management are deferred.
+approved report packages, so they show no Open link.
+Official 20261201-0002 has three exact asset reports (18 of 48 approved public cases). Existing archives and review links remain intact. This change does not alter research schema, strategy implementation, archives, or official promotion. Baseline UI remains deferred. Revision is a separate existing column, sequential per Strategy ID; core logic changes require a new revision, ordinary parameter/asset/period experiments create new Runs under the same revision. Existing date/serial Run ID format is retained. Harmonizing FULL/LITE allocator collision/date rules is a separate task pending final agreement; no prior IDs are renumbered.
