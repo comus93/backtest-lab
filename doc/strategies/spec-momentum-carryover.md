@@ -47,7 +47,7 @@ SMA105 선택 시 SMA105 overlay 기본 표시, 다른 전략에서도 독립 �
 
 - 기존 SMA105/3LB 소스와 동일 입력/기간/비용/신호 및 체결 가정에서 결과 일치. 기존 R01의 10년 성과를 신규 장기간 성과로 복사하지 않는다.
 - 활성기간 변경으로 0001 전체 기간 성과와 직접 동일성 비교하지 않는다. 유지 전략은 동일 frozen input/새 공통 활성기간/초기자본/기존 정책의 독립 기준 실행에 대해 abs+rel 1e-9 이내 대조. 0001의 원래 기간 및 결과는 불변.
-- 대표 공개 검토 자산 SPY/QQQ/GLD. 실제 브라우저 desktop/390px에서 공통 명세 AC-01~09를 적용한다. 나머지 자산 공개는 별도 결정.
+- 대표 공개 검토 자산 SPY/QQQ/GLD. 공통 명세 AC-01~09를 역할별로 적용한다. OMP는 비UI 검증과 HTML 생성, 사용자는 실제 desktop/모바일 UI 검증을 수행한다. 나머지 자산 공개는 별도 결정.
 - 과거 Parent Run Comparison의 대상은 multi_asset_weekly_sma/r01/20261127-0008. Close-only 대비 새 adjusted OHLC 재실행의 total_return/CAGR/Sharpe/MDD 차이 검증 자료이며 일반 리포트에서 제외하고 verification에 보존.
 
 ## 연구별 Open Questions

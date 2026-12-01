@@ -41,7 +41,7 @@ $py = ".venv/Scripts/python.exe"
 git diff --check
 ```
 
-현재 native pipeline의 CLI는 위 --help로 확인한다. 후속 Run 및 preview 생성 명령은 구현 계획에서 실제 CLI를 확인한 뒤 정확한 인수와 함께 기록한다. 기존 Run ID를 고정하거나 기존 staging을 공식 승격하지 않는다. 신규 linter, CI 변경, 패키지 설치는 요구하지 않는다. 브라우저 검증은 실제 Ego Lite 또는 동등한 Chromium으로 수행한다.
+현재 native pipeline의 CLI는 위 --help로 확인한다. 후속 Run 및 preview 생성 명령은 구현 계획에서 실제 CLI를 확인한 뒤 정확한 인수와 함께 기록한다. 기존 Run ID를 고정하거나 기존 staging을 공식 승격하지 않는다. 신규 linter, CI 변경, 패키지 설치는 요구하지 않는다. UI 실제 브라우저/스크린샷/시각·사용성 검증은 사용자가 담당한다. OMP는 브라우저를 실행하거나 해당 검증을 TODO/완료 게이트로 등록하지 않는다. 코드·데이터·HTML 구조/정적 모델/회귀 테스트 및 검토용 HTML 생성은 OMP가 수행한다.
 
 ## 4. Project Structure
 
@@ -144,12 +144,12 @@ FFN, Runtime, 데이터 원천의 정의를 바꾸지 않는다. SQL은 read-onl
 | AC-01 | EX-01~04: 연구 명세와 실제 Case/전략/제외 목록 일치, 기존 로직 재사용 시 동일 입력/기간/비용 결과 및 신호·체결의 회귀 검증. 구체적인 비교 Run과 허용오차는 연구 명세에 정의. |
 | AC-02 | EX-05~07: input provenance/coverage, warm-up 충분성 및 미래 데이터 없음, schema/PK/FK/views/행수/zero holdings/OPT01~08/잔재 검사, 기존 Run hash 불변. 신규 실행 후 실제 신규 DB 기록. 지표 메서드 fingerprint/재현 일치 및 값 테이블 미생성 확인. |
 | AC-03 | EX-08~10/RPT-01/12/15/16: stored FFN 및 연도별 수익/손익과 표시값 대조. 완료 Trade 수와 실현 P&L, OPEN 제외, 부분 매매 월별 손익 합계 대사, 요약의 필수 컬럼/단위 확인. |
-| AC-04 | RPT-02~04/07~09: desktop + 390px 실제 브라우저에서 전략 변경, Description 갱신, line/candle, overlay on/off, 제공된 대체 차트와 모든 보조 차트 접기/펼치기, Full Period 동작. 선택/X 범위 유지, 페이지 스크롤 및 plot Y 적응 확인. |
+| AC-04 | RPT-02~04/07~09: 사용자 UI 검토 항목: desktop + 390px 실제 환경에서 전략 변경, Description 갱신, line/candle, overlay on/off, 제공된 대체 차트와 모든 보조 차트 접기/펼치기, Full Period 동작. 선택/X 범위 유지, 페이지 스크롤 및 plot Y 적응 확인. |
 | AC-05 | RPT-05~06: full-rotation 표본에서 실제 START/EXIT 연결 및 색상, OPEN, same-day/reentry 확인. 부분 매매 표본에서 모든 holding line 부재 및 작은 부분매매 마커/큰 START·EXIT 실제 체결 수 일치, 가짜 체결 없음. 표본 전략은 연구 명세로 지정. |
 | AC-06 | RPT-10~14: B&H 대비 누적수익률 및 MDD 대조, 상대낙폭 renderer/payload 없음, 실제/목표 exposure/NULL 및 P&L 전환 확인. 그래프 선택 전략 정확 및 단위 확인. |
 | AC-07 | RPT-15~18: Annual/FFN 표시, Monthly Returns 및 Parent 비교 일반 화면 없음. 각 ranking/window 조합으로 테이블 내용 변화, HWM에서 window 영향 없음, 이벤트 선택 후 공유 X 및 Case 변경 검증. |
-| AC-08 | RPT-19~21: 연구 명세의 대표 검토용 HTML 실제 desktop/390px 테스트, 각 차트 날짜 및 독립 Y, 페이지 스크롤, console 오류 없음, 배포 파일 크기 및 중복 비교, Catalog 링크/정렬/시간/legacy 회귀. 특정 자산/게시 범위는 연구 명세 소관. |
-| AC-09 | 최종 검증표에 모든 EX/RPT 요건별 PASS/FAIL/NA, 자동화 테스트/실제 브라우저/DB 검증 근거, 누락/제약과 승인 기록. 필수 항목에 임의 NA 금지. DB 통과만으로 완료 선언 금지. |
+| AC-08 | RPT-19~21: OMP: 대표 검토용 HTML 생성, 파일 크기 및 중복 감사, Catalog 링크/정렬/시간/legacy 및 정적 모델 회귀. 사용자: 실제 desktop/모바일 UI, 각 차트 날짜/독립 Y, pan/box zoom/페이지 스크롤 등 사용성 확인. 특정 자산/게시 범위는 연구 명세 소관. |
+| AC-09 | 최종 검증표에 모든 EX/RPT 요건별 PASS/FAIL/NA 및 담당자, 코드/정적 HTML/DB 검증 근거와 제약 기록. 사용자 실제 UI 항목은 USER_REVIEW_PENDING으로 분리하며 OMP task/완료 조건에서 제외한다. 미검증 UI를 PASS로 표기하지 않는다. OMP 완료는 비UI 범위 검증과 검토용 HTML 준비 완료를 뜻하며 공식 승격/게시 승인과 구분한다. |
 
 ## 8. Boundaries
 
@@ -197,3 +197,6 @@ AC-01~09 충족, 기존 필수 기능 누락 없음, 새 FULL Run의 실행/분�
 2026-11-30 분리 정정: 프레임워크 명세와 개별 전략 명세의 책임을 분리. 기존 전략 관련 요건과 OQ-01~03을 별도 전략 Delta로 이동하고, 공통 요건은 전략 독립적으로 유지했다.
 
 2026-12-01 사용자 결정: 기술 지표는 계산값이 아닌 메서드 및 재현 조건을 기본으로 관리한다. DB 명세의 선택적 메타데이터 모델을 재사용하며 host-side 표시 준비에서 동일 메서드를 재사용한다. 기존 판단/체결/성과는 변경하지 않는다.
+
+### 2026-12-01 검증 역할 분리 (최신 결정)
+사용자만 실제 UI·시각·사용성 검증을 담당한다. 위 AC/RPT의 UI 요건은 폐기하지 않지만 브라우저 실행, 스크린샷, 모바일/desktop 인터랙션 점검은 OMP TODO에 등록하지 않고 사용자 리뷰 체크리스트로 이관한다. OMP는 비UI 검증, 전체 테스트, HTML 정적 모델/데이터/용량·중복 감사 및 결과 보고에 한정한다. 사용자 리뷰가 미완료라는 이유만으로 OMP 작업을 BLOCKED 처리하거나 반복 검증하지 않는다.

@@ -192,7 +192,7 @@ CREATE TABLE verification(
 
 ### 전략 확장: 기술 지표 메서드 우선 (2026-12-01)
 
-기술 지표의 기본 관리 대상은 **계산 메서드 및 재현 조건**이며, 계산된 전체 시계열은 영구 저장하지 않는다. 기존 schema v3의 선택적 지표 메타데이터 테이블 두 개를 재사용한다. 기존 Run은 변경하지 않는다.
+기술 지표의 기본 관리 대상은 **계산 메서드 및 재현 조건**이며, 계산된 전체 시계열은 영구 저장하지 않는다. SMA 계산값의 DB 영구 저장은 명시적으로 금지하며 typed table, JSON(details_json 포함), 캐시 등 우회 저장도 금지한다. 활성 연구 DB의 기존 SMA 값 잔재는 제거하고 writer/reader/SQL 경로에서 재생성·사용되지 않도록 검증한다. 실제 전략 판단, 체결·성과, 메서드 메타데이터는 보존한다. 기존 schema v3의 선택적 지표 메타데이터 테이블 두 개를 재사용한다. 기존 Run은 변경하지 않는다.
 
 ```sql
 -- Optional method/series metadata, created only when required.
