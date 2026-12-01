@@ -10,6 +10,7 @@
 <section aria-labelledby="casesTitle"><h2 id="casesTitle">Cases · 성과</h2><p class="muted">FFN · 주요 성과 지표 · 헤더 클릭으로 정렬 · 표 좌우 스크롤 가능</p><div class="controls">
 <label>검색<input id="search" type="search" placeholder="Case / 자산 / 전략 / Run"></label>
 <label>Profile<select id="profile"><option value="">전체</option><option>FULL</option><option>LITE</option></select></label>
+<label>Dashboard 게시 여부<select id="publication"><option value="">전체</option><option value="published">게시 완료</option><option value="unpublished">미게시</option></select></label>
 <label>Run<select id="run"><option value="">전체 Run</option></select></label>
 <label>정렬<select id="sort"><option value="execution_at">실행 일시 최신순</option><option value="default">Run / Case</option><option value="custom" hidden>열 정렬</option><option value="cagr">CAGR 높은 순</option><option value="max_drawdown">MDD 작은 순</option><option value="sharpe">Sharpe 높은 순</option><option value="total_return">누적수익 높은 순</option><option value="avg_exposure">평균 비중 높은 순</option><option value="calmar">Calmar 높은 순</option><option value="volatility">변동성 높은 순</option></select></label>
 <button id="reset" type="button">초기화</button></div><p id="count" class="muted" aria-live="polite"></p>
@@ -74,16 +75,17 @@ for(const r of filteredRuns().sort((a,b)=>compare(value(a,runSort.key,a),value(b
  $("runRows").append(tr)
 }
 if(!filteredRuns().length)empty($("runRows"),9,"게시된 연구 없음");}
+function matchesPublication(c,publication){return !publication||(publication==="published"?Boolean(c.report):!c.report)}
 function draw(){
- const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,run=$("run").value,strategy=$("strategy").value;headers("caseHead",caseSort);
- const rows=data.cases.filter(c=>{const r=runs.get(c.run_key);return (!strategy||r.strategy_id===strategy)&&(!profile||r.profile===profile)&&(!run||c.run_key===run)&&[c.case_id,c.label,c.kind,c.symbols.join(" "),r.strategy_name,r.run_id].join(" ").toLowerCase().includes(q)});
+ const q=$("search").value.trim().toLowerCase(),profile=$("profile").value,run=$("run").value,strategy=$("strategy").value,publication=$("publication").value;headers("caseHead",caseSort);
+ const rows=data.cases.filter(c=>{const r=runs.get(c.run_key);return matchesPublication(c,publication)&&(!strategy||r.strategy_id===strategy)&&(!profile||r.profile===profile)&&(!run||c.run_key===run)&&[c.case_id,c.label,c.kind,c.symbols.join(" "),r.strategy_name,r.run_id].join(" ").toLowerCase().includes(q)});
  rows.sort((a,b)=>{const ra=runs.get(a.run_key),rb=runs.get(b.run_key);return (caseSort.key==="default"?0:compare(value(a,caseSort.key,ra),value(b,caseSort.key,rb),caseSort.dir))||rb.run_id.localeCompare(ra.run_id)||a.case_id.localeCompare(b.case_id)});
  $("count").textContent=rows.length+" / "+data.cases.length+" Cases";const t=$("caseRows");clear(t);
  if(!rows.length)empty(t,12,"검색 결과 없음");
  for(const c of rows){const tr=document.createElement("tr"),td=cell(tr,"","wrap");const strong=document.createElement("strong");strong.textContent=c.label||c.case_id;td.append(strong,document.createElement("br"));const sm=document.createElement("small");sm.textContent=runs.get(c.run_key).run_id+" · "+c.case_id;td.append(sm);timeCell(tr,runs.get(c.run_key),true);metric(tr,c.cagr);metric(tr,c.max_drawdown);metric(tr,c.sharpe,false);metric(tr,c.total_return);metric(tr,c.calmar,false);metric(tr,c.volatility);metric(tr,c.avg_exposure);cell(tr,c.symbols.join(", "));cell(tr,text(c.start_date)+" ~ "+text(c.end_date)+" / "+text(c.currency));const report=cell(tr,c.report?"":"미게시");if(c.report){const a=document.createElement("a");a.href=c.report;a.textContent="Dashboard";report.append(a)}t.append(tr)}
 }
-$("search").addEventListener("input",draw);$("run").addEventListener("change",draw);for(const id of ["strategy","profile"])$(id).addEventListener("change",()=>{$("run").value="";refresh()});
+$("search").addEventListener("input",draw);$("run").addEventListener("change",draw);$("publication").addEventListener("change",draw);for(const id of ["strategy","profile"])$(id).addEventListener("change",()=>{$("run").value="";refresh()});
 $("sort").addEventListener("change",()=>{caseSort.key=$("sort").value;caseSort.dir=-1;draw()});
-$("reset").addEventListener("click",()=>{for(const id of ["search","profile","strategy","run"])$(id).value="";$("sort").value="execution_at";caseSort.key="execution_at";caseSort.dir=-1;refresh()});
+$("reset").addEventListener("click",()=>{for(const id of ["search","profile","strategy","run","publication"])$(id).value="";$("sort").value="execution_at";caseSort.key="execution_at";caseSort.dir=-1;refresh()});
 bindHeaders("runHead",runSort,drawRuns);bindHeaders("caseHead",caseSort,draw);refresh();
 </script></body></html>

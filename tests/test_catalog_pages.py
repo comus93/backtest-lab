@@ -163,3 +163,16 @@ def test_empty_publication_keeps_unregistered_report_accessible(tmp_path):
     assert '"runs": [], "cases": []' in html
     assert 'old_report' not in html
     assert '../research/archive/old_report/r01/20260101-0001/' in (site/'legacy/index.html').read_text(encoding='utf-8')
+
+
+def test_dashboard_publication_filter(tmp_path):
+    p=tmp_path/'catalog.sqlite';make_db(p)
+    data=export_catalog(p,['s/r01/20261129-0005','s/r01/20261129-0007'])
+    archive=tmp_path/'research/archive/s/r01/20261129-0005'
+    archive.mkdir(parents=True);(archive/'index.html').write_text('published')
+    html=render_catalog(data,tmp_path)
+    assert 'id="publication"' in html
+    assert 'value="published"' in html and 'value="unpublished"' in html
+    assert 'matchesPublication(c,publication)' in html
+    assert '"report": "../research/archive/s/r01/20261129-0005/"' in html
+    assert '"report": null' in html

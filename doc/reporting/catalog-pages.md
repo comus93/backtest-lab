@@ -9,7 +9,7 @@ The research SQLite on MCSVR remains independent of Pages.
 
 - `/`: published strategies, run history, and case metrics from
   `publication/catalog_summary.json`. Strategy selection filters Runs and Cases;
-  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained.
+  selecting a Run filters Cases. Profile, search, sorting and stored metrics are retained. The Dashboard publication filter shows all, published, or unpublished cases based on the presence of the exact-run report link, independently of execution and verification status.
 - `/legacy/`: historical document/run discovery, existing unversioned research
   dashboards, unregistered archives and previously approved review previews.
   A review preview is not an official Run promotion. Registered exact-run links
