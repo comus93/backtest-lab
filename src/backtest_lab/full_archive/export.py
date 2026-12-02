@@ -35,9 +35,12 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
+import math
 import os
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -50,6 +53,9 @@ __all__ = [
     "REGIME_HEADER",
     "WEAKNESS_HEADER",
     "export_research",
+    "STANDARD_EXPORTER_VERSION",
+    "build_standard_research",
+    "export_standard_research",
 ]
 
 EXPORTER_VERSION = "1.0.0"
@@ -807,3 +813,644 @@ def export_research(
         "analysis_rules": analysis_rules,
         "limitations": limitations,
     }
+
+
+# ---------------------------------------------------------------------------
+# Standard summary/annual exporter (FW-03)
+# ---------------------------------------------------------------------------
+
+STANDARD_EXPORTER_VERSION = "1.0.0"
+
+# The v1 contract core columns are kept first; extension columns are appended
+# deterministically after them.
+STANDARD_SUMMARY_CORE = SUMMARY_HEADER
+
+_PERIOD_ARTIFACTS = ("regime.csv", "underperformance_periods.csv")
+_COMPLETED = "completed"
+
+
+def _standard_csv_header(path: Path) -> list[str]:
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return next(csv.reader(handle), [])
+
+
+def _as_flag(value: Any) -> int:
+    if isinstance(value, str):
+        return 1 if value.strip().lower() in {"1", "true", "yes"} else 0
+    return 1 if bool(value) else 0
+
+
+def _float_or_none(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _metric_columns(records: Sequence[Mapping[str, Any]]) -> list[str]:
+    columns: list[str] = []
+    for record in records:
+        metrics = record.get("metrics_json") or {}
+        if not isinstance(metrics, Mapping):
+            continue
+        for key in sorted(metrics):
+            name = str(key)
+            if name in STANDARD_SUMMARY_CORE or name == "asset_symbol":
+                continue
+            if name not in columns:
+                columns.append(name)
+    return columns
+
+
+def _standard_case_records(connection: sqlite3.Connection) -> list[dict[str, Any]]:
+    tables = _table_names(connection)
+    missing = {"cases", "assets", "case_assets"} - tables
+    if missing:
+        raise ExportError(
+            "Run database is missing canonical tables: " + ", ".join(sorted(missing))
+        )
+    rows = connection.execute(
+        "SELECT c.case_pk, c.case_id, c.label, c.kind, c.start_date, c.end_date, "
+        "c.total_return, c.cagr, c.max_drawdown, c.sharpe, c.volatility, "
+        "c.calmar, c.avg_exposure, c.turnover, c.cost_total, c.metrics_json, "
+        "(SELECT a.asset_id FROM case_assets ca JOIN assets a "
+        " ON a.asset_pk=ca.asset_pk WHERE ca.case_pk=c.case_pk "
+        " ORDER BY CASE ca.role WHEN 'trade' THEN 0 ELSE 1 END, a.asset_id "
+        " LIMIT 1), "
+        "(SELECT a.symbol FROM case_assets ca JOIN assets a "
+        " ON a.asset_pk=ca.asset_pk WHERE ca.case_pk=c.case_pk "
+        " ORDER BY CASE ca.role WHEN 'trade' THEN 0 ELSE 1 END, a.asset_id "
+        " LIMIT 1) "
+        "FROM cases c ORDER BY c.case_pk"
+    ).fetchall()
+    records: list[dict[str, Any]] = []
+    for row in rows:
+        metrics: dict[str, Any] = {}
+        raw_metrics = row[15]
+        if raw_metrics:
+            try:
+                decoded = json.loads(str(raw_metrics))
+            except json.JSONDecodeError as exc:
+                raise ExportError(
+                    f"cases.metrics_json is not valid JSON for {row[1]!r}"
+                ) from exc
+            if not isinstance(decoded, Mapping):
+                raise ExportError(f"cases.metrics_json must be an object for {row[1]!r}")
+            metrics = {str(key): value for key, value in decoded.items()}
+        records.append(
+            {
+                "case_pk": int(row[0]),
+                "case_id": str(row[1]),
+                "strategy_label": str(row[2]),
+                "case_kind": str(row[3]),
+                "start_date": str(row[4]),
+                "end_date": str(row[5]),
+                "total_return": row[6],
+                "cagr": row[7],
+                "max_drawdown": row[8],
+                "sharpe": row[9],
+                "volatility": row[10],
+                "calmar": row[11],
+                "avg_actual_exposure": row[12],
+                "turnover": row[13],
+                "cost_total": row[14],
+                "asset_id": str(row[16] or ""),
+                "asset_symbol": str(row[17] or ""),
+                "metrics_json": metrics,
+            }
+        )
+    return records
+
+
+def _select_cases(
+    records: Sequence[dict[str, Any]],
+    case_ids: Sequence[str] | None,
+) -> list[dict[str, Any]]:
+    if case_ids is None:
+        return list(records)
+    requested = [str(case_id) for case_id in case_ids]
+    if len(set(requested)) != len(requested):
+        raise ExportError("case_ids contains duplicates")
+    by_id = {record["case_id"]: record for record in records}
+    unknown = [case_id for case_id in requested if case_id not in by_id]
+    if unknown:
+        raise ExportError("unknown case_ids: " + ", ".join(sorted(unknown)))
+    return [by_id[case_id] for case_id in requested]
+
+
+def _summary_output(
+    records: Sequence[Mapping[str, Any]],
+) -> tuple[tuple[str, ...], list[dict[str, Any]]]:
+    metrics_columns = _metric_columns(records)
+    header = (*STANDARD_SUMMARY_CORE, "asset_symbol", *metrics_columns)
+    rows: list[dict[str, Any]] = []
+    for record in records:
+        metrics = record.get("metrics_json") or {}
+        row = {name: record.get(name) for name in STANDARD_SUMMARY_CORE}
+        row["asset_symbol"] = record.get("asset_symbol")
+        for name in metrics_columns:
+            row[name] = metrics.get(name) if isinstance(metrics, Mapping) else None
+        rows.append(row)
+    return header, rows
+
+
+def _comparison_sources(
+    connection: sqlite3.Connection,
+    records: Sequence[Mapping[str, Any]],
+    pairs: Sequence[Mapping[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    by_pk = {int(record["case_pk"]): record for record in records}
+    sources: list[dict[str, Any]] = []
+    if pairs is not None:
+        for entry in pairs:
+            if not isinstance(entry, Mapping):
+                raise ExportError("comparison_pairs entries must be mappings")
+            try:
+                left = str(entry["left_case_id"])
+                right = str(entry["right_case_id"])
+            except KeyError as exc:
+                raise ExportError(
+                    "comparison_pairs entries require left_case_id and right_case_id"
+                ) from exc
+            sources.append({**entry, "left_case_id": left, "right_case_id": right})
+        return sources
+    if "case_benchmarks" not in _table_names(connection):
+        return sources
+    rows = connection.execute(
+        "SELECT case_pk, benchmark_case_pk, benchmark_type, is_ex_post "
+        "FROM case_benchmarks ORDER BY case_pk, benchmark_case_pk, benchmark_type"
+    ).fetchall()
+    for row in rows:
+        left_pk = int(row[0])
+        right_pk = int(row[1])
+        if left_pk not in by_pk or right_pk not in by_pk:
+            continue
+        sources.append(
+            {
+                "left_case_id": by_pk[left_pk]["case_id"],
+                "right_case_id": by_pk[right_pk]["case_id"],
+                "benchmark_type": str(row[2]),
+                "is_ex_post": int(row[3]),
+            }
+        )
+    return sources
+
+
+def _comparison_output(
+    connection: sqlite3.Connection,
+    records: Sequence[Mapping[str, Any]],
+    pairs: Sequence[Mapping[str, Any]] | None,
+) -> tuple[tuple[str, ...], list[dict[str, Any]]]:
+    by_id = {str(record["case_id"]): record for record in records}
+    sources = _comparison_sources(connection, records, pairs)
+    rows: list[dict[str, Any]] = []
+    extra_columns: list[str] = [
+        "asset_symbol",
+        "comparison",
+        "left_kind",
+        "right_kind",
+    ]
+    for entry in sources:
+        left_id = str(entry["left_case_id"])
+        right_id = str(entry["right_case_id"])
+        left = by_id.get(left_id)
+        right = by_id.get(right_id)
+        missing = [case_id for case_id, case in ((left_id, left), (right_id, right)) if case is None]
+        if missing:
+            raise ExportError("comparison pairs reference unknown case_ids: " + ", ".join(sorted(missing)))
+        if left_id == right_id:
+            raise ExportError("comparison pairs require two distinct case_ids")
+        left_cagr = _float_or_none(left["cagr"])
+        right_cagr = _float_or_none(right["cagr"])
+        left_mdd = _float_or_none(left["max_drawdown"])
+        right_mdd = _float_or_none(right["max_drawdown"])
+        left_sharpe = _float_or_none(left["sharpe"])
+        right_sharpe = _float_or_none(right["sharpe"])
+        left_exposure = _float_or_none(left["avg_actual_exposure"])
+        right_exposure = _float_or_none(right["avg_actual_exposure"])
+        benchmark_type = entry.get("benchmark_type")
+        if benchmark_type is None:
+            benchmark_type = (
+                "buy_and_hold"
+                if str(right["case_kind"]).strip().upper() == "BH"
+                else "strategy"
+            )
+        row: dict[str, Any] = {
+            "comparison_id": entry.get("comparison_id") or f"{left_id}::{right_id}",
+            "left_case_id": left_id,
+            "right_case_id": right_id,
+            "benchmark_type": str(benchmark_type),
+            "is_ex_post": _as_flag(entry.get("is_ex_post")),
+            "cagr_left": left_cagr,
+            "cagr_right": right_cagr,
+            "cagr_diff": (
+                left_cagr - right_cagr
+                if left_cagr is not None and right_cagr is not None
+                else None
+            ),
+            "max_drawdown_left": left_mdd,
+            "max_drawdown_right": right_mdd,
+            "max_drawdown_diff": (
+                left_mdd - right_mdd
+                if left_mdd is not None and right_mdd is not None
+                else None
+            ),
+            "sharpe_left": left_sharpe,
+            "sharpe_right": right_sharpe,
+            "sharpe_diff": (
+                left_sharpe - right_sharpe
+                if left_sharpe is not None and right_sharpe is not None
+                else None
+            ),
+            "avg_exposure_left": left_exposure,
+            "avg_exposure_right": right_exposure,
+            "avg_exposure_diff": (
+                left_exposure - right_exposure
+                if left_exposure is not None and right_exposure is not None
+                else None
+            ),
+        }
+        # The r01/r02 standard comparison artifact appends these descriptive
+        # extension columns.  They are metadata only and never recalculate the
+        # canonical left/right metrics above.
+        left_kind = str(left["case_kind"])
+        right_kind = str(right["case_kind"])
+        row["asset_symbol"] = (
+            entry.get("asset_symbol")
+            or left.get("asset_symbol")
+            or right.get("asset_symbol")
+            or ""
+        )
+        row["comparison"] = (
+            entry.get("comparison") or f"{left_kind}_vs_{right_kind}"
+        )
+        row["left_kind"] = entry.get("left_kind") or left_kind
+        row["right_kind"] = entry.get("right_kind") or right_kind
+        for key, value in entry.items():
+            name = str(key)
+            if name in row or name in {
+                "left_case_id",
+                "right_case_id",
+                "comparison_id",
+                "benchmark_type",
+                "is_ex_post",
+            }:
+                continue
+            row[name] = value
+            if name not in extra_columns:
+                extra_columns.append(name)
+        rows.append(row)
+    rows.sort(
+        key=lambda row: (
+            str(row["left_case_id"]),
+            str(row["right_case_id"]),
+            str(row["comparison_id"]),
+        )
+    )
+    return (*COMPARISON_HEADER, *extra_columns), rows
+
+
+def _standard_annual_rows(
+    connection: sqlite3.Connection,
+    records: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for record in records:
+        case_pk = int(record["case_pk"])
+        start_date = str(record["start_date"])
+        end_date = str(record["end_date"])
+        states = connection.execute(
+            "SELECT timestamp, nav, performance_index, actual_exposure, is_prestart "
+            "FROM case_state WHERE case_pk=? ORDER BY timestamp",
+            (case_pk,),
+        ).fetchall()
+        if not states:
+            continue
+        parsed = [
+            (
+                str(row[0]),
+                float(row[1]),
+                float(row[2]),
+                float(row[3]),
+                int(row[4]),
+            )
+            for row in states
+        ]
+        years = sorted(
+            {
+                int(stamp[:4])
+                for stamp, _nav, _pi, _exposure, prestart in parsed
+                if not prestart and start_date <= stamp <= end_date
+            }
+        )
+        for year in years:
+            year_start = f"{year:04d}-01-01"
+            year_end = f"{year:04d}-12-31"
+            window = [
+                item
+                for item in parsed
+                if not item[4]
+                and year_start <= item[0] <= year_end
+                and start_date <= item[0] <= end_date
+            ]
+            if not window:
+                continue
+            prior = [item for item in parsed if item[0] < year_start]
+            if year == years[0] and parsed and parsed[0][4]:
+                anchor = parsed[0]
+            elif prior:
+                anchor = prior[-1]
+            else:
+                anchor = window[0]
+            path = [anchor[2], *(item[2] for item in window)]
+            running_max = path[0]
+            drawdowns: list[float] = []
+            for value in path:
+                running_max = max(running_max, value)
+                if running_max != 0:
+                    drawdowns.append(value / running_max - 1.0)
+            daily = [
+                path[index] / path[index - 1] - 1.0
+                for index in range(1, len(path))
+                if path[index - 1] != 0 and math.isfinite(path[index])
+            ]
+            daily = [value for value in daily if math.isfinite(value)]
+            sharpe = float("nan")
+            if len(daily) >= 2:
+                mean = sum(daily) / len(daily)
+                variance = sum((value - mean) ** 2 for value in daily) / (len(daily) - 1)
+                if variance > 0:
+                    sharpe = mean / math.sqrt(variance) * math.sqrt(252.0)
+            exposures = [item[3] for item in window]
+            first = date.fromisoformat(window[0][0][:10])
+            last = date.fromisoformat(window[-1][0][:10])
+            is_partial = (
+                (first - date(year, 1, 1)).days > 7
+                or (date(year, 12, 31) - last).days > 7
+            )
+            rows.append(
+                {
+                    "case_id": str(record["case_id"]),
+                    "year": int(year),
+                    "start_date": window[0][0],
+                    "end_date": window[-1][0],
+                    "return": path[-1] / path[0] - 1.0 if path[0] else None,
+                    "max_drawdown": min(drawdowns) if drawdowns else None,
+                    "sharpe": sharpe,
+                    "avg_exposure": (
+                        sum(exposures) / len(exposures) if exposures else None
+                    ),
+                    "n_observations": len(window),
+                    "is_partial": 1 if is_partial else 0,
+                }
+            )
+    rows.sort(key=lambda row: (str(row["case_id"]), int(row["year"])))
+    return rows
+
+
+def _write_standard_csv(
+    research_dir: Path,
+    filename: str,
+    header: Sequence[str],
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    kind: str = "research_csv",
+    status: str = _COMPLETED,
+    reason: str | None = None,
+    columns: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    path = research_dir / filename
+    temp = path.with_name(path.name + ".tmp")
+    try:
+        with temp.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(header)
+            for row in rows:
+                writer.writerow([_cell(row.get(name)) for name in header])
+        size = temp.stat().st_size
+        digest = _sha256_file(temp)
+        os.replace(temp, path)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    entry: dict[str, Any] = {
+        "path": filename,
+        "kind": kind,
+        "rows": len(rows),
+        "bytes": size,
+        "sha256": digest,
+        "status": status,
+        "columns": list(columns if columns is not None else header),
+    }
+    if reason:
+        entry["reason"] = reason
+    return entry
+
+
+def _period_entries(
+    result: Mapping[str, Any],
+    research_dir: Path,
+) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    reported = result.get("artifacts") or {}
+    for name in _PERIOD_ARTIFACTS:
+        path = research_dir / name
+        if not path.is_file():
+            continue
+        reported_entry = (
+            dict(reported.get(name)) if isinstance(reported, Mapping) and isinstance(reported.get(name), Mapping) else {}
+        )
+        rows = None
+        raw_rows = reported_entry.get("rows")
+        if raw_rows is not None:
+            rows = int(raw_rows)
+        if rows is None:
+            with path.open("r", encoding="utf-8", newline="") as handle:
+                rows = max(0, sum(1 for _ in handle) - 1)
+        entry: dict[str, Any] = {
+            "path": name,
+            "kind": "period_csv",
+            "rows": rows,
+            "bytes": path.stat().st_size,
+            "sha256": _sha256_file(path),
+            "status": str(reported_entry.get("status") or _COMPLETED),
+            "columns": _standard_csv_header(path),
+        }
+        for key, value in reported_entry.items():
+            name_key = str(key)
+            if name_key in {"path", "kind", "rows", "bytes", "sha256", "columns"}:
+                continue
+            entry[name_key] = value
+        entries.append(entry)
+    return entries
+
+
+def _normalize_extra_artifacts(
+    extra_artifacts: Sequence[Any] | None,
+    research_dir: Path,
+) -> list[dict[str, Any]]:
+    if not extra_artifacts:
+        return []
+    root = research_dir.resolve()
+    entries: list[dict[str, Any]] = []
+    for item in extra_artifacts:
+        if isinstance(item, (str, os.PathLike)):
+            item = {"path": str(item)}
+        if not isinstance(item, Mapping):
+            raise ExportError("extra_artifacts entries must be mappings or paths")
+        name = item.get("path")
+        if not name:
+            raise ExportError("extra_artifacts entries require a path")
+        given = Path(str(name))
+        if given.is_absolute():
+            path = given.resolve()
+            try:
+                relative = path.relative_to(root)
+            except ValueError as exc:
+                raise ExportError(
+                    f"extra artifact is outside the research directory: {path}"
+                ) from exc
+        else:
+            path = (root / given).resolve()
+            try:
+                relative = path.relative_to(root)
+            except ValueError as exc:
+                raise ExportError(
+                    f"extra artifact is outside the research directory: {path}"
+                ) from exc
+        if not path.is_file():
+            raise ExportError(f"extra artifact is missing: {path}")
+        entry: dict[str, Any] = {
+            "path": relative.as_posix(),
+            "kind": str(item.get("kind") or ("document" if path.suffix == ".json" else "research_csv")),
+            "rows": item.get("rows"),
+            "bytes": int(item.get("bytes", path.stat().st_size)),
+            "sha256": str(item.get("sha256") or _sha256_file(path)),
+            "status": str(item.get("status") or _COMPLETED),
+        }
+        if entry["rows"] is not None:
+            entry["rows"] = int(entry["rows"])
+        if path.suffix == ".csv":
+            entry["columns"] = _standard_csv_header(path)
+        entries.append(entry)
+    return entries
+
+
+def build_standard_research(
+    db_path: str | os.PathLike[str],
+    research_dir: str | os.PathLike[str],
+    *,
+    case_ids: Sequence[str] | None = None,
+    comparison: bool = True,
+    periods: bool = True,
+    comparison_pairs: Sequence[Mapping[str, Any]] | None = None,
+    extra_artifacts: Sequence[Any] | None = None,
+    run_id: str | None = None,
+    expected_cases: int | None = None,
+) -> dict[str, Any]:
+    """Write the common FULL Research Output CSVs from a schema-v3 Run DB.
+
+    ``summary.csv`` and ``annual.csv`` are always produced.  ``comparison.csv``
+    is produced from the supplied ``comparison_pairs`` or, when none are
+    supplied, from the canonical ``case_benchmarks`` edges.  Period artifacts
+    (``regime.csv``, ``underperformance_periods.csv``) are delegated to the
+    shared :func:`periods.build_analysis` and are opt-in via ``periods``.
+
+    The database is opened read-only and is never modified.  ``research_dir``
+    must be an existing Run ``research/`` directory; this function never writes
+    ``manifest.json`` or ``verification.json``.  ``run_id`` and
+    ``expected_cases`` are optional consistency context: the former is echoed
+    in the result, the latter fails the export when the count differs.
+    """
+
+    database = Path(db_path)
+    destination = Path(research_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    connection = _connect_readonly(database)
+    try:
+        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        if version != 3:
+            raise ExportError(f"Run user_version is {version}, expected 3")
+        all_records = _standard_case_records(connection)
+        records = _select_cases(all_records, case_ids)
+        if not records:
+            raise ExportError("Run archive contains no selected cases")
+        if expected_cases is not None and len(records) != int(expected_cases):
+            raise ExportError(
+                f"selected case count {len(records)} != expected {int(expected_cases)}"
+            )
+        summary_header, summary_rows = _summary_output(records)
+        annual_rows = _standard_annual_rows(connection, records)
+        comparison_header: tuple[str, ...] | None = None
+        comparison_rows: list[dict[str, Any]] = []
+        if comparison or comparison_pairs is not None:
+            comparison_header, comparison_rows = _comparison_output(
+                connection, records, comparison_pairs
+            )
+    finally:
+        connection.close()
+
+    limitations: list[str] = []
+    artifacts: list[dict[str, Any]] = [
+        _write_standard_csv(
+            destination, "summary.csv", summary_header, summary_rows
+        )
+    ]
+    if comparison_header is not None:
+        reason = None if comparison_rows else "no_comparison_pairs"
+        if reason:
+            limitations.append(
+                "comparison.csv has no rows: no comparison pairs or case_benchmarks edges"
+            )
+        artifacts.append(
+            _write_standard_csv(
+                destination,
+                "comparison.csv",
+                comparison_header,
+                comparison_rows,
+                reason=reason,
+            )
+        )
+    artifacts.append(
+        _write_standard_csv(destination, "annual.csv", ANNUAL_HEADER, annual_rows)
+    )
+
+    status = _COMPLETED
+    if periods:
+        if comparison is False and comparison_pairs is None:
+            pass
+        from .periods import build_analysis as _build_period_analysis
+
+        period_result = _build_period_analysis(
+            database, destination, write_relative_paths=False
+        )
+        artifacts.extend(_period_entries(period_result, destination))
+        period_status = str(period_result.get("status") or _COMPLETED)
+        if period_status != _COMPLETED:
+            status = "partial"
+        limitations.extend(
+            str(item) for item in (period_result.get("limitations") or ())
+        )
+
+    artifacts.extend(_normalize_extra_artifacts(extra_artifacts, destination))
+    names = [entry["path"] for entry in artifacts]
+    if len(set(names)) != len(names):
+        raise ExportError("duplicate research artifact paths")
+
+    return {
+        "db_path": str(database),
+        "research_dir": str(destination),
+        "run_id": run_id,
+        "exporter_version": STANDARD_EXPORTER_VERSION,
+        "status": status,
+        "artifacts": artifacts,
+        "cases": len(records),
+        "limitations": limitations,
+    }
+
+
+# Historical name used in the initial framework API proposal.
+export_standard_research = build_standard_research

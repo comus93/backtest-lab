@@ -882,6 +882,57 @@ def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
         connection.close()
 
 
+def test_stage_resume_after_lost_export_never_recomputes_cases(
+    tmp_path: Path, monkeypatch
+) -> None:
+    plan = _approved_plan(_fixture_db(tmp_path))
+    baseline = _baseline_archive(tmp_path / "baseline")
+    plan = dataclasses.replace(
+        plan, cases=plan.cases[:3], baseline_run_dir=str(baseline)
+    )
+    run_root = tmp_path / "runs"
+    first = r02_pipeline.execute_r02_run(
+        plan,
+        run_root=run_root,
+        requested_run_id="20990103-0001",
+        engine=r02_pipeline.load_r02_engine(),
+        finalize=False,
+        execution_approved=True,
+    )
+    assert first.status == "staged"
+    research = Path(first.research_dir)
+    assert (research / "summary.csv").is_file()
+
+    # Simulate a lost/failed export stage: execution must be resumed from the
+    # validated staging database, never re-run.
+    import shutil
+
+    shutil.rmtree(research)
+    engine = r02_pipeline.load_r02_engine()
+
+    def boom(*args, **kwargs):
+        raise AssertionError("strategy execution was repeated on resume")
+
+    monkeypatch.setattr(engine, "run_case", boom)
+    resumed = r02_pipeline.execute_r02_run(
+        plan,
+        run_root=run_root,
+        requested_run_id="20990103-0001",
+        engine=engine,
+        finalize=False,
+        execution_approved=True,
+    )
+    assert resumed.status == "staged"
+    assert (Path(resumed.research_dir) / "summary.csv").is_file()
+    marker = json.loads(
+        (Path(resumed.staging_dir or "") / "staging.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert marker["stages"]["execute"]["status"] == "completed"
+    assert marker["stages"]["export"]["status"] == "completed"
+
+
 def test_baseline_reuse_reports_no_historical_values() -> None:
     report = r02_pipeline.baseline_reuse_report()
     assert report["framework_run_key"] == "gold_trend_research/r01/20261201-0002"
@@ -1173,8 +1224,7 @@ def test_finalize_archives_then_registers_with_standard_catalog(
         (final / "catalog-registration.json").read_text(encoding="utf-8")
     )
     assert evidence["status"] == "registered"
-    assert evidence["verified"]["status"] == "completed"
-    assert evidence["verified"]["readback"] == "verified"
+    assert evidence["verification"]["status"] == "pass"
     marker = json.loads(
         (final / "staging.json").read_text(encoding="utf-8")
     )
@@ -1183,7 +1233,7 @@ def test_finalize_archives_then_registers_with_standard_catalog(
     registration = marker["catalog"]
     assert registration["schema_version"] == 2
     assert registration["run_pk"] > 0
-    assert registration["verified"]["cases"] == 3
+    assert registration["cases"] == 3
 
     connection = sqlite3.connect(catalog_path)
     try:
@@ -1253,7 +1303,7 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
         (final / "catalog-registration.json").read_text(encoding="utf-8")
     )
     assert evidence["status"] == "failed"
-    assert "recover_catalog_registration" in evidence["recovery"]["function"]
+    assert "recover_registration" in evidence["recovery"]["function"]
     marker = json.loads(
         (final / "staging.json").read_text(encoding="utf-8")
     )
@@ -1265,7 +1315,7 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
         final, catalog_path
     )
     assert registration["status"] == "registered"
-    assert registration["verified"]["status"] == "completed"
+    assert registration["verification"]["status"] == "pass"
     assert _catalog_run_count(catalog_path) == 1
     restored = json.loads(
         (final / "research" / "manifest.json").read_text(encoding="utf-8")
@@ -1283,7 +1333,7 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
 
     again = r02_pipeline.recover_catalog_registration(final, catalog_path)
     assert again["run_pk"] == registration["run_pk"]
-    assert again["verified"]["status"] == "completed"
+    assert again["verification"]["status"] == "pass"
     assert _catalog_run_count(catalog_path) == 1
 
 
@@ -1595,49 +1645,6 @@ def test_catalog_precommit_verification_rolls_back(
         (final / "research" / "manifest.json").read_text(encoding="utf-8")
     )
     assert restored["status"] == "completed"
-
-
-def test_post_commit_readback_error_does_not_block_archive(
-    tmp_path: Path, monkeypatch
-) -> None:
-    plan = _approved_plan(_fixture_db(tmp_path))
-    baseline = _baseline_archive(tmp_path / "baseline")
-    plan = dataclasses.replace(
-        plan, cases=plan.cases[:3], baseline_run_dir=str(baseline)
-    )
-    run_root = tmp_path / "runs"
-    catalog_path = _registered_catalog(tmp_path / "catalog.sqlite")
-
-    def boom(*args, **kwargs):
-        raise sqlite3.OperationalError("injected post-commit readback failure")
-
-    monkeypatch.setattr(
-        r02_pipeline, "verify_catalog_registration", boom
-    )
-    result = r02_pipeline.execute_r02_run(
-        plan,
-        run_root=run_root,
-        requested_run_id="20990105-0003",
-        engine=r02_pipeline.load_r02_engine(),
-        finalize=True,
-        execution_approved=True,
-        catalog_path=catalog_path,
-    )
-    assert result.status == "completed"
-    final = Path(result.final_dir or "")
-    assert final.is_dir()
-    manifest = json.loads(
-        (final / "research" / "manifest.json").read_text(encoding="utf-8")
-    )
-    assert manifest["status"] == "completed"
-    assert manifest["archived"] is True
-    evidence = json.loads(
-        (final / "catalog-registration.json").read_text(encoding="utf-8")
-    )
-    assert evidence["status"] == "registered"
-    assert evidence["verified"]["status"] == "readback_warning"
-    assert evidence["verified"]["readback"] == "warning"
-    assert _catalog_run_count(catalog_path) == 1
 
 
 def test_pyramid_warmup_decision_keeps_actual_signal_timestamp(

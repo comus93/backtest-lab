@@ -14,17 +14,18 @@ This module deliberately separates three concerns:
     fail closed on every unresolved input/policy decision.  Preparation never
     creates a Run directory and never executes a strategy.
 ``execute_r02_run``
-    The library-only execution path for an explicitly ready plan.  It imports
-    the r02 strategy adapter lazily and is not reachable from the CLI.  A
+    The library-only execution path for an explicitly ready plan.  It calls
+    the shared :mod:`backtest_lab.full_archive.runner` lifecycle, so Run id,
+    staging/resume, export ordering, verification, immutable local
+    finalization and Catalog registration are framework responsibilities.  A
     production plan reads the approved 2013-01-01..2026-11-06 window from
     ``stock.db`` on the approved adjusted-close basis with integer research
     units; every data/policy blocker must be cleared and execution needs a
     separate approval.
 ``export_r02_research`` / ``write_r02_artifacts``
-    Deterministic schema-v3 Research Output generation (manifest,
-    verification, summary, comparison, annual, regime,
-    underperformance_periods).  It reads only the canonical physical tables
-    and reuses the shared :mod:`backtest_lab.full_archive.periods` engine.
+    r02-specific comparison edges plus the common standard Research Output
+    exporter, and the r02 manifest/verification extension.  Period artifacts
+    reuse :mod:`backtest_lab.full_archive.periods`.
 
 No existing Run archive, staging directory or r01 source is modified.
 """
@@ -32,14 +33,11 @@ No existing Run archive, staging directory or r01 source is modified.
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
 import json
 import math
 import os
 import shutil
 import sqlite3
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -48,9 +46,11 @@ import numpy as np
 import pandas as pd
 
 from backtest_lab.analysis import average_monthly_turnover, raw_ffn_stats, stat_value
+from backtest_lab.full_archive import export as export_module
 from backtest_lab.full_archive import market
 from backtest_lab.full_archive import native as native_module
 from backtest_lab.full_archive import native_pipeline
+from backtest_lab.full_archive import runner as runner_module
 from backtest_lab.full_archive.native import RunWriter
 from backtest_lab.full_archive.periods import build_analysis as build_period_analysis
 
@@ -162,61 +162,7 @@ PUBLISHED_CSVS = (
 PUBLISHED_DOCUMENTS = ("manifest.json", "verification.json")
 PUBLISHED_ARTIFACTS = (*PUBLISHED_DOCUMENTS, *PUBLISHED_CSVS)
 
-SUMMARY_HEADER = (
-    "case_id",
-    "asset_id",
-    "strategy_label",
-    "case_kind",
-    "start_date",
-    "end_date",
-    "total_return",
-    "cagr",
-    "max_drawdown",
-    "sharpe",
-    "volatility",
-    "calmar",
-    "avg_actual_exposure",
-    "turnover",
-    "cost_total",
-    "asset_symbol",
-)
-COMPARISON_HEADER = (
-    "comparison_id",
-    "left_case_id",
-    "right_case_id",
-    "benchmark_type",
-    "is_ex_post",
-    "cagr_left",
-    "cagr_right",
-    "cagr_diff",
-    "max_drawdown_left",
-    "max_drawdown_right",
-    "max_drawdown_diff",
-    "sharpe_left",
-    "sharpe_right",
-    "sharpe_diff",
-    "avg_exposure_left",
-    "avg_exposure_right",
-    "avg_exposure_diff",
-    "asset_symbol",
-    "comparison",
-    "left_kind",
-    "right_kind",
-)
-ANNUAL_HEADER = (
-    "case_id",
-    "year",
-    "start_date",
-    "end_date",
-    "return",
-    "max_drawdown",
-    "sharpe",
-    "avg_exposure",
-    "n_observations",
-    "is_partial",
-)
 
-_TRADING_DAYS = 252.0
 _DAYS_PER_YEAR = 365.25
 _NUMERIC_TOLERANCE = 1e-6
 _MAX_MESSAGE_CHARS = 700
@@ -790,9 +736,6 @@ def build_indicator_metadata(
     return metadata, methods.frame(indicator_methods.INDICATOR_LINE_BREAK)
 
 
-DEFAULT_CATALOG_PATH = native_pipeline.REPO_ROOT / "data" / "catalog.sqlite"
-
-
 def _run_metadata_value(
     connection: sqlite3.Connection, key: str
 ) -> Any:
@@ -809,324 +752,19 @@ def _run_metadata_value(
         ) from exc
 
 
-def register_r02_catalog(
-    *,
-    run_id: str,
-    db_path: str | os.PathLike[str],
-    research_dir: str | os.PathLike[str],
-    run_dir: str | os.PathLike[str],
-    archive_path: str | os.PathLike[str],
-    catalog_path: str | os.PathLike[str],
-    finished_at_utc: str,
-) -> dict[str, Any]:
-    """Register an archived schema-v3 Run with the standard Catalog registrar.
-
-    The archive, its manifest and its verification must already be final and
-    hashed.  A registration failure is raised so the caller marks the archive
-    blocked instead of falsely claiming completion.
-    """
-
-    from backtest_lab.full_archive import catalog as catalog_module
-
-    database = Path(db_path)
-    connection = _open_readonly(database)
-    connection.row_factory = sqlite3.Row
-    try:
-        case_rows = [
-            {key: row[key] for key in row.keys()}
-            for row in connection.execute("SELECT * FROM cases ORDER BY case_id")
-        ]
-        asset_rows = [
-            {key: row[key] for key in row.keys()}
-            for row in connection.execute(
-                "SELECT c.case_id, c.case_pk, a.asset_key, a.symbol, a.market, "
-                "ca.role "
-                "FROM case_assets ca JOIN cases c ON c.case_pk=ca.case_pk "
-                "JOIN assets a ON a.asset_pk=ca.asset_pk "
-                "ORDER BY c.case_id, ca.role, a.symbol"
-            )
-        ]
-        input_fingerprint = str(_run_metadata_value(connection, "input_fingerprint"))
-        code_sha = str(_run_metadata_value(connection, "code_sha") or "")
-        initial_settings = _run_metadata_value(connection, "initial_settings")
-        execution_kind = str(
-            _run_metadata_value(connection, "execution_kind") or ""
-        )
-    finally:
-        connection.close()
-    if not case_rows:
-        raise R02PipelineError("cannot register a Run without cases")
-    if not isinstance(initial_settings, Mapping):
-        raise R02PipelineError("run_metadata.initial_settings must be an object")
-
-    research = Path(research_dir)
-    manifest_path = research / "manifest.json"
-    manifest = native_pipeline._read_json(manifest_path, label="run manifest")
-    execution = manifest.get("execution")
-    if not isinstance(execution, Mapping):
-        raise R02PipelineError("run manifest execution block is missing")
-    scope_marker = manifest.get("scope_marker")
-    if not isinstance(scope_marker, Mapping):
-        raise R02PipelineError("run manifest scope_marker is missing")
-    baseline_key = str(
-        (manifest.get("baseline_reuse") or {}).get("framework_run_key") or ""
-    )
-    run_key = f"{STRATEGY_ID}/{REVISION}/{run_id}"
-    artifacts: list[Any] = [
-        catalog_module.ArtifactRecord(
-            run_key=run_key,
-            artifact_path="research.sqlite",
-            kind="run_database",
-            bytes=database.stat().st_size,
-            sha256=native_pipeline._sha256_file(database),
-        )
-    ]
-    for path in sorted(research.iterdir()):
-        if not path.is_file():
-            continue
-        artifacts.append(
-            catalog_module.ArtifactRecord(
-                run_key=run_key,
-                artifact_path=f"research/{path.name}",
-                kind=path.stem,
-                bytes=path.stat().st_size,
-                sha256=native_pipeline._sha256_file(path),
-            )
-        )
-    calendar_copy = Path(run_dir) / "source_snapshot" / "calendar"
-    if calendar_copy.is_dir():
-        for path in sorted(calendar_copy.iterdir()):
-            if not path.is_file():
-                continue
-            artifacts.append(
-                catalog_module.ArtifactRecord(
-                    run_key=run_key,
-                    artifact_path=(
-                        "source_snapshot/calendar/" + path.name
-                    ),
-                    kind="calendar_artifact",
-                    bytes=path.stat().st_size,
-                    sha256=native_pipeline._sha256_file(path),
-                )
-            )
-
-    manifest_hash = native_pipeline._sha256_file(manifest_path)
-    settings = dict(initial_settings)
-    settings["scope_marker"] = dict(scope_marker)
-    if baseline_key:
-        settings["framework_baseline_run_key"] = baseline_key
-
-    registration = catalog_module.CatalogRegistration(
-        strategy=catalog_module.StrategyRecord(
-            strategy_id=STRATEGY_ID,
-            name=STRATEGY_ID,
-            description=None,
-        ),
-        revision=catalog_module.RevisionRecord(
-            strategy_id=STRATEGY_ID,
-            revision=REVISION,
-            spec_path="doc/strategies/20261202-gold-trend-research-r02.md",
-            purpose="user-approved 15-case FULL r02 study",
-        ),
-        run=catalog_module.RunRecord(
-            run_key=run_key,
-            strategy_id=STRATEGY_ID,
-            revision=REVISION,
-            run_id=run_id,
-            profile=PROFILE,
-            status="completed",
-            execution_kind=execution_kind,
-            registration_kind="native",
-            purpose="user-approved 15-case FULL r02 study",
-            parent_run_key=None,
-            started_at=_marker_started_at(run_dir),
-            finished_at=finished_at_utc,
-            start_date=str(execution.get("requested_start") or "") or None,
-            end_date=str(execution.get("requested_end") or "") or None,
-            git_sha=code_sha or None,
-            input_hash=input_fingerprint,
-            schema_version=SCHEMA_VERSION,
-            archive_path=str(Path(archive_path).resolve()),
-            manifest_hash=manifest_hash,
-            settings_json=settings,
-        ),
-        cases=tuple(
-            catalog_module.CaseRecord(
-                case_id=str(row["case_id"]),
-                case_pk=int(row["case_pk"]),
-                label=str(row["label"]),
-                kind=row["kind"],
-                parameters_json=row["parameters_json"],
-                start_date=row["start_date"],
-                end_date=row["end_date"],
-                currency=row["currency"],
-                metric_basis=row["metric_basis"],
-                initial_cash=row["initial_cash"],
-                total_return=row["total_return"],
-                cagr=row["cagr"],
-                max_drawdown=row["max_drawdown"],
-                sharpe=row["sharpe"],
-                volatility=row["volatility"],
-                calmar=row["calmar"],
-                avg_exposure=row["avg_exposure"],
-                turnover=row["turnover"],
-                cost_total=row["cost_total"],
-                metrics_json=row["metrics_json"],
-            )
-            for row in case_rows
-        ),
-        case_assets=tuple(
-            catalog_module.CaseAssetRecord(
-                run_key=run_key,
-                case_id=str(row["case_id"]),
-                case_pk=int(row["case_pk"]),
-                asset_key=str(row["asset_key"]),
-                symbol=str(row["symbol"]),
-                market=row["market"],
-                role=str(row["role"]),
-            )
-            for row in asset_rows
-        ),
-        artifacts=tuple(artifacts),
-    )
-    result = catalog_module.register_run(
-        catalog_path,
-        registration,
-        verify_artifacts_root=run_dir,
-    )
-    # The registration transaction already verified the inserted rows and the
-    # archived artifact bytes/sha256 before COMMIT.  A later readback is
-    # evidence only: a readback error must never turn a committed Run into a
-    # false blocked archive.
-    try:
-        verified = verify_catalog_registration(
-            catalog_path,
-            run_key=run_key,
-            expected_cases=len(case_rows),
-            expected_artifacts=len(artifacts),
-            manifest_path=manifest_path,
-        )
-        readback = {**verified, "readback": "verified"}
-    except Exception as exc:  # noqa: BLE001 - post-commit evidence only
-        readback = {
-            "status": "readback_warning",
-            "readback": "warning",
-            "error": f"{type(exc).__name__}: {exc}"[:700],
-        }
-    return {
-        "status": "registered",
-        "schema_version": 2,
-        "run_key": run_key,
-        "run_id": run_id,
-        "run_pk": int(result.run_pk),
-        "created": bool(result.created),
-        "noop": bool(result.noop),
-        "cases": len(case_rows),
-        "artifacts": len(artifacts),
-        "registered_at_utc": finished_at_utc,
-        "verified": readback,
-    }
 
 
-def _write_catalog_evidence(
-    run_dir: str | os.PathLike[str], registration: Mapping[str, Any]
-) -> Path:
-    path = Path(run_dir) / "catalog-registration.json"
-    native_pipeline._atomic_write_json(path, dict(registration))
-    return path
 
 
-def _write_catalog_failure(
-    run_dir: str | os.PathLike[str], error: BaseException
-) -> Path:
-    path = Path(run_dir) / "catalog-registration.json"
-    native_pipeline._atomic_write_json(
-        path,
-        {
-            "status": "failed",
-            "error": f"{type(error).__name__}: {error}"[:700],
-            "archive": str(Path(run_dir).resolve()),
-            "recovery": {
-                "function": (
-                    "backtest_lab.full_archive.r02_pipeline."
-                    "recover_catalog_registration"
-                ),
-                "stable_manifest": "catalog-manifest.json",
-                "instruction": (
-                    "restore catalog-manifest.json over research/manifest.json, "
-                    "then re-register with the standard Catalog registrar"
-                ),
-            },
-            "recorded_at_utc": native_pipeline._utc_now(),
-        },
-    )
-    return path
 
 
-def _mark_archive_catalog_failed(
-    run_dir: str | os.PathLike[str],
-    manifest: Mapping[str, Any],
-    error: BaseException,
-) -> None:
-    """Mark an archived Run blocked when its Catalog registration failed."""
-
-    target = Path(run_dir)
-    blocked = dict(manifest)
-    blocked.update(
-        {
-            "status": "blocked",
-            "archived": False,
-            "published": False,
-            "official": False,
-            "integration": {
-                **dict(manifest.get("integration") or {}),
-                "catalog_registration": "failed",
-                "error": f"{type(error).__name__}: {error}"[:700],
-            },
-        }
-    )
-    manifest_path = target / "research" / "manifest.json"
-    native_pipeline._atomic_write_json(manifest_path, blocked)
-    _write_catalog_failure(target, error)
-    marker = native_pipeline._read_marker(target) or {}
-    marker.update(
-        {
-            "status": "failed",
-            "archived": False,
-            "catalog": {
-                "status": "failed",
-                "error": f"{type(error).__name__}: {error}"[:700],
-            },
-            "integration": {
-                **(dict(marker.get("integration") or {})),
-                "catalog_registration": "failed",
-                "error": f"{type(error).__name__}: {error}"[:700],
-            },
-            "manifest": {
-                "path": "research/manifest.json",
-                "sha256": native_pipeline._sha256_file(manifest_path),
-            },
-        }
-    )
-    native_pipeline._write_marker(target, marker)
 
 
-def _catalog_run_exists(
-    catalog_path: str | os.PathLike[str], run_key: str
-) -> bool:
-    connection = sqlite3.connect(
-        Path(catalog_path).resolve().as_uri() + "?mode=ro", uri=True
-    )
-    connection.execute("PRAGMA query_only=ON")
-    try:
-        return (
-            connection.execute(
-                "SELECT 1 FROM runs WHERE run_key=?", (run_key,)
-            ).fetchone()
-            is not None
-        )
-    finally:
-        connection.close()
+
+
+
+
+
 
 
 def recover_catalog_registration(
@@ -1135,46 +773,19 @@ def recover_catalog_registration(
     *,
     finished_at_utc: str | None = None,
 ) -> dict[str, Any]:
-    """Recover an archived Run whose Catalog registration failed.
+    """Recover an archived r02 Run through the shared Runner recovery path.
 
-    Restores the stable completed manifest snapshot, re-verifies the archive,
-    registers it with the standard schema-2 registrar and records the result.
-    A repeated call is a verified no-op for the same registration.
+    The shared function restores the stable completed manifest, re-runs the
+    r02 research validation, and reuses the standard Catalog registrar.
+    Repeated calls are verified no-ops for the same registration.  Strategy
+    cases are never recomputed here.
     """
 
     final = Path(run_dir).resolve()
-    run_id = final.name
-    research = final / "research"
     database = final / "research.sqlite"
-    manifest_path = research / "manifest.json"
-    stable_manifest = final / "catalog-manifest.json"
-    if not database.is_file() or not manifest_path.is_file():
+    if not database.is_file():
         raise R02PipelineError(
             f"archive is incomplete and cannot be recovered: {final}"
-        )
-    current = native_pipeline._read_json(manifest_path, label="archive manifest")
-    integration = current.get("integration") or {}
-    if (
-        str(current.get("status")) == "blocked"
-        and str(integration.get("catalog_registration")) == "failed"
-    ):
-        if not stable_manifest.is_file():
-            raise R02PipelineError(
-                "recovery needs the stable catalog-manifest.json snapshot"
-            )
-        shutil.copyfile(stable_manifest, manifest_path)
-        current = native_pipeline._read_json(
-            manifest_path, label="restored manifest"
-        )
-        integration = current.get("integration") or {}
-    if (
-        str(current.get("status")) != "completed"
-        or str(integration.get("catalog_registration")) != "required"
-    ):
-        raise R02PipelineError(
-            "archive is not a recoverable completed Run with a required "
-            f"Catalog registration (status={current.get('status')!r}, "
-            f"catalog={integration.get('catalog_registration')!r})"
         )
     connection = _open_readonly(database)
     try:
@@ -1183,158 +794,25 @@ def recover_catalog_registration(
         )
     finally:
         connection.close()
-    verification = verify_r02_database(database, expected_cases=case_count)
-    if verification["status"] != "pass":
-        raise R02PipelineError(
-            "archive verification did not pass; Catalog recovery is refused"
-        )
-    effective_catalog = (
-        Path(catalog_path).resolve()
-        if catalog_path is not None
-        else DEFAULT_CATALOG_PATH.resolve()
+    registration = runner_module.recover_registration(
+        final,
+        catalog_path,
+        strategy_id=STRATEGY_ID,
+        revision=REVISION,
+        purpose="user-approved 15-case FULL r02 study",
+        spec_path="doc/strategies/20261202-gold-trend-research-r02.md",
+        revision_purpose="user-approved 15-case FULL r02 study",
+        validator=lambda path: verify_r02_database(
+            path, expected_cases=case_count
+        ),
     )
-    run_key = f"{STRATEGY_ID}/{REVISION}/{run_id}"
-    if _catalog_run_exists(effective_catalog, run_key):
-        verified = verify_catalog_registration(
-            effective_catalog,
-            run_key=run_key,
-            expected_cases=case_count,
-            expected_artifacts=None,
-            manifest_path=manifest_path,
-        )
-        registration = {
-            "status": "registered",
-            "schema_version": 2,
-            "run_key": run_key,
-            "run_id": run_id,
-            "run_pk": verified["run_pk"],
-            "created": False,
-            "noop": True,
-            "cases": verified["cases"],
-            "artifacts": verified["artifacts"],
-            "registered_at_utc": native_pipeline._utc_now(),
-            "verified": verified,
-        }
-    else:
-        registration = register_r02_catalog(
-            run_id=run_id,
-            db_path=database,
-            research_dir=research,
-            run_dir=final,
-            archive_path=final,
-            catalog_path=effective_catalog,
-            finished_at_utc=finished_at_utc or native_pipeline._utc_now(),
-        )
-    _write_catalog_evidence(final, registration)
-    marker = native_pipeline._read_marker(final) or {}
-    marker.update(
-        {
-            "status": "completed",
-            "archived": True,
-            "catalog": registration,
-            "integration": {
-                **(dict(marker.get("integration") or {})),
-                "catalog_registration": "registered",
-                "catalog": registration,
-            },
-            "manifest": {
-                "path": "research/manifest.json",
-                "sha256": native_pipeline._sha256_file(manifest_path),
-            },
-        }
-    )
-    native_pipeline._write_marker(final, marker)
-    return registration
+    return dict(registration)
 
 
-def _marker_started_at(run_dir: str | os.PathLike[str]) -> str:
-    marker = native_pipeline._read_marker(Path(run_dir)) or {}
-    return str(marker.get("created_at_utc") or "")
 
 
-def verify_catalog_registration(
-    catalog_path: str | os.PathLike[str],
-    *,
-    run_key: str,
-    expected_cases: int,
-    expected_artifacts: int | None,
-    manifest_path: str | os.PathLike[str],
-) -> dict[str, Any]:
-    """Read the registered row back from the Catalog and verify its shape."""
 
-    connection = sqlite3.connect(
-        Path(catalog_path).resolve().as_uri() + "?mode=ro", uri=True
-    )
-    connection.execute("PRAGMA query_only=ON")
-    try:
-        run = connection.execute(
-            "SELECT run_pk,status,profile,schema_version,archive_path "
-            "FROM runs WHERE run_key=?",
-            (run_key,),
-        ).fetchone()
-        if run is None:
-            raise R02PipelineError(
-                f"catalog registration is missing for {run_key}"
-            )
-        case_count = int(
-            connection.execute(
-                "SELECT COUNT(*) FROM cases WHERE run_pk=?", (int(run[0]),)
-            ).fetchone()[0]
-        )
-        artifact_count = int(
-            connection.execute(
-                "SELECT COUNT(*) FROM artifacts WHERE run_pk=?", (int(run[0]),)
-            ).fetchone()[0]
-        )
-        manifest_artifact = connection.execute(
-            "SELECT sha256 FROM artifacts WHERE run_pk=? "
-            "AND artifact_path='research/manifest.json'",
-            (int(run[0]),),
-        ).fetchone()
-        manifest_column = connection.execute(
-            "SELECT manifest_hash FROM runs WHERE run_pk=?", (int(run[0]),)
-        ).fetchone()
-        result = {
-            "run_pk": int(run[0]),
-            "status": str(run[1]),
-            "profile": str(run[2]),
-            "schema_version": int(run[3]),
-            "archive_path": None if run[4] is None else str(run[4]),
-            "cases": case_count,
-            "artifacts": artifact_count,
-            "manifest_hash": (
-                None if manifest_column is None else manifest_column[0]
-            ),
-            "manifest_artifact_sha256": (
-                None if manifest_artifact is None else manifest_artifact[0]
-            ),
-        }
-    finally:
-        connection.close()
-    failures: list[str] = []
-    if result["status"] != "completed":
-        failures.append("catalog status is not completed")
-    if result["profile"] != PROFILE:
-        failures.append("catalog profile mismatch")
-    if result["schema_version"] != SCHEMA_VERSION:
-        failures.append("catalog schema_version mismatch")
-    if result["cases"] != expected_cases:
-        failures.append("catalog case count mismatch")
-    if (
-        expected_artifacts is not None
-        and result["artifacts"] != expected_artifacts
-    ):
-        failures.append("catalog artifact count mismatch")
-    actual_manifest_sha = native_pipeline._sha256_file(Path(manifest_path))
-    if result["manifest_hash"] != actual_manifest_sha:
-        failures.append("catalog runs.manifest_hash differs from the archive")
-    if result["manifest_artifact_sha256"] != actual_manifest_sha:
-        failures.append("catalog manifest artifact hash differs from the archive")
-    if failures:
-        raise R02PipelineError(
-            "catalog registration verification failed: " + "; ".join(failures)
-        )
-    return result
+
 
 
 def _ticker_mapping(
@@ -3159,40 +2637,184 @@ def check_archive_preserved(
     }
 
 
-def _marker_payload(
+
+
+
+def _execute_r02_cases(
+    context: runner_module.RunContext,
     *,
     plan: R02StudyPlan,
-    run_id: str,
-    fingerprint: str,
-    run_key: str,
-) -> dict[str, Any]:
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "builder": BUILDER,
-        "builder_version": BUILDER_VERSION,
-        "job_id": f"backtest-lab-{STRATEGY_ID}-{REVISION}",
-        "run_id": run_id,
-        "run_key": run_key,
-        "fingerprint": fingerprint,
-        "status": "building",
-        "created_at_utc": native_pipeline._utc_now(),
-        "source_db": plan.source_db,
-        "baseline_run_key": plan.baseline_run_key,
-        "scope": approved_scope_marker(plan),
-        "archive_preservation": {
-            "checked_archive": plan.baseline_run_dir,
-            "status": "pending",
-        },
-        "published": False,
-        "official": False,
-        "archived": False,
-        "publication": {"status": "withheld", "pages": False, "deploy": False},
-        "integration": {
-            "catalog_registration": "pending",
-            "report_preview": "not_run",
-            "official_promotion": "withheld",
-        },
+    snapshot: market.MarketSnapshot,
+    engine: Any,
+    code_hashes: Mapping[str, Any],
+) -> runner_module.ExecutionResult:
+    """Write the r02 cases into the Runner-provided staging database."""
+
+    writer = context.writer
+    calendar_preservation: dict[str, Any] | None = None
+    if plan.calendar_path is not None:
+        calendar_preservation = preserve_calendar_artifact(
+            plan.calendar_path, context.workspace
+        )
+        if (
+            plan.calendar_sha256 is not None
+            and calendar_preservation["sha256"] != plan.calendar_sha256
+        ):
+            raise R02PipelineError(
+                "the calendar artifact changed after preparation"
+            )
+    context.marker["calendar_artifact"] = calendar_preservation or {
+        "status": "not_applicable",
     }
+    context.marker["archive_preservation"] = {
+        "checked_archive": plan.baseline_run_dir,
+        "status": "pending",
+    }
+    context.save_marker()
+
+    asset_ids = _asset_ids(plan)
+    series_by_symbol = _series_from_snapshot(snapshot)
+    indicator_by_case: dict[str, tuple[Any, pd.DataFrame]] = {}
+    for spec in plan.cases:
+        if spec.token != "PYRAMID":
+            continue
+        close = series_by_symbol[spec.asset]
+        active = close.loc[close.index >= pd.Timestamp(plan.requested_start)]
+        if active.empty:
+            raise R02PipelineError(
+                f"{spec.case_id}: no active input date for the indicator"
+            )
+        indicator_by_case[spec.case_id] = build_indicator_metadata(
+            case_id=spec.case_id,
+            asset_id=asset_ids[f"US:{spec.asset}"],
+            price_basis=PRICE_BASIS_BY_TOKEN[plan.price_basis].label,
+            closes=close,
+            calculation_start=str(active.index[0].date()),
+            calculation_end=plan.requested_end,
+        )
+
+    metadata = _writer_metadata(
+        plan=plan,
+        run_id=context.run_id,
+        fingerprint=str(context.marker["fingerprint"]),
+        code_hashes=code_hashes,
+        git=native_pipeline._git_metadata(),
+        snapshot=snapshot,
+    )
+    inputs = snapshot.as_writer_inputs(asset_ids)
+    writer.initialize(
+        metadata,
+        inputs["assets"],
+        inputs["input_prices"],
+        source_files=_safe_source_files(inputs["source_files"]),
+    )
+    config = engine.runtime_config(TRANSACTION_COST_RATE)
+    params_by_token = {
+        "BH": None,
+        "TREND25": None,
+        "PYRAMID": dict(
+            getattr(engine, "DEFAULT_PYRAMID_PARAMS", DEFAULT_PYRAMID_PARAMS)
+        ),
+    }
+    indicator_series_records: list[Any] = []
+    indicator_links: dict[str, set[str]] = {}
+    frame_digests: dict[str, dict[str, Any]] = {}
+    decision_digests: dict[str, str] = {}
+    finished: list[str] = []
+    for spec in plan.cases:
+        _register_case(writer, plan, spec)
+        close = series_by_symbol[spec.asset]
+
+        def observer_factory(
+            symbol: str, strategy: Any, *, case_id: str = spec.case_id
+        ) -> Callable[..., None]:
+            adapter = _DecisionAdapter(
+                strategy, defer_decisions=spec.token == "PYRAMID"
+            )
+            return writer.observer(case_id, adapter)
+
+        payload = engine.run_case(
+            spec.asset,
+            close,
+            spec.token,
+            params=params_by_token[spec.token],
+            config=config,
+            start=plan.requested_start,
+            end=plan.requested_end,
+            observer_factory=observer_factory,
+        )
+        if not isinstance(payload, Mapping) or "result" not in payload:
+            raise R02PipelineError(
+                f"{spec.case_id}: engine returned no Runtime result"
+            )
+        if spec.token == "PYRAMID":
+            plan_record, method_frame = indicator_by_case[spec.case_id]
+            actual_signals = getattr(payload.get("strategy"), "signals", None)
+            if not isinstance(actual_signals, pd.DataFrame):
+                raise R02PipelineError(
+                    f"{spec.case_id}: engine signals frame is missing"
+                )
+            actual_summary = frame_summary(actual_signals)
+            method_summary = frame_summary(method_frame)
+            if actual_summary != method_summary:
+                raise R02PipelineError(
+                    f"{spec.case_id}: runtime signals differ from the "
+                    "registered line_break_3 method"
+                )
+            frame_digests[plan_record.fingerprint] = actual_summary
+            indicator_series_records.append(plan_record)
+            indicator_links[spec.case_id] = {plan_record.fingerprint}
+        decisions = payload.get("decisions")
+        if decisions is None and payload.get("strategy") is not None:
+            decisions = getattr(payload["strategy"], "decisions", None)
+        decision_digests[spec.case_id] = decision_timestamp_digest(
+            [
+                record["timestamp"]
+                for record in _normalized_decision_records(decisions)
+            ]
+        )
+        if spec.token == "PYRAMID":
+            _persist_signal_decisions(writer, spec, decisions)
+        else:
+            _flush_unobserved_decisions(writer, spec, decisions)
+        _link_execution_fills(writer, spec, decisions)
+        writer.finish_case(
+            spec.case_id,
+            payload["result"],
+            _summary_metrics(payload, spec),
+        )
+        finished.append(spec.case_id)
+
+    expected_cases = len(plan.cases)
+    if len(finished) != expected_cases or set(finished) != {
+        spec.case_id for spec in plan.cases
+    }:
+        raise R02PipelineError(
+            f"executed {len(finished)} cases, expected {expected_cases}"
+        )
+    if indicator_series_records:
+        writer.register_indicator_series(
+            indicator_series_records, indicator_links
+        )
+        writer._connection.execute(
+            "INSERT INTO run_metadata(key, value_json) VALUES (?,?)",
+            (
+                "indicator_frame_digests",
+                native_pipeline._canonical_json(frame_digests),
+            ),
+        )
+    writer._connection.execute(
+        "INSERT INTO run_metadata(key, value_json) VALUES (?,?)",
+        (
+            "decision_timestamp_digests",
+            native_pipeline._canonical_json(decision_digests),
+        ),
+    )
+    return runner_module.ExecutionResult(
+        case_ids=tuple(finished),
+        expected_cases=expected_cases,
+        marker={"calendar_artifact": context.marker["calendar_artifact"]},
+    )
 
 
 def execute_r02_run(
@@ -3205,16 +2827,12 @@ def execute_r02_run(
     execution_approved: bool = False,
     catalog_path: str | os.PathLike[str] | None = None,
 ) -> R02RunResult:
-    """Execute the 15-case study into a new v3 staging Run.
+    """Execute the 15-case study through the shared FULL Runner lifecycle.
 
-    The function is intentionally not exposed by the CLI.  It refuses to start
-    unless every coverage and policy blocker is cleared and a separate
-    execution approval is supplied.  A production plan must additionally match
-    the approved 2013-01-01..2026-11-06 adjusted/integer 15-case scope.
-    ``finalize`` registers the verified Run with the standard schema-v2
-    Catalog registrar, then performs the local atomic rename.  Registration
-    failure leaves the Run blocked in staging; it is never marked completed.
-    Publication/promotion stay withheld.
+    The Runner owns Run-id allocation, durable staging, stage-level resume,
+    export/validation ordering, immutable local finalization and verification-
+    gated Catalog registration.  This function supplies only the r02 research
+    payload and keeps the approved-scope/execution-approval guards.
     """
 
     if not plan.ready:
@@ -3250,360 +2868,90 @@ def execute_r02_run(
         )
     engine = engine or load_r02_engine()
 
-    default_root = (
-        native_pipeline.REPO_ROOT / "runs" / STRATEGY_ID / REVISION
-    )
+    default_root = native_pipeline.REPO_ROOT / "runs" / STRATEGY_ID / REVISION
     root = Path(run_root or default_root).resolve()
-    run_id = native_pipeline.allocate_run_id(
-        requested=requested_run_id, run_root=root
-    )
-    final_dir = root / run_id
-    if final_dir.exists():
-        raise R02PipelineError(f"refusing to overwrite existing run: {final_dir}")
-    run_key = f"{STRATEGY_ID}/{REVISION}/{run_id}"
-    catalog_file = (
-        Path(catalog_path).resolve()
-        if catalog_path is not None
-        else DEFAULT_CATALOG_PATH.resolve()
-    )
-    archive_before = archive_tree_digest(plan.baseline_run_dir)
-
     snapshot = read_r02_market(plan)
-    asset_ids = _asset_ids(plan)
     code_hashes = _source_hashes()
     fingerprint = _input_fingerprint(plan, snapshot, code_hashes)
-    staging_dir, existing = native_pipeline._prepare_staging(
-        root, run_id=run_id, fingerprint=fingerprint
-    )
-    if existing is not None:
-        raise R02PipelineError(
-            f"a completed staging directory already exists for {run_id}; "
-            "refusing to reuse or overwrite it"
-        )
-    staging_dir.mkdir(parents=True, exist_ok=False)
-    marker = _marker_payload(
-        plan=plan, run_id=run_id, fingerprint=fingerprint, run_key=run_key
-    )
-    native_pipeline._write_marker(staging_dir, marker)
-    db_path = staging_dir / "research.sqlite"
-    writer: RunWriter | None = None
-    finished: list[str] = []
-    calendar_preservation: dict[str, Any] | None = None
-    try:
-        if plan.calendar_path is not None:
-            calendar_preservation = preserve_calendar_artifact(
-                plan.calendar_path, staging_dir
-            )
-            if (
-                plan.calendar_sha256 is not None
-                and calendar_preservation["sha256"] != plan.calendar_sha256
-            ):
-                raise R02PipelineError(
-                    "the calendar artifact changed after preparation"
-                )
-        marker["calendar_artifact"] = calendar_preservation or {
-            "status": "not_applicable",
-        }
-        native_pipeline._write_marker(staging_dir, marker)
+    archive_before = archive_tree_digest(plan.baseline_run_dir)
 
-        series_by_symbol = _series_from_snapshot(snapshot)
-        indicator_by_case: dict[str, tuple[Any, pd.DataFrame]] = {}
-        for spec in plan.cases:
-            if spec.token != "PYRAMID":
-                continue
-            close = series_by_symbol[spec.asset]
-            active = close.loc[
-                close.index >= pd.Timestamp(plan.requested_start)
-            ]
-            if active.empty:
-                raise R02PipelineError(
-                    f"{spec.case_id}: no active input date for the indicator"
-                )
-            indicator_by_case[spec.case_id] = build_indicator_metadata(
-                case_id=spec.case_id,
-                asset_id=asset_ids[f"US:{spec.asset}"],
-                price_basis=PRICE_BASIS_BY_TOKEN[plan.price_basis].label,
-                closes=close,
-                calculation_start=str(active.index[0].date()),
-                calculation_end=plan.requested_end,
-            )
-
-        writer = RunWriter(db_path)
-        metadata = _writer_metadata(
+    request = runner_module.RunRequest(
+        strategy_id=STRATEGY_ID,
+        revision=REVISION,
+        run_root=root,
+        requested_run_id=requested_run_id,
+        purpose="user-approved 15-case FULL r02 study",
+        spec_path="doc/strategies/20261202-gold-trend-research-r02.md",
+        revision_purpose="user-approved 15-case FULL r02 study",
+    )
+    execution = runner_module.RunExecution(
+        fingerprint=fingerprint,
+        expected_cases=len(plan.cases),
+        run=lambda context: _execute_r02_cases(
+            context,
             plan=plan,
-            run_id=run_id,
-            fingerprint=fingerprint,
-            code_hashes=code_hashes,
-            git=native_pipeline._git_metadata(),
             snapshot=snapshot,
+            engine=engine,
+            code_hashes=code_hashes,
+        ),
+        marker={
+            "source_db": plan.source_db,
+            "baseline_run_key": plan.baseline_run_key,
+            "scope": approved_scope_marker(plan),
+            "archive_preservation": {
+                "checked_archive": plan.baseline_run_dir,
+                "status": "pending",
+            },
+        },
+        export=lambda context: export_r02_research(
+            context.db_path, context.research_dir
+        ),
+        validate=lambda context: verify_r02_database(
+            context.db_path,
+            expected_cases=len(plan.cases),
+            expected_window=(plan.requested_start, plan.requested_end),
+            expected_price_basis=plan.price_basis,
+            expected_share_semantics=plan.share_semantics,
+        ),
+        document=lambda context, export_payload, validation_payload: (
+            _write_r02_documents(
+                context=context,
+                plan=plan,
+                export_result=_export_result_from_stage(export_payload),
+                db_result=validation_payload,
+                archive_before=archive_before,
+            )
+        ),
+    )
+    try:
+        result = runner_module.run_full(
+            request,
+            execution,
+            catalog_path=catalog_path,
+            register=True,
+            finalize=finalize,
         )
-        inputs = snapshot.as_writer_inputs(asset_ids)
-        writer.initialize(
-            metadata,
-            inputs["assets"],
-            inputs["input_prices"],
-            source_files=_safe_source_files(inputs["source_files"]),
-        )
-        config = engine.runtime_config(TRANSACTION_COST_RATE)
-        params_by_token = {
-            "BH": None,
-            "TREND25": None,
-            "PYRAMID": dict(getattr(engine, "DEFAULT_PYRAMID_PARAMS", DEFAULT_PYRAMID_PARAMS)),
-        }
-        indicator_series_records: list[Any] = []
-        indicator_links: dict[str, set[str]] = {}
-        frame_digests: dict[str, dict[str, Any]] = {}
-        decision_digests: dict[str, str] = {}
-        for spec in plan.cases:
-            _register_case(writer, plan, spec)
-            close = series_by_symbol[spec.asset]
-
-            def observer_factory(
-                symbol: str, strategy: Any, *, case_id: str = spec.case_id
-            ) -> Callable[..., None]:
-                adapter = _DecisionAdapter(
-                    strategy, defer_decisions=spec.token == "PYRAMID"
-                )
-                return writer.observer(case_id, adapter)
-
-            payload = engine.run_case(
-                spec.asset,
-                close,
-                spec.token,
-                params=params_by_token[spec.token],
-                config=config,
-                start=plan.requested_start,
-                end=plan.requested_end,
-                observer_factory=observer_factory,
-            )
-            if not isinstance(payload, Mapping) or "result" not in payload:
-                raise R02PipelineError(
-                    f"{spec.case_id}: engine returned no Runtime result"
-                )
-            if spec.token == "PYRAMID":
-                plan_record, method_frame = indicator_by_case[spec.case_id]
-                actual_signals = getattr(payload.get("strategy"), "signals", None)
-                if not isinstance(actual_signals, pd.DataFrame):
-                    raise R02PipelineError(
-                        f"{spec.case_id}: engine signals frame is missing"
-                    )
-                actual_summary = frame_summary(actual_signals)
-                method_summary = frame_summary(method_frame)
-                if actual_summary != method_summary:
-                    raise R02PipelineError(
-                        f"{spec.case_id}: runtime signals differ from the "
-                        "registered line_break_3 method"
-                    )
-                frame_digests[plan_record.fingerprint] = actual_summary
-                indicator_series_records.append(plan_record)
-                indicator_links[spec.case_id] = {plan_record.fingerprint}
-            decisions = payload.get("decisions")
-            if decisions is None and payload.get("strategy") is not None:
-                decisions = getattr(payload["strategy"], "decisions", None)
-            decision_digests[spec.case_id] = decision_timestamp_digest(
-                [
-                    record["timestamp"]
-                    for record in _normalized_decision_records(decisions)
-                ]
-            )
-            if spec.token == "PYRAMID":
-                _persist_signal_decisions(writer, spec, decisions)
-            else:
-                _flush_unobserved_decisions(writer, spec, decisions)
-            _link_execution_fills(writer, spec, decisions)
-            writer.finish_case(
-                spec.case_id,
-                payload["result"],
-                _summary_metrics(payload, spec),
-            )
-            finished.append(spec.case_id)
-        expected_cases = len(plan.cases)
-        if len(finished) != expected_cases or set(finished) != {
-            spec.case_id for spec in plan.cases
-        }:
-            raise R02PipelineError(
-                f"executed {len(finished)} cases, expected {expected_cases}"
-            )
-        if indicator_series_records:
-            writer.register_indicator_series(
-                indicator_series_records, indicator_links
-            )
-            writer._connection.execute(
-                "INSERT INTO run_metadata(key, value_json) VALUES (?,?)",
-                (
-                    "indicator_frame_digests",
-                    native_pipeline._canonical_json(frame_digests),
-                ),
-            )
-        writer._connection.execute(
-            "INSERT INTO run_metadata(key, value_json) VALUES (?,?)",
-            (
-                "decision_timestamp_digests",
-                native_pipeline._canonical_json(decision_digests),
-            ),
-        )
-        writer.finish()
-        writer = None
-
-        artifacts = write_r02_artifacts(
-            db_path,
-            staging_dir / "research",
-            run_id=run_id,
-            plan=plan,
-            expected_cases=expected_cases,
-            created_at_utc=str(marker["created_at_utc"]),
-            archive_before=archive_before,
-            calendar_preservation=calendar_preservation,
-        )
-        verification_payload = artifacts["verification"]
-        marker.update(
-            {
-                "status": "staged",
-                "archive_preservation": dict(
-                    verification_payload.get("archive_preservation") or {}
-                ),
-                "database": {
-                    "path": "research.sqlite",
-                    "bytes": db_path.stat().st_size,
-                    "sha256": native_pipeline._sha256_file(db_path),
-                },
-                "manifest": {
-                    "path": "research/manifest.json",
-                    "sha256": native_pipeline._sha256_file(
-                        staging_dir / "research" / "manifest.json"
-                    ),
-                },
-                "verification": {
-                    "path": "research/verification.json",
-                    "sha256": native_pipeline._sha256_file(
-                        staging_dir / "research" / "verification.json"
-                    ),
-                },
-            }
-        )
-        native_pipeline._write_marker(staging_dir, marker)
-        if verification_payload.get("status") != "pass":
-            raise R02PipelineError("Run verification did not pass; staging is blocked")
-        if finalize:
-            manifest_path = staging_dir / "research" / "manifest.json"
-            manifest = native_pipeline._read_json(
-                manifest_path, label="staged manifest"
-            )
-            manifest.update(
-                {
-                    "status": "completed",
-                    "archived": True,
-                    "published": False,
-                    "official": False,
-                    "publication": {
-                        "status": "withheld",
-                        "pages": False,
-                        "deploy": False,
-                        "reason": (
-                            "official promotion requires separate user/GPT approval"
-                        ),
-                    },
-                    "integration": {
-                        **dict(manifest.get("integration") or {}),
-                        "catalog_registration": "required",
-                        "registration_authority": "catalog",
-                    },
-                }
-            )
-            native_pipeline._atomic_write_json(manifest_path, manifest)
-            stable_manifest = staging_dir / "catalog-manifest.json"
-            shutil.copyfile(manifest_path, stable_manifest)
-            marker["manifest"] = {
-                "path": "research/manifest.json",
-                "sha256": native_pipeline._sha256_file(manifest_path),
-            }
-            marker["catalog_manifest"] = {
-                "path": "catalog-manifest.json",
-                "sha256": native_pipeline._sha256_file(stable_manifest),
-            }
-            marker["integration"] = {
-                "catalog_registration": "required",
-                "report_preview": "not_run",
-                "official_promotion": "withheld",
-            }
-            native_pipeline._write_marker(staging_dir, marker)
-            try:
-                native_pipeline._finalize_archive(
-                    staging_dir, final_dir, marker
-                )
-            except Exception as exc:  # noqa: BLE001 - rename is required
-                _mark_archive_catalog_failed(staging_dir, manifest, exc)
-                raise
-            try:
-                registration = register_r02_catalog(
-                    run_id=run_id,
-                    db_path=final_dir / "research.sqlite",
-                    research_dir=final_dir / "research",
-                    run_dir=final_dir,
-                    archive_path=final_dir,
-                    catalog_path=catalog_file,
-                    finished_at_utc=native_pipeline._utc_now(),
-                )
-            except Exception as exc:  # noqa: BLE001 - registration is required
-                _mark_archive_catalog_failed(final_dir, manifest, exc)
-                raise R02PipelineError(
-                    "Catalog registration failed after the archive was "
-                    "finalized; the Run is blocked and recoverable with "
-                    "recover_catalog_registration()"
-                ) from exc
-            _write_catalog_evidence(final_dir, registration)
-            final_marker = native_pipeline._read_marker(final_dir) or dict(
-                marker
-            )
-            final_marker.update(
-                {
-                    "status": "completed",
-                    "archived": True,
-                    "catalog": registration,
-                    "integration": {
-                        **dict(final_marker.get("integration") or {}),
-                        "catalog_registration": "registered",
-                        "catalog": registration,
-                    },
-                    "manifest": {
-                        "path": "research/manifest.json",
-                        "sha256": native_pipeline._sha256_file(
-                            final_dir / "research" / "manifest.json"
-                        ),
-                    },
-                }
-            )
-            native_pipeline._write_marker(final_dir, final_marker)
-            return R02RunResult(
-                run_id=run_id,
-                run_key=run_key,
-                status="completed",
-                staging_dir=str(final_dir),
-                final_dir=str(final_dir),
-                database=str(final_dir / "research.sqlite"),
-                research_dir=str(final_dir / "research"),
-                case_ids=tuple(finished),
-                artifacts=artifacts["artifacts"],
-                verification=verification_payload,
-                archived=True,
-            )
-        return R02RunResult(
-            run_id=run_id,
-            run_key=run_key,
-            status="staged",
-            staging_dir=str(staging_dir),
-            final_dir=None,
-            database=str(db_path),
-            research_dir=str(staging_dir / "research"),
-            case_ids=tuple(finished),
-            artifacts=artifacts["artifacts"],
-            verification=verification_payload,
-        )
-    except Exception:
-        if writer is not None:
-            writer.abort()
-        native_pipeline._mark_failed(staging_dir, sys.exc_info()[1])
-        raise
+    except runner_module.RunCatalogError as exc:
+        raise R02PipelineError(
+            "Catalog registration failed after the archive was finalized; "
+            "the Run is blocked and recoverable with "
+            "recover_catalog_registration()"
+        ) from exc
+    return R02RunResult(
+        run_id=result.run_id,
+        run_key=result.run_key,
+        status=result.status,
+        staging_dir=(
+            None if result.staging_dir is None else str(result.staging_dir)
+        ),
+        final_dir=None if result.final_dir is None else str(result.final_dir),
+        database=str(result.database),
+        research_dir=str(result.research_dir),
+        case_ids=tuple(result.case_ids),
+        artifacts=dict(result.artifacts),
+        verification=dict(result.verification),
+        archived=bool(result.archived),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -3621,342 +2969,203 @@ def _open_readonly(
     return connection
 
 
-def _cell(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "1" if value else "0"
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            return ""
-        return repr(value)
-    if isinstance(value, (np.floating,)):
-        number = float(value)
-        if not math.isfinite(number):
-            return ""
-        return repr(number)
-    if isinstance(value, (np.integer,)):
-        return str(int(value))
-    return str(value)
+def _comparison_pairs_from_archive(db_path: Path) -> list[dict[str, Any]]:
+    """Return the approved r02 comparison edges from the Run database."""
 
-
-def _write_csv_atomic(
-    path: Path,
-    header: Sequence[str],
-    rows: Sequence[Mapping[str, Any]],
-) -> dict[str, Any]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    with temp.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(
-            handle,
-            fieldnames=list(header),
-            extrasaction="ignore",
-            lineterminator="\n",
-        )
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({name: _cell(row.get(name)) for name in header})
-    os.replace(temp, path)
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    return {
-        "path": path.name,
-        "columns": list(header),
-        "rows": len(rows),
-        "bytes": path.stat().st_size,
-        "sha256": digest,
-        "status": "completed",
-    }
-
-
-def _summary_cases(connection: sqlite3.Connection) -> list[dict[str, Any]]:
-    rows = connection.execute(
-        "SELECT c.case_pk, c.case_id, c.label, c.kind, c.start_date, c.end_date, "
-        "c.total_return, c.cagr, c.max_drawdown, c.sharpe, c.volatility, "
-        "c.calmar, c.avg_exposure, c.turnover, c.cost_total, c.metrics_json, "
-        "(SELECT a.asset_id FROM case_assets ca JOIN assets a "
-        " ON a.asset_pk=ca.asset_pk WHERE ca.case_pk=c.case_pk "
-        " ORDER BY CASE ca.role WHEN 'trade' THEN 0 ELSE 1 END, a.asset_id "
-        " LIMIT 1), "
-        "(SELECT a.symbol FROM case_assets ca JOIN assets a "
-        " ON a.asset_pk=ca.asset_pk WHERE ca.case_pk=c.case_pk "
-        " ORDER BY CASE ca.role WHEN 'trade' THEN 0 ELSE 1 END, a.asset_id "
-        " LIMIT 1) "
-        "FROM cases c ORDER BY c.case_pk"
-    ).fetchall()
-    result: list[dict[str, Any]] = []
-    for row in rows:
-        metrics: dict[str, Any] = {}
-        if row[15]:
-            try:
-                decoded = json.loads(str(row[15]))
-            except json.JSONDecodeError as exc:
-                raise R02ExportError("cases.metrics_json is not valid JSON") from exc
-            if isinstance(decoded, Mapping):
-                metrics = dict(decoded)
-        record = {
-            "case_pk": int(row[0]),
-            "case_id": str(row[1]),
-            "strategy_label": str(row[2]),
-            "case_kind": str(row[3]),
-            "start_date": str(row[4]),
-            "end_date": str(row[5]),
-            "total_return": row[6],
-            "cagr": row[7],
-            "max_drawdown": row[8],
-            "sharpe": row[9],
-            "volatility": row[10],
-            "calmar": row[11],
-            "avg_actual_exposure": row[12],
-            "turnover": row[13],
-            "cost_total": row[14],
-            "asset_id": str(row[16] or ""),
-            "asset_symbol": str(row[17] or ""),
-            "metrics_json": metrics,
-        }
-        result.append(record)
-    return result
-
-
-def _summary_rows(cases: Sequence[Mapping[str, Any]]) -> tuple[tuple[str, ...], list[dict[str, Any]]]:
-    extra: list[str] = []
-    for record in cases:
-        for key in sorted(record["metrics_json"]):
-            if key not in SUMMARY_HEADER and key not in extra:
-                extra.append(str(key))
-    header = SUMMARY_HEADER + tuple(extra)
-    rows: list[dict[str, Any]] = []
-    for record in cases:
-        row = {name: record.get(name) for name in SUMMARY_HEADER}
-        row.update(
-            {key: record["metrics_json"].get(key) for key in extra if key in record["metrics_json"]}
-        )
-        rows.append(row)
-    return header, rows
-
-
-def _number(value: Any) -> float:
+    connection = _open_readonly(db_path)
     try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return float("nan")
-    return number if math.isfinite(number) else float("nan")
-
-
-def _comparison_rows(
-    cases: Sequence[Mapping[str, Any]],
-) -> list[dict[str, Any]]:
-    by_asset: dict[str, dict[str, Mapping[str, Any]]] = {}
-    for record in cases:
-        by_asset.setdefault(str(record["asset_symbol"]), {})[
-            str(record["case_kind"]).upper()
-        ] = record
-    pairs = (
-        ("PYRAMID", "BH"),
-        ("TREND25", "BH"),
-        ("PYRAMID", "TREND25"),
-    )
-    rows: list[dict[str, Any]] = []
-    for asset in sorted(by_asset):
-        roles = by_asset[asset]
-        for left_kind, right_kind in pairs:
+        rows = connection.execute(
+            "SELECT c.case_id, c.kind, a.symbol FROM cases c "
+            "JOIN case_assets ca ON ca.case_pk=c.case_pk "
+            "JOIN assets a ON a.asset_pk=ca.asset_pk "
+            "WHERE ca.role='trade' ORDER BY a.symbol, c.case_pk"
+        ).fetchall()
+    finally:
+        connection.close()
+    by_symbol: dict[str, dict[str, str]] = {}
+    for case_id, kind, symbol in rows:
+        by_symbol.setdefault(str(symbol), {})[str(kind).upper()] = str(case_id)
+    pairs: list[dict[str, Any]] = []
+    for symbol in sorted(by_symbol):
+        roles = by_symbol[symbol]
+        for left_kind, right_kind in (
+            ("PYRAMID", "BH"),
+            ("TREND25", "BH"),
+            ("PYRAMID", "TREND25"),
+        ):
             left = roles.get(left_kind)
             right = roles.get(right_kind)
             if left is None or right is None:
                 continue
-            if (
-                str(left["start_date"]) != str(right["start_date"])
-                or str(left["end_date"]) != str(right["end_date"])
-            ):
-                continue
-            left_cagr = _number(left["cagr"])
-            right_cagr = _number(right["cagr"])
-            left_mdd = _number(left["max_drawdown"])
-            right_mdd = _number(right["max_drawdown"])
-            left_sharpe = _number(left["sharpe"])
-            right_sharpe = _number(right["sharpe"])
-            left_exposure = _number(left["avg_actual_exposure"])
-            right_exposure = _number(right["avg_actual_exposure"])
-            rows.append(
+            pairs.append(
                 {
-                    "comparison_id": f"{left['case_id']}::{right['case_id']}",
-                    "left_case_id": str(left["case_id"]),
-                    "right_case_id": str(right["case_id"]),
-                    "benchmark_type": "buy_and_hold" if right_kind == "BH" else "strategy",
-                    "is_ex_post": 0,
-                    "cagr_left": left_cagr,
-                    "cagr_right": right_cagr,
-                    "cagr_diff": left_cagr - right_cagr,
-                    "max_drawdown_left": left_mdd,
-                    "max_drawdown_right": right_mdd,
-                    "max_drawdown_diff": left_mdd - right_mdd,
-                    "sharpe_left": left_sharpe,
-                    "sharpe_right": right_sharpe,
-                    "sharpe_diff": left_sharpe - right_sharpe,
-                    "avg_exposure_left": left_exposure,
-                    "avg_exposure_right": right_exposure,
-                    "avg_exposure_diff": left_exposure - right_exposure,
-                    "asset_symbol": asset,
                     "comparison": f"{left_kind}_vs_{right_kind}",
+                    "left_case_id": left,
+                    "right_case_id": right,
+                    "benchmark_type": (
+                        "buy_and_hold" if right_kind == "BH" else "strategy"
+                    ),
+                    "is_ex_post": 0,
+                    "comparison_id": f"{left}::{right}",
+                    "asset_symbol": symbol,
                     "left_kind": left_kind,
                     "right_kind": right_kind,
                 }
             )
-    return rows
-
-
-def _annual_rows(
-    connection: sqlite3.Connection,
-    cases: Sequence[Mapping[str, Any]],
-) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    for record in cases:
-        case_pk = int(record["case_pk"])
-        states = connection.execute(
-            "SELECT timestamp, nav, performance_index, actual_exposure, is_prestart "
-            "FROM case_state WHERE case_pk=? ORDER BY timestamp",
-            (case_pk,),
-        ).fetchall()
-        if not states:
-            continue
-        parsed = [
-            (
-                str(row[0]),
-                float(row[1]),
-                float(row[2]),
-                float(row[3]),
-                int(row[4]),
-            )
-            for row in states
-        ]
-        years = sorted(
-            {
-                int(stamp[:4])
-                for stamp, _nav, _pi, _exposure, prestart in parsed
-                if not prestart
-                and str(record["start_date"]) <= stamp <= str(record["end_date"])
-            }
-        )
-        for year in years:
-            year_start = f"{year:04d}-01-01"
-            window = [
-                item
-                for item in parsed
-                if not item[4]
-                and year_start <= item[0] <= f"{year}-12-31"
-                and str(record["start_date"]) <= item[0] <= str(record["end_date"])
-            ]
-            if not window:
-                continue
-            prior = [item for item in parsed if item[0] < year_start]
-            first_year = year == years[0]
-            if first_year and parsed and parsed[0][4]:
-                # The prestart reference row is always the first-year anchor,
-                # even when its timestamp falls inside the calendar year
-                # (e.g. 2013-01-01 with the first active session on 01-02).
-                anchor = parsed[0]
-            elif prior:
-                anchor = prior[-1]
-            else:
-                anchor = window[0]
-            path = np.array([anchor[2], *[item[2] for item in window]], dtype=float)
-            running_max = np.maximum.accumulate(path)
-            drawdown = path / running_max - 1.0
-            daily = path[1:] / path[:-1] - 1.0
-            daily = daily[np.isfinite(daily)]
-            sharpe = (
-                float(np.mean(daily) / np.std(daily, ddof=1) * np.sqrt(_TRADING_DAYS))
-                if len(daily) >= 2 and np.std(daily, ddof=1) > 0
-                else float("nan")
-            )
-            exposures = [item[3] for item in window if not item[4]]
-            tolerance = pd.Timedelta(days=7)
-            is_partial = (
-                pd.Timestamp(year=year, month=1, day=1)
-                < pd.Timestamp(window[0][0]) - tolerance
-                or pd.Timestamp(year=year, month=12, day=31)
-                > pd.Timestamp(window[-1][0]) + tolerance
-            )
-            rows.append(
-                {
-                    "case_id": str(record["case_id"]),
-                    "year": int(year),
-                    "start_date": window[0][0],
-                    "end_date": window[-1][0],
-                    "return": float(path[-1] / path[0] - 1.0),
-                    "max_drawdown": float(np.min(drawdown)),
-                    "sharpe": sharpe,
-                    "avg_exposure": (
-                        float(np.mean(exposures)) if exposures else float("nan")
-                    ),
-                    "n_observations": len(window),
-                    "is_partial": 1 if is_partial else 0,
-                }
-            )
-    rows.sort(key=lambda item: (item["case_id"], item["year"]))
-    return rows
+    return pairs
 
 
 def export_r02_research(
     db_path: str | os.PathLike[str],
     research_dir: str | os.PathLike[str],
 ) -> dict[str, Any]:
-    """Write summary/comparison/annual plus the shared period outputs."""
+    """Write the approved r02 CSVs through the shared standard exporter."""
 
     database = Path(db_path)
     destination = Path(research_dir)
     destination.mkdir(parents=True, exist_ok=True)
-    connection = _open_readonly(database)
-    try:
-        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
-        if version != SCHEMA_VERSION:
-            raise R02ExportError(
-                f"Run user_version is {version}, expected {SCHEMA_VERSION}"
-            )
-        cases = _summary_cases(connection)
-        if not cases:
-            raise R02ExportError("Run contains no cases")
-        summary_header, summary_rows = _summary_rows(cases)
-        comparison_rows = _comparison_rows(cases)
-        annual_rows = _annual_rows(connection, cases)
-    finally:
-        connection.close()
-
-    artifacts: dict[str, Any] = {}
-    artifacts["summary.csv"] = _write_csv_atomic(
-        destination / "summary.csv", summary_header, summary_rows
+    result = export_module.build_standard_research(
+        database,
+        destination,
+        comparison=True,
+        periods=True,
+        comparison_pairs=_comparison_pairs_from_archive(database),
     )
-    artifacts["comparison.csv"] = _write_csv_atomic(
-        destination / "comparison.csv", COMPARISON_HEADER, comparison_rows
-    )
-    artifacts["annual.csv"] = _write_csv_atomic(
-        destination / "annual.csv", ANNUAL_HEADER, annual_rows
-    )
-
-    periods_result = build_period_analysis(
-        database, destination, write_relative_paths=False
-    )
-    if "relative_paths.csv" in (periods_result.get("artifacts") or {}):
-        raise R02ExportError("period analysis unexpectedly persisted relative_paths.csv")
-    for name, payload in (periods_result.get("artifacts") or {}).items():
-        if name not in {"regime.csv", "underperformance_periods.csv"}:
-            continue
-        artifacts[name] = payload
-
-    status = "completed"
-    if periods_result.get("status") != "completed":
-        status = "partial"
+    artifacts = {
+        str(entry["path"]): dict(entry)
+        for entry in result.get("artifacts") or ()
+        if isinstance(entry, Mapping)
+    }
     missing = [name for name in PUBLISHED_CSVS if name not in artifacts]
     if missing:
         raise R02ExportError(f"missing required Research Outputs: {missing}")
+    if "relative_paths.csv" in artifacts:
+        raise R02ExportError(
+            "period analysis unexpectedly persisted relative_paths.csv"
+        )
     return {
         "db_path": str(database),
         "research_dir": str(destination),
-        "status": status,
+        "status": str(result.get("status") or "completed"),
         "artifacts": artifacts,
-        "limitations": list(periods_result.get("limitations", ())),
-        "cases": len(cases),
+        "limitations": list(result.get("limitations") or ()),
+        "cases": int(result.get("cases") or 0),
     }
+
+
+def _export_result_from_stage(
+    export_payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    artifacts: dict[str, Any] = {}
+    for entry in export_payload.get("artifacts") or ():
+        if isinstance(entry, Mapping):
+            artifacts[str(entry.get("path"))] = dict(entry)
+    return {
+        "status": str(export_payload.get("status") or "completed"),
+        "artifacts": artifacts,
+        "limitations": list(export_payload.get("limitations") or ()),
+    }
+
+
+def _build_r02_documents(
+    *,
+    run_id: str,
+    plan: R02StudyPlan,
+    db_path: Path,
+    research_dir: Path,
+    export_result: Mapping[str, Any],
+    db_result: Mapping[str, Any],
+    created_at_utc: str,
+    archive_before: Mapping[str, Any] | None,
+    calendar_preservation: Mapping[str, Any] | None,
+    finalize: bool,
+    catalog_registration: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build and write the r02 manifest/verification extension documents."""
+
+    verification = _verification_payload(
+        run_id=run_id,
+        plan=plan,
+        db_result=db_result,
+        export_result=export_result,
+        research_dir=research_dir,
+        archive_before=archive_before,
+        calendar_preservation=calendar_preservation,
+    )
+    # _manifest_payload records the verification document hash; write the
+    # deterministic document first, then let the shared writer rewrite both
+    # atomically (verification is written before manifest).
+    native_pipeline._atomic_write_json(
+        research_dir / "verification.json", verification
+    )
+    manifest = _manifest_payload(
+        run_id=run_id,
+        plan=plan,
+        db_path=db_path,
+        research_dir=research_dir,
+        created_at_utc=created_at_utc,
+        verification_path=research_dir / "verification.json",
+        export_artifacts=export_result.get("artifacts") or {},
+        export_limitations=export_result.get("limitations") or (),
+        archive_preservation=verification.get("archive_preservation"),
+        calendar_preservation=calendar_preservation,
+    )
+    manifest["status"] = (
+        "completed"
+        if finalize and verification["status"] == "pass"
+        else ("staged" if verification["status"] == "pass" else "blocked")
+    )
+    manifest["archived"] = bool(finalize and verification["status"] == "pass")
+    if finalize:
+        manifest["integration"]["catalog_registration"] = (
+            "required" if catalog_registration == "required" else "skipped"
+        )
+    runner_module.write_research_documents(
+        research_dir, manifest=manifest, verification=verification
+    )
+    return manifest, verification
+
+
+def _write_r02_documents(
+    *,
+    context: runner_module.RunContext,
+    plan: R02StudyPlan,
+    export_result: Mapping[str, Any],
+    db_result: Mapping[str, Any],
+    archive_before: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    calendar_preservation = context.marker.get("calendar_artifact")
+    if not isinstance(calendar_preservation, Mapping):
+        calendar_preservation = None
+    if calendar_preservation and calendar_preservation.get("status") == (
+        "not_applicable"
+    ):
+        calendar_preservation = None
+    manifest, verification = _build_r02_documents(
+        run_id=context.run_id,
+        plan=plan,
+        db_path=context.db_path,
+        research_dir=context.research_dir,
+        export_result=export_result,
+        db_result=db_result,
+        created_at_utc=str(
+            context.marker.get("created_at_utc") or native_pipeline._utc_now()
+        ),
+        archive_before=archive_before,
+        calendar_preservation=calendar_preservation,
+        finalize=bool(context.marker.get("_finalize")),
+        catalog_registration=str(
+            (context.marker.get("integration") or {}).get(
+                "catalog_registration"
+            )
+            or "pending"
+        ),
+    )
+    if verification.get("archive_preservation") is not None:
+        context.marker["archive_preservation"] = dict(
+            verification["archive_preservation"]
+        )
+    return {"manifest": manifest, "verification": verification}
 
 
 # ---------------------------------------------------------------------------
@@ -5017,31 +4226,19 @@ def write_r02_artifacts(
         expected_price_basis=plan.price_basis,
         expected_share_semantics=plan.share_semantics,
     )
-    verification = _verification_payload(
-        run_id=run_id,
-        plan=plan,
-        db_result=db_result,
-        export_result=export_result,
-        research_dir=destination,
-        archive_before=archive_before,
-        calendar_preservation=calendar_preservation,
-    )
-    verification_path = destination / "verification.json"
-    native_pipeline._atomic_write_json(verification_path, verification)
-    manifest = _manifest_payload(
+    manifest, verification = _build_r02_documents(
         run_id=run_id,
         plan=plan,
         db_path=database,
         research_dir=destination,
+        export_result=export_result,
+        db_result=db_result,
         created_at_utc=created_at_utc or native_pipeline._utc_now(),
-        verification_path=verification_path,
-        export_artifacts=export_result.get("artifacts") or {},
-        export_limitations=export_result.get("limitations") or (),
-        archive_preservation=verification.get("archive_preservation"),
+        archive_before=archive_before,
         calendar_preservation=calendar_preservation,
+        finalize=False,
+        catalog_registration="pending",
     )
-    manifest["status"] = "staged" if verification["status"] == "pass" else "blocked"
-    native_pipeline._atomic_write_json(destination / "manifest.json", manifest)
     return {
         "export": export_result,
         "database": db_result,

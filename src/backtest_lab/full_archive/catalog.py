@@ -3037,3 +3037,791 @@ def register_legacy_summary(
 
     registration = build_legacy_summary_registration(manifest_path, **kwargs)
     return register_run(target, registration)
+
+
+# ---------------------------------------------------------------------------
+# Standard full archive registration (FW-01)
+#
+# A standard FULL archive owns an immutable ``research.sqlite`` (Run schema 3),
+# ``research/manifest.json``, ``research/verification.json`` and the files under
+# ``research/``/``source_snapshot/``.  The builder below derives the complete
+# Catalog payload from those sources.  Only information that is not part of the
+# archive (strategy display text, revision spec/purpose, run purpose) comes from
+# explicit caller arguments.  No strategy-specific case-PK mapping or
+# registration SQL exists here; the schema-2 registrar above is reused as is.
+
+_STANDARD_DATABASE_NAME = "research.sqlite"
+_STANDARD_MANIFEST_RELATIVE = "research/manifest.json"
+_STANDARD_VERIFICATION_RELATIVE = "research/verification.json"
+_STANDARD_MUTABLE_RELATIVE = frozenset(
+    {"catalog-registration.json", "staging.json"}
+)
+
+
+def _standard_source_path(root: Path, relative: str, *, label: str) -> Path:
+    path = root / relative
+    if path.is_symlink():
+        raise CatalogValidationError(f"standard archive {label} must not be a symlink")
+    if not path.is_file():
+        raise CatalogValidationError(
+            f"standard archive {label} is missing: {relative}"
+        )
+    return path
+
+
+def _read_standard_run_database(
+    path: Path,
+) -> tuple[
+    dict[str, Any],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, str]],
+]:
+    """Read the parts of a schema-3 Run database needed by the Catalog.
+
+    Only ``run_metadata``, ``cases``, ``assets`` and ``case_assets`` are read.
+    Time-series, accounting and verification tables are untouched; the Run
+    database is opened read-only.
+    """
+
+    if path.is_symlink():
+        raise CatalogValidationError("Run database must not be a symlink")
+    if not path.is_file():
+        raise CatalogValidationError(
+            f"standard archive Run database is missing: {_STANDARD_DATABASE_NAME}"
+        )
+    connection: sqlite3.Connection | None = None
+    try:
+        connection = sqlite3.connect(
+            path.resolve().as_uri() + "?mode=ro", uri=True
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA query_only=ON")
+        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        if version != RUN_SCHEMA_VERSION:
+            raise CatalogValidationError(
+                f"Run database user_version is {version}, expected "
+                f"{RUN_SCHEMA_VERSION}"
+            )
+        tables = {
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        missing = {"run_metadata", "cases", "assets", "case_assets"} - tables
+        if missing:
+            raise CatalogValidationError(
+                "Run database is missing standard tables: "
+                + ", ".join(sorted(missing))
+            )
+        metadata: dict[str, Any] = {}
+        for row in connection.execute(
+            "SELECT key,value_json FROM run_metadata ORDER BY key"
+        ):
+            key = _text(row["key"], "run_metadata.key")
+            assert key is not None
+            try:
+                value = json.loads(str(row["value_json"]))
+            except json.JSONDecodeError as exc:
+                raise CatalogValidationError(
+                    f"run_metadata[{key!r}] is not valid JSON"
+                ) from exc
+            metadata[key] = value
+        case_rows = [
+            dict(row)
+            for row in connection.execute(
+                "SELECT case_pk,case_id,label,kind,parameters_json,start_date,"
+                "end_date,currency,metric_basis,initial_cash,total_return,cagr,"
+                "max_drawdown,sharpe,volatility,calmar,avg_exposure,turnover,"
+                "cost_total,metrics_json FROM cases ORDER BY case_pk"
+            )
+        ]
+        if not case_rows:
+            raise CatalogValidationError(
+                "standard archive Run database has no cases"
+            )
+        asset_rows = [
+            dict(row)
+            for row in connection.execute(
+                "SELECT c.case_id, c.case_pk, a.asset_key, a.symbol, a.market, "
+                "ca.role FROM case_assets ca "
+                "JOIN cases c ON c.case_pk=ca.case_pk "
+                "JOIN assets a ON a.asset_pk=ca.asset_pk "
+                "ORDER BY c.case_id, ca.role, a.symbol"
+            )
+        ]
+        identities = [
+            {"strategy_id": str(row["strategy_id"]), "revision": str(row["revision"])}
+            for row in connection.execute(
+                "SELECT DISTINCT strategy_id,revision FROM cases ORDER BY 1,2"
+            )
+        ]
+        return metadata, case_rows, asset_rows, identities
+    except sqlite3.Error as exc:
+        raise CatalogValidationError(
+            f"Run database is not readable: {_STANDARD_DATABASE_NAME}: {exc}"
+        ) from exc
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def _standard_metadata_text(
+    metadata: Mapping[str, Any], key: str
+) -> str | None:
+    value = metadata.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise CatalogValidationError(f"run_metadata[{key!r}] must be text")
+    value = value.strip()
+    return value or None
+
+
+def _agreed_archive_value(
+    label: str,
+    explicit: Any,
+    declared: Any,
+) -> str:
+    """Use an explicit value only when it agrees with the archive."""
+
+    resolved = _text(explicit, label) if explicit is not None else declared
+    if resolved is None or not isinstance(resolved, str) or not resolved:
+        raise CatalogValidationError(f"{label} is required")
+    if declared is not None and resolved != declared:
+        raise CatalogValidationError(
+            f"{label} {resolved!r} disagrees with the archive value {declared!r}"
+        )
+    return resolved
+
+
+def _merge_setting(
+    settings: dict[str, Any], key: str, value: Any
+) -> None:
+    if key in settings and settings[key] != value:
+        raise CatalogValidationError(
+            f"standard archive metadata disagrees with initial_settings[{key!r}]"
+        )
+    settings[key] = value
+
+
+def _standard_verification(
+    path: Path,
+    *,
+    run_id: str,
+    run_key: str,
+    contract_version: str | None,
+    require_passed: bool,
+) -> dict[str, Any]:
+    payload = _load_json(path, field_name="verification.json")
+    status = _text(payload.get("status"), "verification.status")
+    assert status is not None
+    if status not in {"pass", "fail", "blocked"}:
+        raise CatalogValidationError(
+            "verification.status must be pass, fail or blocked"
+        )
+    if require_passed and status != "pass":
+        raise CatalogValidationError(
+            f"verification status is {status!r}; standard FULL registration "
+            "requires a passing verification"
+        )
+    declared_run_id = _optional_text(payload.get("run_id"), "verification.run_id")
+    if declared_run_id is not None and declared_run_id != run_id:
+        raise CatalogValidationError(
+            f"verification run_id {declared_run_id!r} disagrees with manifest "
+            f"run_id {run_id!r}"
+        )
+    declared_run_key = _optional_text(
+        payload.get("run_key"), "verification.run_key"
+    )
+    if declared_run_key is not None and declared_run_key != run_key:
+        raise CatalogValidationError(
+            f"verification run_key {declared_run_key!r} disagrees with "
+            f"{run_key!r}"
+        )
+    declared_contract = _optional_text(
+        payload.get("contract_version"), "verification.contract_version"
+    )
+    if (
+        declared_contract is not None
+        and contract_version is not None
+        and declared_contract != contract_version
+    ):
+        raise CatalogValidationError(
+            f"verification contract_version {declared_contract!r} disagrees "
+            f"with manifest {contract_version!r}"
+        )
+    counts = {"pass": 0, "fail": 0, "not_applicable": 0}
+    checks = payload.get("checks")
+    if checks is not None:
+        if not isinstance(checks, list):
+            raise CatalogValidationError("verification.checks must be a list")
+        for index, check in enumerate(checks):
+            if not isinstance(check, Mapping):
+                raise CatalogValidationError(
+                    f"verification.checks[{index}] must be an object"
+                )
+            check_status = check.get("status")
+            if check_status not in counts:
+                raise CatalogValidationError(
+                    f"verification.checks[{index}].status must be pass, fail "
+                    "or not_applicable"
+                )
+            counts[str(check_status)] += 1
+    if require_passed and counts["fail"]:
+        raise CatalogValidationError(
+            "verification.status is pass but it contains failing checks"
+        )
+    return {
+        "status": status,
+        "path": _STANDARD_VERIFICATION_RELATIVE,
+        "sha256": _sha256_file(path),
+        "run_id": run_id,
+        "contract_version": declared_contract or contract_version,
+        "checks": {**counts, "total": sum(counts.values())},
+    }
+
+
+def _standard_artifact_kind(
+    relative_path: str, declared_kind: Any
+) -> str:
+    if isinstance(declared_kind, str) and declared_kind.strip():
+        return declared_kind.strip()
+    if relative_path == _STANDARD_DATABASE_NAME:
+        return "run_database"
+    if relative_path.startswith("source_snapshot/calendar/"):
+        return "calendar_artifact"
+    if relative_path.startswith("research/"):
+        return Path(relative_path).stem or "artifact"
+    return "artifact"
+
+
+def _standard_archive_artifacts(
+    root: Path,
+    manifest: Mapping[str, Any],
+    manifest_dir: Path,
+    *,
+    run_key: str,
+    verify_manifest_artifacts: bool,
+    allow_missing_manifest_artifacts: bool,
+) -> tuple[ArtifactRecord, ...]:
+    relative_paths: dict[str, Path] = {}
+
+    def add(path: Path, *, label: str) -> str:
+        if path.is_symlink():
+            raise CatalogValidationError(f"{label} must not be a symlink")
+        try:
+            relative = path.resolve().relative_to(root.resolve()).as_posix()
+        except (OSError, ValueError) as exc:
+            raise CatalogValidationError(
+                f"{label} is outside the standard archive: {path}"
+            ) from exc
+        if relative in _STANDARD_MUTABLE_RELATIVE:
+            raise CatalogValidationError(
+                f"{label} is mutable registration evidence and must not be an "
+                "artifact"
+            )
+        relative_paths[relative] = path
+        return relative
+
+    add(root / _STANDARD_DATABASE_NAME, label="Run database")
+    for directory in ("research", "source_snapshot"):
+        base = root / directory
+        if not base.exists():
+            continue
+        if base.is_symlink() or not base.is_dir():
+            raise CatalogValidationError(
+                f"standard archive {directory} must be a directory"
+            )
+        for path in sorted(base.rglob("*")):
+            if path.is_file() or path.is_symlink():
+                add(path, label=f"archive artifact {path}")
+
+    declared: dict[str, Mapping[str, Any]] = {}
+    entries = manifest.get("artifacts")
+    if entries is not None:
+        if not isinstance(entries, list):
+            raise CatalogValidationError("manifest.artifacts must be a list")
+        for index, entry in enumerate(entries):
+            if not isinstance(entry, Mapping):
+                raise CatalogValidationError(
+                    f"manifest.artifacts[{index}] must be an object"
+                )
+            path_text = _first_text(entry, "path")
+            if path_text is None:
+                raise CatalogValidationError(
+                    f"manifest.artifacts[{index}].path is required"
+                )
+            resolved = _resolve_existing(
+                path_text, run_dir=root, manifest_dir=manifest_dir
+            )
+            if resolved is None:
+                if allow_missing_manifest_artifacts:
+                    continue
+                raise CatalogValidationError(
+                    f"manifest artifact is missing from the archive: {path_text}"
+                )
+            relative = add(
+                resolved, label=f"manifest artifact {path_text!r}"
+            )
+            if relative in declared:
+                raise CatalogValidationError(
+                    f"manifest.artifacts declares {relative!r} more than once"
+                )
+            declared[relative] = entry
+
+    records: list[ArtifactRecord] = []
+    for relative in sorted(relative_paths):
+        path = relative_paths[relative]
+        if not path.is_file():
+            raise CatalogValidationError(
+                f"archive artifact is not a regular file: {relative}"
+            )
+        size = path.stat().st_size
+        digest = _sha256_file(path)
+        entry = declared.get(relative)
+        declared_kind = entry.get("kind") if entry is not None else None
+        if entry is not None and verify_manifest_artifacts:
+            declared_bytes = _integer(
+                entry.get("bytes"),
+                f"manifest artifact {relative!r} bytes",
+                minimum=0,
+            )
+            if declared_bytes is not None and declared_bytes != size:
+                raise CatalogValidationError(
+                    f"manifest artifact {relative!r} declares {declared_bytes} "
+                    f"bytes but the archive has {size}"
+                )
+            declared_sha = _sha256(
+                entry.get("sha256"), f"manifest artifact {relative!r} sha256"
+            )
+            if declared_sha is not None and declared_sha != digest:
+                raise CatalogValidationError(
+                    f"manifest artifact {relative!r} sha256 disagrees with the "
+                    "archive"
+                )
+        records.append(
+            ArtifactRecord(
+                run_key=run_key,
+                artifact_path=relative,
+                kind=_standard_artifact_kind(relative, declared_kind),
+                bytes=size,
+                sha256=digest,
+            )
+        )
+    return tuple(records)
+
+
+def _standard_staging_marker(root: Path) -> dict[str, Any]:
+    path = root / "staging.json"
+    if not path.is_file():
+        return {}
+    if path.is_symlink():
+        raise CatalogValidationError("staging.json must not be a symlink")
+    return _load_json(path, field_name="staging.json")
+
+
+def build_standard_registration(
+    archive_dir: str | Path,
+    *,
+    strategy_id: str | None = None,
+    revision: str | None = None,
+    strategy_name: str | None = None,
+    strategy_description: str | None = None,
+    purpose: str | None = None,
+    spec_path: str | None = None,
+    revision_purpose: str | None = None,
+    settings_overrides: Mapping[str, Any] | None = None,
+    finished_at_utc: str | None = None,
+    started_at_utc: str | None = None,
+    profile: str | None = None,
+    status: str | None = None,
+    execution_kind: str | None = None,
+    require_verification_passed: bool = True,
+    verify_manifest_artifacts: bool = True,
+    allow_missing_manifest_artifacts: bool = False,
+) -> CatalogRegistration:
+    """Build the complete Catalog payload for one standard FULL archive.
+
+    Sources, in order of authority: the schema-3 Run database
+    (``research.sqlite``), ``research/manifest.json``, ``research/
+    verification.json`` and the actual artifact bytes.  The builder is
+    deterministic: identical archive bytes and arguments produce an identical
+    :class:`CatalogRegistration`, so re-registration is a verified no-op.
+
+    Caller-supplied values cover only metadata that is not part of the standard
+    archive.  An explicit ``strategy_id``, ``revision``, ``profile``, ``status``
+    or ``execution_kind`` must agree with the archive.  Verification must be
+    ``pass`` unless ``require_verification_passed`` is false.  Nothing is
+    written to a Catalog by this function.
+    """
+
+    root = Path(archive_dir)
+    if not root.is_dir():
+        raise CatalogValidationError(
+            f"standard archive directory does not exist: {archive_dir}"
+        )
+    root = root.resolve()
+    manifest_path = _standard_source_path(
+        root, _STANDARD_MANIFEST_RELATIVE, label="manifest"
+    )
+    manifest = _load_json(manifest_path, field_name="manifest.json")
+    manifest_dir = manifest_path.parent
+
+    declared_strategy = _first_text(manifest, "strategy_id")
+    declared_revision = _first_text(manifest, "revision")
+    declared_run_id = _first_text(manifest, "run_id")
+    resolved_strategy = _agreed_archive_value(
+        "manifest.strategy_id", strategy_id, declared_strategy
+    )
+    resolved_revision = _agreed_archive_value(
+        "manifest.revision", revision, declared_revision
+    )
+    if declared_run_id is None:
+        raise CatalogValidationError("manifest.run_id is required")
+    run_id = declared_run_id
+    run_key = f"{resolved_strategy}/{resolved_revision}/{run_id}"
+    declared_run_key = _first_text(manifest, "run_key")
+    if declared_run_key is not None and declared_run_key != run_key:
+        raise CatalogValidationError(
+            f"manifest.run_key {declared_run_key!r} disagrees with "
+            f"strategy_id/revision/run_id {run_key!r}"
+        )
+
+    declared_profile = _optional_text(manifest.get("profile"), "manifest.profile")
+    resolved_profile = _agreed_archive_value(
+        "manifest.profile", profile, declared_profile
+    )
+    if resolved_profile not in PROFILES:
+        raise CatalogValidationError(f"profile must be one of {PROFILES}")
+    declared_status = _optional_text(manifest.get("status"), "manifest.status")
+    resolved_status = _agreed_archive_value(
+        "manifest.status", status, declared_status
+    )
+    if resolved_status not in RUN_STATUSES:
+        raise CatalogValidationError(f"status must be one of {RUN_STATUSES}")
+
+    declared_schema = manifest.get("schema_version")
+    if declared_schema is not None and declared_schema != RUN_SCHEMA_VERSION:
+        raise CatalogValidationError(
+            f"manifest.schema_version is {declared_schema!r}, expected "
+            f"{RUN_SCHEMA_VERSION}"
+        )
+
+    database_path = root / _STANDARD_DATABASE_NAME
+    metadata, case_rows, asset_rows, identities = _read_standard_run_database(
+        database_path
+    )
+    for identity in identities:
+        if (
+            identity["strategy_id"] != resolved_strategy
+            or identity["revision"] != resolved_revision
+        ):
+            raise CatalogValidationError(
+                "Run database cases disagree with the manifest "
+                f"strategy/revision ({identity['strategy_id']}/"
+                f"{identity['revision']})"
+            )
+    metadata_run_key = _standard_metadata_text(metadata, "run_key")
+    if metadata_run_key is not None and metadata_run_key != run_key:
+        raise CatalogValidationError(
+            f"run_metadata.run_key {metadata_run_key!r} disagrees with "
+            f"{run_key!r}"
+        )
+    for key, expected in (
+        ("strategy_id", resolved_strategy),
+        ("revision", resolved_revision),
+    ):
+        value = _standard_metadata_text(metadata, key)
+        if value is not None and value != expected:
+            raise CatalogValidationError(
+                f"run_metadata[{key!r}] {value!r} disagrees with {expected!r}"
+            )
+    metadata_schema = metadata.get("schema_version")
+    if metadata_schema is not None and metadata_schema != RUN_SCHEMA_VERSION:
+        raise CatalogValidationError(
+            f"run_metadata.schema_version is {metadata_schema!r}, expected "
+            f"{RUN_SCHEMA_VERSION}"
+        )
+    execution_status = _standard_metadata_text(metadata, "execution_status")
+    if execution_status is not None and execution_status != resolved_status:
+        raise CatalogValidationError(
+            f"run_metadata.execution_status {execution_status!r} disagrees "
+            f"with manifest.status {resolved_status!r}"
+        )
+    resolved_execution_kind = _agreed_archive_value(
+        "execution_kind",
+        execution_kind,
+        _standard_metadata_text(metadata, "execution_kind"),
+    )
+
+    contract_version = _optional_text(
+        manifest.get("contract_version"), "manifest.contract_version"
+    )
+    if contract_version is None:
+        contract_version = _standard_metadata_text(metadata, "contract_version")
+
+    verification_path = _standard_source_path(
+        root, _STANDARD_VERIFICATION_RELATIVE, label="verification"
+    )
+    verification = _standard_verification(
+        verification_path,
+        run_id=run_id,
+        run_key=run_key,
+        contract_version=contract_version,
+        require_passed=require_verification_passed,
+    )
+
+    initial_settings = metadata.get("initial_settings")
+    if initial_settings is not None and not isinstance(initial_settings, Mapping):
+        raise CatalogValidationError(
+            "run_metadata.initial_settings must be a JSON object"
+        )
+    if isinstance(initial_settings, Mapping):
+        settings: dict[str, Any] = dict(initial_settings)
+    else:
+        settings = json.loads(_settings_json(manifest))
+    scope_marker = manifest.get("scope_marker")
+    if scope_marker is not None:
+        if not isinstance(scope_marker, Mapping):
+            raise CatalogValidationError("manifest.scope_marker must be an object")
+        _merge_setting(settings, "scope_marker", dict(scope_marker))
+    baseline_key = _deep(manifest, "baseline_reuse", "framework_run_key")
+    if isinstance(baseline_key, str) and baseline_key.strip():
+        _merge_setting(
+            settings, "framework_baseline_run_key", baseline_key.strip()
+        )
+    _merge_setting(settings, "verification", verification)
+    if settings_overrides is not None:
+        if not isinstance(settings_overrides, Mapping):
+            raise CatalogValidationError("settings_overrides must be a mapping")
+        for key, value in settings_overrides.items():
+            if not isinstance(key, str) or not key:
+                raise CatalogValidationError(
+                    "settings_overrides keys must be non-empty text"
+                )
+            if key == "verification":
+                raise CatalogValidationError(
+                    "settings_overrides must not replace archive verification"
+                )
+            settings[key] = value
+
+    execution = manifest.get("execution")
+    if execution is not None and not isinstance(execution, Mapping):
+        raise CatalogValidationError("manifest.execution must be an object")
+    start_date = _iso_date(
+        _first_text(execution, "requested_start", "actual_start")
+        if isinstance(execution, Mapping)
+        else None,
+        "manifest.execution.requested_start",
+    )
+    end_date = _iso_date(
+        _first_text(execution, "requested_end", "actual_end")
+        if isinstance(execution, Mapping)
+        else None,
+        "manifest.execution.requested_end",
+    )
+    if start_date is None:
+        start_date = _iso_date(
+            str(min(row["start_date"] for row in case_rows)),
+            "cases.start_date",
+        )
+    if end_date is None:
+        end_date = _iso_date(
+            str(max(row["end_date"] for row in case_rows)),
+            "cases.end_date",
+        )
+
+    marker = _standard_staging_marker(root)
+    # A finalized standard archive owns stable lifecycle timestamps in
+    # ``staging.json``.  Prefer them over caller "now" values so recovery and
+    # idempotent re-registration cannot disagree with an already committed Row.
+    resolved_started_at = (
+        _first_text(marker, "created_at_utc") or started_at_utc
+    )
+    resolved_finished_at = (
+        _first_text(marker, "completed_at_utc") or finished_at_utc
+    )
+    parent_run_key = _standard_metadata_text(metadata, "parent_run_key")
+
+    artifacts = _standard_archive_artifacts(
+        root,
+        manifest,
+        manifest_dir,
+        run_key=run_key,
+        verify_manifest_artifacts=verify_manifest_artifacts,
+        allow_missing_manifest_artifacts=allow_missing_manifest_artifacts,
+    )
+
+    cases = tuple(
+        CaseRecord(
+            case_id=str(row["case_id"]),
+            case_pk=int(row["case_pk"]),
+            label=str(row["label"]),
+            kind=row["kind"],
+            parameters_json=row["parameters_json"],
+            start_date=row["start_date"],
+            end_date=row["end_date"],
+            currency=row["currency"],
+            metric_basis=row["metric_basis"],
+            initial_cash=row["initial_cash"],
+            total_return=row["total_return"],
+            cagr=row["cagr"],
+            max_drawdown=row["max_drawdown"],
+            sharpe=row["sharpe"],
+            volatility=row["volatility"],
+            calmar=row["calmar"],
+            avg_exposure=row["avg_exposure"],
+            turnover=row["turnover"],
+            cost_total=row["cost_total"],
+            metrics_json=row["metrics_json"],
+        )
+        for row in case_rows
+    )
+    case_assets = tuple(
+        CaseAssetRecord(
+            run_key=run_key,
+            case_id=str(row["case_id"]),
+            case_pk=int(row["case_pk"]),
+            asset_key=str(row["asset_key"]),
+            symbol=str(row["symbol"]),
+            market=row["market"],
+            role=str(row["role"]),
+        )
+        for row in asset_rows
+    )
+
+    resolved_name = (
+        strategy_name
+        or _first_text(manifest, "strategy_name", "name")
+        or resolved_strategy
+    )
+    resolved_description = strategy_description or _first_text(
+        manifest, "description"
+    )
+    resolved_purpose = purpose or _first_text(manifest, "purpose")
+    resolved_spec_path = spec_path or _first_text(manifest, "spec_path")
+    resolved_revision_purpose = revision_purpose or _first_text(
+        manifest, "revision_purpose"
+    )
+
+    run = RunRecord(
+        run_key=run_key,
+        strategy_id=resolved_strategy,
+        revision=resolved_revision,
+        run_id=run_id,
+        profile=resolved_profile,
+        status=resolved_status,
+        execution_kind=resolved_execution_kind,
+        registration_kind="native",
+        purpose=resolved_purpose,
+        parent_run_key=parent_run_key,
+        started_at=resolved_started_at,
+        finished_at=resolved_finished_at,
+        start_date=start_date,
+        end_date=end_date,
+        git_sha=_standard_metadata_text(metadata, "code_sha"),
+        input_hash=_standard_metadata_text(metadata, "input_fingerprint"),
+        schema_version=RUN_SCHEMA_VERSION,
+        archive_path=str(root),
+        manifest_hash=_sha256_file(manifest_path),
+        settings_json=settings,
+    )
+    return CatalogRegistration(
+        strategy=StrategyRecord(
+            strategy_id=resolved_strategy,
+            name=resolved_name,
+            description=resolved_description,
+        ),
+        revision=RevisionRecord(
+            strategy_id=resolved_strategy,
+            revision=resolved_revision,
+            spec_path=resolved_spec_path,
+            purpose=resolved_revision_purpose,
+        ),
+        run=run,
+        cases=cases,
+        case_assets=case_assets,
+        artifacts=artifacts,
+    )
+
+
+def register_archive(
+    catalog_path: str | Path | CatalogStore,
+    archive_dir: str | Path,
+    *,
+    strategy_id: str | None = None,
+    revision: str | None = None,
+    strategy_name: str | None = None,
+    strategy_description: str | None = None,
+    purpose: str | None = None,
+    spec_path: str | None = None,
+    revision_purpose: str | None = None,
+    settings_overrides: Mapping[str, Any] | None = None,
+    finished_at_utc: str | None = None,
+    started_at_utc: str | None = None,
+    profile: str | None = None,
+    status: str | None = None,
+    execution_kind: str | None = None,
+    require_verification_passed: bool = True,
+    verify_manifest_artifacts: bool = True,
+    allow_missing_manifest_artifacts: bool = False,
+) -> dict[str, Any]:
+    """Register one standard FULL archive and return JSON-safe evidence.
+
+    This is the framework-level entry point.  It builds the registration from
+    the archive only and delegates to :func:`register_run`, which performs the
+    single schema-2 transaction, artifact-byte verification and idempotent
+    conflict check.  Re-running it for the same archive is a verified no-op.
+    """
+
+    registration = build_standard_registration(
+        archive_dir,
+        strategy_id=strategy_id,
+        revision=revision,
+        strategy_name=strategy_name,
+        strategy_description=strategy_description,
+        purpose=purpose,
+        spec_path=spec_path,
+        revision_purpose=revision_purpose,
+        settings_overrides=settings_overrides,
+        finished_at_utc=finished_at_utc,
+        started_at_utc=started_at_utc,
+        profile=profile,
+        status=status,
+        execution_kind=execution_kind,
+        require_verification_passed=require_verification_passed,
+        verify_manifest_artifacts=verify_manifest_artifacts,
+        allow_missing_manifest_artifacts=allow_missing_manifest_artifacts,
+    )
+    root = Path(archive_dir).resolve()
+    result = register_run(
+        catalog_path,
+        registration,
+        verify_artifacts_root=root,
+    )
+    settings_value = registration.run.settings_json
+    settings = (
+        json.loads(settings_value)
+        if isinstance(settings_value, str)
+        else dict(settings_value or {})
+    )
+    verification = settings.get("verification")
+    return {
+        "status": "registered",
+        "schema_version": SCHEMA_VERSION,
+        "run_key": registration.run.run_key,
+        "run_id": registration.run.run_id,
+        "run_pk": int(result.run_pk),
+        "created": bool(result.created),
+        "noop": bool(result.noop),
+        "cases": int(result.case_count),
+        "case_assets": int(result.case_asset_count),
+        "artifacts": int(result.artifact_count),
+        "manifest_hash": registration.run.manifest_hash,
+        "archive_path": str(root),
+        "verification": (
+            dict(verification) if isinstance(verification, Mapping) else None
+        ),
+    }

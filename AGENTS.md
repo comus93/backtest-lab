@@ -171,6 +171,10 @@ runs/tripod_nasdaq_leverage/r01/20260904-0001/
 └─ analysis-report.md   # 사용자 요청이 있을 때만
 ```
 
+## FULL Runner entry point
+
+신규 FULL 실행은 `backtest_lab.full_archive.runner.run_full(RunRequest, RunExecution)` 한 곳에서 시작한다. Runner가 Run ID/staging, execute→export→validate→document→finalize→register 단계, 단계별 재개, 완료 archive 불변성 및 Catalog 등록을 담당한다. 전략 고유 조각(입력 snapshot, case 실행, 선택 export/validate/document 확장)만 hook으로 제공하고, 공통 exporter/validator/manifest/Catalog registrar는 각각 `export.py`, `validation.py`, `manifest.py`, `catalog.py`를 재사용한다. 개발/테스트는 `register=False`로 Catalog 등록을 생략할 수 있고, 게시·공식 Baseline 승격은 별도 사용자 승인 없이는 수행하지 않는다. r02의 실제 실행 경로인 `r02_pipeline.execute_r02_run`도 같은 Runner를 호출하며, 기존 r01 경로는 보존한다.
+
 ## Backtest automation
 
 GitHub Actions 기반 자동 실행의 상세 규칙은 `doc/automation.md`를 따른다.
