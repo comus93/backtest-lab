@@ -288,3 +288,29 @@ Strategy Report는 여러 revision과 run을 관통하여 다음 내용을 누�
 - User와 LLM이 합의한 핵심 insights
 
 Run Analysis와 Strategy Report는 상호 배타적일 필요가 없으며 같은 evidence나 insight를 목적에 맞게 중복 기록할 수 있다.
+
+## 16. FULL Runner 공용화 (2026-12-02 사용자 승인)
+
+### Goal
+신규 전략 개발 시 기존 FULL 공통 기능을 재사용하여 전략 고유의 구현 및 검증에 집중할 수 있도록 한다. 일반적인 실행은 공통 FULL Runner 한 곳에서 시작하고, 특화 요구는 필요한 구성 기능만 확장하거나 대체한다. 전략을 DSL, 고정 상속 계층, 신규 plugin/registry로 제한하지 않는다. 함수 조합을 기본으로 하며 정확한 Python API와 내부 구조는 구현자가 기존 코드와 계약을 고려해 결정한다. 구성 기능은 Runner 밖에서도 독립적으로 호출 가능해야 한다.
+
+### Framework 개선 범위 (FW-01~07)
+- FW-01 Catalog: 표준 Run archive의 manifest, canonical Run DB, verification 및 artifact에서 등록 정보를 결정적으로 추출한다. 전략/리비전 신규 메타데이터 등 원천에 없는 정보는 연구 설정에서 제공한다. 기존 Catalog schema 2 및 Run schema 3을 유지한다. 전략별 PK 매핑, 등록 SQL, hash 생성, 재등록·복구 구현은 불필요해야 한다. 기존 등록/트랜잭션 함수를 활용하고 필요한 부분만 일반화한다.
+- FW-02 Run lifecycle: 기본 staging/실행/검증/export/archive 확정/Catalog 등록 경로 제공. Run ID, 상태, archive 불변성 및 Catalog 정합성·복구는 framework 책임. 유효한 결과는 보존하고 실패 단계만 재시도할 수 있게 하되, 계산·전략 결함이 있는 결과는 새 Run이 필요하다. 완료된 archive 불변. 정식 FULL은 검증 성공 후 Catalog 자동 등록, 개발/테스트는 등록 생략 가능. 게시 및 공식 Baseline 승격은 사용자 별도 승인.
+- FW-03 Exporter: 표준 Summary/Annual 기본 제공, Comparison의 대상·방식은 연구별 정의, 기존 기간 분석 재사용, 필요한 부분을 확장/대체 가능. 기존 표준 산출물과 데이터 계약 유지, 추가 산출물 허용.
+- FW-04 Validator: DB integrity/FK/schema 및 회계 정합성 기본 필수. 거래비용/체결 시점/정수 수량/지표 replay 등은 해당 연구에 적용될 때 선택하여 기존 공통 함수를 재사용; 전략별 검증 추가 가능. 검증 실행 및 결과 저장 인터페이스 통일. 연구의 승인된 필수 검증은 생략 금지.
+- FW-05 Manifest/Verification: 공통 생성기가 Run 식별, 환경·데이터 출처, artifact 경로/hash, 검증 취합 담당. 전략 파라미터/특화 정보/추가 메타데이터 확장 가능.
+- FW-06 FULL Runner: 기존 공통 함수들을 조합하는 단일 기본 진입점 제공. 데이터 로딩, warm-up, 전략 실행, 분석/export, 검증의 기본 구현과 필요한 확장/대체 경로 제공. 구성 기능 독립 호출 가능. 기존 Runtime/Portfolio/Writer, DB 및 산출물 계약 유지. 새 거대 프레임워크/별도 상세 사용 가이드/불필요한 추상화 금지. 실제 진입점을 AGENTS.md에 짧게 안내하고 코드 시그니처/docstring/테스트를 사용 예시로 활용.
+- FW-07 r02를 공통 Runner에 연결하고 대체된 중복 코드 제거. 기존 r01 실행 경로 및 공식 archive 보존. 기존 경로에서 실제 사용하는 구현은 제거하지 않음. 전략 로직/파라미터/연구 범위를 변경하지 않음.
+
+### 승인된 완료 기준 (KPI)
+1. r02와 독립적인 단순 테스트 전략이 동일한 FULL Runner로 실행 가능.
+2. 전략에서 Catalog 내부 매핑, 등록 및 복구 로직을 다시 구현할 필요 없음.
+3. 공통 Summary/Annual/Manifest/Verification 생성 및 특화 확장 가능.
+4. 공통 필수 무결성/회계 검증과 재사용 가능한 선택 검증, 전략별 추가 검증 인터페이스 제공.
+5. 기본 Run 수명주기 제공, 필요한 실행 단계 확장·대체 허용. Run 식별, archive 확정, Catalog 정합성은 공통 책임. 등록 실패 및 재시도 시 동일 Run의 정합성 보장.
+6. r02에서 대체된 공통 기능 중복 구현 제거.
+7. 기존 공식 archive 불변, 기존 유효한 전체 회귀 테스트 및 r02 fixture 통합 테스트 통과; 독립 전략 fixture로 범용성 입증.
+
+### 범위 및 운영
+정식 r02 백테스트, 신규 연구 Run, 실제 Catalog 등록, 웹 게시 및 공식 Baseline 승격은 이번 구현 범위에서 제외한다. fixture/임시 archive·Catalog만 사용한다. 기존 archive/stock.db/실제 catalog.sqlite 및 사용자 데이터 수정 금지. 기존 SQL/RAW 제한 및 사용자 UI 검증 원칙 유지. 별도 재사용률·코드줄 수·시간 KPI, 관리 대시보드, 전담 agent, 별도 재사용 계획/보고 문서 없음. OMP는 기존 계획 수립 과정에서 재사용을 고려하고 기존 네이티브 task 분배와 검증을 사용한다. 공용화 후보에 대한 사후 조사는 GPT가 담당한다. 신규 설계 판단이 필요한 경우 보고하고 임의 범위 확장 금지.
