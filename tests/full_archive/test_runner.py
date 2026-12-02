@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -192,6 +193,42 @@ def test_stage_resume_skips_completed_execution(tmp_path: Path) -> None:
     marker = json.loads((staging / "staging.json").read_text(encoding="utf-8"))
     assert marker["stages"]["execute"]["status"] == "completed"
     assert marker["stages"]["export"]["status"] == "completed"
+
+
+def test_custom_validator_cannot_bypass_accounting(tmp_path: Path) -> None:
+    execution = _execution({})
+
+    def corrupt_export(context):
+        result = runner.default_export(context)
+        with sqlite3.connect(context.db_path) as connection:
+            connection.execute("UPDATE case_state SET nav=nav+1 WHERE is_prestart=1")
+        return result
+
+    def custom_validate(context):
+        return {"status": "pass", "checks": [{"check_id": "custom:pass", "status": "pass"}],
+                "expected_cases": 1}
+
+    with pytest.raises(runner.RunVerificationError, match="accounting:"):
+        runner.run_full(
+            _request(tmp_path / "runs"),
+            replace(execution, export=corrupt_export, validate=custom_validate),
+            finalize=False, register=False,
+        )
+
+
+def test_custom_validator_checks_are_combined(tmp_path: Path) -> None:
+    execution = replace(
+        _execution({}),
+        validate=lambda context: {
+            "status": "pass", "expected_cases": 1,
+            "checks": [{"check_id": "custom:pass", "status": "pass"}],
+        },
+    )
+    result = runner.run_full(_request(tmp_path / "runs"), execution,
+                             finalize=False, register=False)
+    checks = {check["check_id"] for check in result.verification["checks"]}
+    assert {"db:integrity", "db:foreign_keys", "db:schema", "accounting:nav",
+            "custom:pass"} <= checks
 
 
 def test_finalize_registers_without_recomputing_cases(tmp_path: Path) -> None:

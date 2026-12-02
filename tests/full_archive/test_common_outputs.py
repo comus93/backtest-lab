@@ -25,7 +25,8 @@ from backtest_lab.full_archive.manifest import (
     collect_artifacts,
     write_documents,
 )
-from backtest_lab.full_archive.native import RUN_DDL
+from backtest_lab.full_archive.native import INDICATOR_SERIES_TABLE_SQL, RUN_DDL
+from backtest_lab.strategies.gold_trend_research.indicator_methods import series_fingerprint
 from backtest_lab.full_archive.validation import (
     MANDATORY_CHECKS,
     ValidationError,
@@ -370,6 +371,62 @@ def test_validation_detects_accounting_foreign_key_and_optional_contracts(
 
     with pytest.raises(ValidationError):
         validate_run_database(database, require=("not_a_check",))
+
+
+@pytest.mark.parametrize(
+    ("sql", "check_id"),
+    [
+        ("UPDATE case_state SET cash=cash-10 WHERE case_pk=1 AND is_prestart=1", "accounting:prestart"),
+        ("UPDATE case_state SET nav=nav+10 WHERE case_pk=1 AND is_prestart=0", "accounting:nav"),
+        ("UPDATE case_state SET actual_exposure=0.1 WHERE case_pk=1 AND is_prestart=0", "accounting:exposure"),
+        ("UPDATE case_state SET performance_index=99 WHERE case_pk=1 AND is_prestart=0", "accounting:performance_index"),
+        ("UPDATE asset_holdings SET actual_weight=0.1", "accounting:holdings"),
+    ],
+)
+def test_mandatory_accounting_rejects_invalid_values(database, sql, check_id):
+    with sqlite3.connect(database) as connection:
+        connection.execute(sql)
+    result = validate_run_database(database)
+    assert any(check["check_id"] == check_id and check["status"] == "fail"
+               for check in result["checks"])
+
+
+def test_indicator_identity_is_default_and_replay_requires_callback(database):
+    with sqlite3.connect(database) as connection:
+        for ddl in INDICATOR_SERIES_TABLE_SQL:
+            connection.execute(ddl)
+        connection.execute(
+            "INSERT INTO indicator_series VALUES(1,'incorrect',1,'SMA','{}','hash',"
+            "'2020-01-01','2020-01-02','2020-12-31','v1')"
+        )
+        connection.execute("INSERT INTO case_indicator_series VALUES(1,1)")
+    result = validate_run_database(database)
+    assert any(check["check_id"] == "indicator:identity" and check["status"] == "fail"
+               for check in result["checks"])
+    assert not any("replay" in check["check_id"] for check in result["checks"])
+    fingerprint = series_fingerprint(
+        indicator_name="SMA", asset_id="GLD", input_hash="a" * 64,
+        price_basis="close", parameters={}, algorithm_version="v1",
+        warmup_start="2020-01-01", calculation_start="2020-01-02",
+        calculation_end="2020-12-31",
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE indicator_series SET fingerprint=?, input_hash=?",
+                           (fingerprint, "a" * 64))
+    valid = validate_run_database(database)
+    assert valid["status"] == "pass"
+    assert any(check["check_id"] == "indicator:identity" and check["status"] == "pass"
+               for check in valid["checks"])
+    missing = validate_run_database(database, optional=("indicator_replay",))
+    assert any(check["check_id"] == "validation:missing_recalculation" and check["status"] == "fail"
+               for check in missing["checks"])
+    invoked = []
+    def replay(*, check):
+        invoked.append(True)
+        return check("research:indicator_replay", True, "recomputed", "recomputed", "fixture")
+    result = validate_run_database(database, optional=("indicator_replay",), indicator_replay=replay)
+    assert invoked and any(check["check_id"] == "research:indicator_replay"
+                           for check in result["checks"])
 
 
 def test_validation_extra_strategy_checks_receive_context(database: Path) -> None:

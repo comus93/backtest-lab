@@ -27,6 +27,7 @@ returns either one check mapping or a sequence of check mappings.
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import math
@@ -487,6 +488,8 @@ def _accounting_checks(
             (case_pk,),
         ).fetchall()
         prestart_rows = [row for row in states if int(row[7]) == 1]
+        if prestart_rows and states[0] is not prestart_rows[0]:
+            prestart.add(case_id, "prestart is first state", str(prestart_rows[0][0]))
         if len(prestart_rows) != 1:
             prestart.add(
                 case_id,
@@ -501,24 +504,30 @@ def _accounting_checks(
             nav = _number(row[1])
             cash = _number(row[2])
             index_value = _number(row[3])
-            flow = _number(row[4]) or 0.0
+            flow = _number(row[4])
             exposure = _number(row[5])
             holdings = _number(row[8])
             if nav is None or cash is None or holdings is None:
                 nav_identity.add(scope, "finite values", [row[1], row[2], row[8]])
             elif not _close(nav, cash + holdings):
                 nav_identity.add(scope, cash + holdings, nav, "nav = cash + sum(market_value)")
-            if nav not in (None, 0.0) and exposure is not None and holdings is not None:
+            if exposure is None:
+                exposure_identity.add(scope, "finite actual_exposure", row[5])
+            elif nav in (None, 0.0) or holdings is None:
+                exposure_identity.add(scope, "non-zero finite nav and finite holdings", [row[1], row[8]])
+            else:
                 expected_exposure = holdings / nav
                 if not _close(exposure, expected_exposure):
                     exposure_identity.add(scope, expected_exposure, exposure)
             if int(row[7]) == 1:
                 initial_cash = _number(record["initial_cash"])
                 initial_performance = _number(record["initial_performance"])
-                if nav is not None and initial_cash is not None and not _close(
+                if nav is None or initial_cash is None or not _close(
                     nav, initial_cash
                 ):
                     prestart.add(scope, initial_cash, nav, "prestart nav = initial_cash")
+                if cash is None or initial_cash is None or not _close(cash, initial_cash):
+                    prestart.add(scope, initial_cash, cash, "prestart cash = initial_cash")
                 if index_value is None or initial_performance is None or not _close(
                     index_value, initial_performance
                 ):
@@ -530,18 +539,25 @@ def _accounting_checks(
                     )
                 if flow != 0.0:
                     prestart.add(scope, 0.0, row[4], "prestart external_flow")
-                if exposure is not None and not _close(exposure, 0.0, 0.0, REL_TOL):
+                if exposure is None or not _close(exposure, 0.0, 0.0, REL_TOL):
                     prestart.add(scope, 0.0, row[5], "prestart actual_exposure")
                 if row[6] is not None:
                     prestart.add(scope, None, row[6], "prestart target_exposure")
+                if holdings is None or not _close(holdings, 0.0):
+                    prestart.add(scope, 0.0, holdings, "prestart holdings")
                 previous_nav = nav
                 previous_performance = index_value
                 continue
-            if previous_nav is None or previous_performance is None:
+            if index_value is None or flow is None:
+                performance.add(scope, "finite performance and external flow", [row[3], row[4]])
+            if previous_nav is None or previous_performance is None or flow is None:
                 previous_nav = nav
                 previous_performance = index_value
                 continue
-            if nav is not None and previous_nav + flow != 0:
+            if nav is None or previous_nav + flow == 0:
+                performance.add(scope, "finite NAV and non-zero return denominator",
+                                [row[1], previous_nav + flow])
+            else:
                 period_return = nav / (previous_nav + flow) - 1.0
                 expected_index = previous_performance * (1.0 + period_return)
                 if index_value is None or not _close(index_value, expected_index):
@@ -569,7 +585,9 @@ def _accounting_checks(
             nav = _number(row[4])
             if quantity is None or quantity == 0.0:
                 holding_weights.add(scope, "quantity != 0", row[1], "sparse holdings")
-            if nav not in (None, 0.0) and weight is not None and market_value is not None:
+            if nav in (None, 0.0) or weight is None or market_value is None:
+                holding_weights.add(scope, "finite weight, market value and non-zero nav", [row[3], row[2], row[4]])
+            else:
                 expected_weight = market_value / nav
                 if not _close(weight, expected_weight):
                     holding_weights.add(scope, expected_weight, weight)
@@ -722,45 +740,24 @@ def _indicator_check(connection: sqlite3.Connection, max_samples: int) -> dict[s
     present = [name for name in _INDICATOR_TABLES if name in tables]
     if not present:
         return _not_applicable(
-            "optional:indicator_replay",
+            "indicator:identity",
             {"indicator_tables": "created only when methods are registered"},
             {"present": []},
             "Run does not use the optional indicator-method extension.",
         )
     if len(present) != len(_INDICATOR_TABLES):
         return _check(
-            "optional:indicator_replay",
+            "indicator:identity",
             False,
             {"indicator_tables": list(_INDICATOR_TABLES)},
             {"present": sorted(present)},
             "Indicator extension tables must be created together.",
         )
-    try:
-        from .native_verify import indicator_fingerprint
-    except Exception:  # pragma: no cover - defensive only
-
-        def indicator_fingerprint(**kwargs: Any) -> str:
-            payload = {
-                "input_hash": str(kwargs["input_hash"]),
-                "price_basis": str(kwargs["price_basis"]),
-                "parameters": kwargs["parameters"],
-                "algorithm_version": str(kwargs["algorithm_version"]),
-                "warmup_start": str(kwargs["warmup_start"]),
-                "calculation_start": str(kwargs["calculation_start"]),
-                "calculation_end": str(kwargs["calculation_end"]),
-            }
-            import hashlib
-
-            encoded = json.dumps(
-                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-            )
-            return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
     samples = _Samples(max_samples)
     rows = connection.execute(
         "SELECT s.series_pk, s.fingerprint, a.price_basis, s.parameters_json, "
         "s.input_hash, s.warmup_start, s.calculation_start, s.calculation_end, "
-        "s.algorithm_version FROM indicator_series s "
+        "s.algorithm_version, s.indicator_name, a.asset_id FROM indicator_series s "
         "JOIN assets a ON a.asset_pk=s.asset_pk ORDER BY s.series_pk"
     ).fetchall()
     for row in rows:
@@ -770,15 +767,16 @@ def _indicator_check(connection: sqlite3.Connection, max_samples: int) -> dict[s
         except json.JSONDecodeError:
             samples.add(scope, "valid parameters JSON", row[3])
             continue
-        expected = indicator_fingerprint(
-            input_hash=str(row[4]),
-            price_basis=str(row[2]),
-            parameters=parameters,
-            algorithm_version=str(row[8]),
-            warmup_start=str(row[5]),
-            calculation_start=str(row[6]),
-            calculation_end=str(row[7]),
-        )
+        dimensions = {
+            "input_hash": str(row[4]), "price_basis": str(row[2]).split()[0],
+            "parameters": parameters, "algorithm_version": str(row[8]),
+            "warmup_start": str(row[5]), "calculation_start": str(row[6]),
+            "calculation_end": str(row[7]), "indicator_name": str(row[9]),
+            "asset_id": str(row[10]),
+        }
+        encoded = json.dumps(dimensions, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False, allow_nan=False).encode("utf-8")
+        expected = hashlib.sha256(encoded).hexdigest()
         if str(row[1]) != expected:
             samples.add(scope, expected, row[1], "indicator fingerprint")
     missing_links = connection.execute(
@@ -789,11 +787,11 @@ def _indicator_check(connection: sqlite3.Connection, max_samples: int) -> dict[s
     if int(missing_links):
         samples.add({"case_indicator_series": "orphans"}, 0, int(missing_links))
     return _check(
-        "optional:indicator_replay",
+        "indicator:identity",
         samples.ok,
         {"fingerprint": "canonical OPT07 identity", "links": "valid"},
         samples.payload(),
-        "Optional indicator-series identity/link check; values are not recomputed by the validator.",
+        "Indicator-series identity and link check; values are not recomputed.",
     )
 
 
@@ -916,6 +914,7 @@ def validate_run_database(
     require: Sequence[str] = MANDATORY_CHECKS,
     optional: Sequence[str] = (),
     extra_checks: Sequence[Callable[..., Any]] = (),
+    indicator_replay: Callable[..., Any] | None = None,
     expected_cases: int | None = None,
     max_samples: int = 5,
 ) -> dict[str, Any]:
@@ -946,12 +945,14 @@ def validate_run_database(
     for name in (*requested, *selected):
         if name in OPTIONAL_CHECKS and name not in optional_names:
             optional_names.append(name)
+    if indicator_replay is not None and "indicator_replay" not in optional_names:
+        optional_names.append("indicator_replay")
 
     limitations = [
         "Validation is read-only and inspects the closed Run database; it does not rerun the strategy.",
         "Numeric identities use abs 1e-6 and relative 1e-9 reconciliation tolerances.",
         "Sparse holdings mean an absent asset row has quantity zero, not missing evidence.",
-        "Optional cost/timing/integer-share/indicator checks run only when requested by the research.",
+        "Indicator identity and links are checked when indicator tables exist; replay requires an explicit callback.",
     ]
     if not database.is_file():
         return {
@@ -1051,6 +1052,13 @@ def validate_run_database(
                     "A completed Run must contain at least one Case for accounting validation.",
                 )
             )
+        try:
+            if any(name in _table_names(connection) for name in _INDICATOR_TABLES):
+                checks.append(_indicator_check(connection, max_samples))
+        except (sqlite3.Error, TypeError, ValueError) as exc:
+            checks.append(_check("indicator:identity", False, "indicator identity check completes",
+                                 f"{type(exc).__name__}: {_clip(exc)}", "Indicator validation failed."))
+
 
         for name in optional_names:
             try:
@@ -1061,7 +1069,17 @@ def validate_run_database(
                 elif name == "integer_shares":
                     checks.append(_integer_shares_check(connection, max_samples))
                 elif name == "indicator_replay":
-                    checks.append(_indicator_check(connection, max_samples))
+                    if indicator_replay is None:
+                        checks.append(_check("validation:missing_recalculation", False,
+                                             "recalculation callback", "missing",
+                                             "Indicator replay requires an explicit recalculation callback."))
+                    else:
+                        replay_checks = _extra_check_entries((indicator_replay,), context)
+                        if not replay_checks:
+                            checks.append(_check("optional:indicator_replay", False,
+                                                 "replay check result", "empty",
+                                                 "Indicator replay returned no checks."))
+                        checks.extend(replay_checks)
             except (sqlite3.Error, TypeError, ValueError) as exc:
                 checks.append(
                     _check(

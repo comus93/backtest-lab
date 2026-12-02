@@ -716,6 +716,56 @@ def test_export_and_artifacts_from_fixture_run(tmp_path: Path) -> None:
     assert checks["run:share_semantics"]["status"] == "pass"
 
 
+def test_r02_documents_use_shared_builders_and_hash_final_verification(
+    tmp_path: Path, monkeypatch
+) -> None:
+    plan = _approved_plan(_fixture_db(tmp_path))
+    plan = dataclasses.replace(plan, cases=plan.cases[:3])
+    db_path = _write_fixture_run(tmp_path, plan, cases=3)
+    calls = []
+    for name in ("build_manifest", "build_verification"):
+        original = getattr(r02_pipeline.manifest_module, name)
+
+        def record(*args, _name=name, _original=original, **kwargs):
+            calls.append(_name)
+            return _original(*args, **kwargs)
+
+        monkeypatch.setattr(r02_pipeline.manifest_module, name, record)
+    result = r02_pipeline.write_r02_artifacts(
+        db_path, tmp_path / "research", run_id="20990101-0001",
+        plan=plan, expected_cases=3,
+    )
+    assert calls == ["build_verification", "build_manifest"]
+    stored = json.loads((tmp_path / "research" / "manifest.json").read_text())
+    assert json.loads(json.dumps(result["manifest"])) == stored
+    entry = next(item for item in stored["artifacts"] if item["path"] == "verification.json")
+    assert entry["sha256"] == r02_pipeline.native_pipeline._sha256_file(
+        tmp_path / "research" / "verification.json"
+    )
+
+
+def test_r02_shared_accounting_failure_blocks_document(tmp_path: Path) -> None:
+    plan = _approved_plan(_fixture_db(tmp_path))
+    plan = dataclasses.replace(plan, cases=plan.cases[:3])
+    db_path = _write_fixture_run(tmp_path, plan, cases=3)
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "UPDATE case_state SET nav=nav+100 WHERE case_pk="
+            "(SELECT MIN(case_pk) FROM cases) AND is_prestart=0"
+        )
+    result = r02_pipeline.write_r02_artifacts(
+        db_path, tmp_path / "research", run_id="20990101-0001",
+        plan=plan, expected_cases=3,
+    )
+    assert result["database"]["status"] == "fail"
+    assert any(
+        check["check_id"].startswith("accounting:") and check["status"] == "fail"
+        for check in result["verification"]["checks"]
+    )
+    assert result["verification"]["status"] == "fail"
+    assert result["manifest"]["status"] == "blocked"
+
+
 def test_decision_adapter_preserves_signal_timestamp() -> None:
     class _Strategy:
         symbol = "SPY"

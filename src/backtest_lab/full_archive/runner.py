@@ -661,7 +661,26 @@ def _export_stage(context: RunContext, hook: RunHook) -> None:
 
 
 def _validate_stage(context: RunContext, hook: RunHook) -> None:
-    payload = hook(context)
+    common = default_validate(context)
+    payload = common if hook is default_validate else hook(context)
+    if hook is not default_validate and isinstance(payload, Mapping):
+        payload = dict(payload)
+        checks = list(common.get("checks") or ()) + list(payload.get("checks") or ())
+        payload["checks"] = checks
+        payload["status"] = (
+            "pass" if common.get("status") == "pass"
+            and payload.get("status") == "pass"
+            and all(isinstance(check, Mapping) and check.get("status") in ("pass", "not_applicable") for check in checks)
+            else "fail"
+        )
+        payload["counts"] = {"checks": len(checks)}
+        payload["counts"].update({
+            status: sum(check.get("status") == status for check in checks if isinstance(check, Mapping))
+            for status in ("pass", "fail", "not_applicable")
+        })
+        payload["limitations"] = list(common.get("limitations") or ()) + list(
+            payload.get("limitations") or ()
+        )
     if not isinstance(payload, Mapping):
         raise RunVerificationError("validator hook must return a mapping")
     status = str(payload.get("status") or "fail")

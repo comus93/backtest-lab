@@ -48,9 +48,11 @@ import pandas as pd
 from backtest_lab.analysis import average_monthly_turnover, raw_ffn_stats, stat_value
 from backtest_lab.full_archive import export as export_module
 from backtest_lab.full_archive import market
+from backtest_lab.full_archive import manifest as manifest_module
 from backtest_lab.full_archive import native as native_module
 from backtest_lab.full_archive import native_pipeline
 from backtest_lab.full_archive import runner as runner_module
+from backtest_lab.full_archive import validation as validation_module
 from backtest_lab.full_archive.native import RunWriter
 from backtest_lab.full_archive.periods import build_analysis as build_period_analysis
 
@@ -164,7 +166,6 @@ PUBLISHED_ARTIFACTS = (*PUBLISHED_DOCUMENTS, *PUBLISHED_CSVS)
 
 
 _DAYS_PER_YEAR = 365.25
-_NUMERIC_TOLERANCE = 1e-6
 _MAX_MESSAGE_CHARS = 700
 
 
@@ -2906,7 +2907,7 @@ def execute_r02_run(
         export=lambda context: export_r02_research(
             context.db_path, context.research_dir
         ),
-        validate=lambda context: verify_r02_database(
+        validate=lambda context: _verify_r02_specific(
             context.db_path,
             expected_cases=len(plan.cases),
             expected_window=(plan.requested_start, plan.requested_end),
@@ -3092,19 +3093,14 @@ def _build_r02_documents(
         archive_before=archive_before,
         calendar_preservation=calendar_preservation,
     )
-    # _manifest_payload records the verification document hash; write the
-    # deterministic document first, then let the shared writer rewrite both
-    # atomically (verification is written before manifest).
-    native_pipeline._atomic_write_json(
-        research_dir / "verification.json", verification
-    )
+    # The shared writer creates and hashes verification.json.
     manifest = _manifest_payload(
         run_id=run_id,
         plan=plan,
         db_path=db_path,
         research_dir=research_dir,
         created_at_utc=created_at_utc,
-        verification_path=research_dir / "verification.json",
+        verification=verification,
         export_artifacts=export_result.get("artifacts") or {},
         export_limitations=export_result.get("limitations") or (),
         archive_preservation=verification.get("archive_preservation"),
@@ -3120,9 +3116,10 @@ def _build_r02_documents(
         manifest["integration"]["catalog_registration"] = (
             "required" if catalog_registration == "required" else "skipped"
         )
-    runner_module.write_research_documents(
+    written = runner_module.write_research_documents(
         research_dir, manifest=manifest, verification=verification
     )
+    manifest["artifacts"].append(dict(written["verification"]))
     return manifest, verification
 
 
@@ -3230,7 +3227,7 @@ def _duplicate_explicit_indexes(connection: sqlite3.Connection) -> list[dict[str
     return duplicates
 
 
-def verify_r02_database(
+def _verify_r02_specific(
     db_path: str | os.PathLike[str],
     *,
     expected_cases: int = EXPECTED_CASES,
@@ -3241,54 +3238,7 @@ def verify_r02_database(
     connection = _open_readonly(Path(db_path))
     checks: list[dict[str, Any]] = []
     try:
-        integrity = connection.execute("PRAGMA integrity_check").fetchone()
-        checks.append(
-            _check(
-                "db:integrity_check",
-                integrity is not None and integrity[0] == "ok",
-                "ok",
-                None if integrity is None else integrity[0],
-                "SQLite integrity_check",
-            )
-        )
-        fk_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
-        checks.append(
-            _check(
-                "db:foreign_key_check",
-                not fk_rows,
-                0,
-                len(fk_rows),
-                "PRAGMA foreign_key_check",
-            )
-        )
-        views = int(
-            connection.execute(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='view'"
-            ).fetchone()[0]
-        )
-        checks.append(
-            _check("db:zero_views", views == 0, 0, views, "schema has no views")
-        )
-        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
-        checks.append(
-            _check(
-                "db:user_version",
-                version == SCHEMA_VERSION,
-                SCHEMA_VERSION,
-                version,
-                "PRAGMA user_version",
-            )
-        )
         case_count = int(connection.execute("SELECT COUNT(*) FROM cases").fetchone()[0])
-        checks.append(
-            _check(
-                "run:case_count",
-                case_count == expected_cases,
-                expected_cases,
-                case_count,
-                "one row per planned Case",
-            )
-        )
         if expected_window is not None:
             bounds = connection.execute(
                 "SELECT MIN(start_date), MAX(end_date), "
@@ -3642,21 +3592,6 @@ def verify_r02_database(
                 "a case_state key); moved warm-up judgments are detected",
             )
         )
-        prestart = connection.execute(
-            "SELECT case_pk, SUM(is_prestart) FROM case_state GROUP BY case_pk"
-        ).fetchall()
-        prestart_bad = [
-            int(row[0]) for row in prestart if int(row[1] or 0) != 1
-        ]
-        checks.append(
-            _check(
-                "run:prestart_per_case",
-                not prestart_bad and len(prestart) == case_count,
-                "1 prestart per Case",
-                {"cases": len(prestart), "bad": prestart_bad[:5]},
-                "unique partial index and grouped count",
-            )
-        )
         columns = {
             str(row[1])
             for row in connection.execute("PRAGMA table_info(asset_holdings)")
@@ -3668,57 +3603,6 @@ def verify_r02_database(
                 "column absent",
                 "target_weight" if "target_weight" in columns else "absent",
                 "PRAGMA table_info(asset_holdings)",
-            )
-        )
-        zero_holdings = int(
-            connection.execute(
-                "SELECT COUNT(*) FROM asset_holdings WHERE quantity=0"
-            ).fetchone()[0]
-        )
-        checks.append(
-            _check(
-                "opt06:sparse_holdings",
-                zero_holdings == 0,
-                0,
-                zero_holdings,
-                "asset_holdings stores non-zero quantities only",
-            )
-        )
-        accounting = connection.execute(
-            "SELECT COUNT(*) FROM case_state s "
-            "LEFT JOIN (SELECT case_pk, timestamp, SUM(market_value) AS mv "
-            " FROM asset_holdings GROUP BY case_pk, timestamp) h "
-            " ON h.case_pk=s.case_pk AND h.timestamp=s.timestamp "
-            "WHERE ABS(s.nav - (s.cash + COALESCE(h.mv, 0))) > ?",
-            (_NUMERIC_TOLERANCE,),
-        ).fetchone()[0]
-        checks.append(
-            _check(
-                "accounting:nav_cash_holdings",
-                int(accounting) == 0,
-                0,
-                int(accounting),
-                "nav = cash + sum(market_value) per stored Case/timestamp",
-            )
-        )
-        exposure = connection.execute(
-            "SELECT COUNT(*) FROM case_state s "
-            "LEFT JOIN (SELECT h.case_pk, h.timestamp, "
-            " SUM(h.market_value) / NULLIF(s2.nav, 0) AS exposure "
-            " FROM asset_holdings h JOIN case_state s2 "
-            " ON s2.case_pk=h.case_pk AND s2.timestamp=h.timestamp "
-            " GROUP BY h.case_pk, h.timestamp) x "
-            " ON x.case_pk=s.case_pk AND x.timestamp=s.timestamp "
-            "WHERE ABS(s.actual_exposure - COALESCE(x.exposure, 0)) > ?",
-            (_NUMERIC_TOLERANCE,),
-        ).fetchone()[0]
-        checks.append(
-            _check(
-                "accounting:aggregate_exposure",
-                int(exposure) == 0,
-                0,
-                int(exposure),
-                "actual_exposure = sum(market_value)/nav per stored Case/timestamp",
             )
         )
         duplicate_indexes = _duplicate_explicit_indexes(connection)
@@ -3734,7 +3618,7 @@ def verify_r02_database(
     finally:
         connection.close()
 
-    failures = [check for check in checks if check["status"] != "pass"]
+    failures = [check for check in checks if check["status"] == "fail"]
     return {
         "status": "pass" if not failures else "fail",
         "checks": checks,
@@ -3743,14 +3627,45 @@ def verify_r02_database(
     }
 
 
-def _artifact_entry(path: Path, *, kind: str, rows: int | None = None) -> dict[str, Any]:
+def verify_r02_database(
+    db_path: str | os.PathLike[str],
+    *,
+    expected_cases: int = EXPECTED_CASES,
+    expected_window: tuple[str, str] | None = None,
+    expected_price_basis: str | None = None,
+    expected_share_semantics: str | None = None,
+) -> dict[str, Any]:
+    """Run the shared mandatory checks and r02-specific verification."""
+    common = validation_module.validate_run_database(
+        db_path, expected_cases=expected_cases
+    )
+    if any(
+        check["status"] == "fail"
+        and check["check_id"] in {"db:present", "db:open", "db:schema"}
+        for check in common["checks"]
+    ):
+        return {
+            **common,
+            "failures": [check for check in common["checks"] if check["status"] == "fail"],
+            "expected_cases": expected_cases,
+        }
+    specific = _verify_r02_specific(
+        db_path,
+        expected_cases=expected_cases,
+        expected_window=expected_window,
+        expected_price_basis=expected_price_basis,
+        expected_share_semantics=expected_share_semantics,
+    )
+    checks = [*common["checks"], *specific["checks"]]
+    failures = [check for check in checks if check["status"] == "fail"]
     return {
-        "kind": kind,
-        "path": path.name,
-        "bytes": path.stat().st_size,
-        "sha256": native_pipeline._sha256_file(path),
-        "rows": rows,
+        "status": "fail" if failures else "pass",
+        "checks": checks,
+        "failures": failures,
+        "expected_cases": expected_cases,
     }
+
+
 
 
 def _manifest_payload(
@@ -3760,13 +3675,13 @@ def _manifest_payload(
     db_path: Path,
     research_dir: Path,
     created_at_utc: str,
-    verification_path: Path,
+    verification: Mapping[str, Any],
     export_artifacts: Mapping[str, Any],
     export_limitations: Sequence[str],
     archive_preservation: Mapping[str, Any] | None = None,
     calendar_preservation: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    database_artifact = _artifact_entry(db_path, kind="run_database")
+    database_artifact = manifest_module.artifact_entry(db_path, kind="run_database")
     csv_artifacts = []
     period_outputs: dict[str, Any] = {}
     for name in PUBLISHED_CSVS:
@@ -3774,7 +3689,7 @@ def _manifest_payload(
         if not path.is_file():
             raise R02ExportError(f"missing Research Output: {path}")
         metadata = dict(export_artifacts.get(name) or {})
-        entry = _artifact_entry(
+        entry = manifest_module.artifact_entry(
             path,
             kind=name.removesuffix(".csv"),
             rows=metadata.get("rows"),
@@ -3796,29 +3711,7 @@ def _manifest_payload(
                 ),
             }
         csv_artifacts.append(entry)
-    verification_artifact = _artifact_entry(
-        verification_path, kind="verification_document"
-    )
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "contract_version": CONTRACT_VERSION,
-        "run_id": run_id,
-        "run_key": f"{STRATEGY_ID}/{REVISION}/{run_id}",
-        "strategy_id": STRATEGY_ID,
-        "revision": REVISION,
-        "profile": PROFILE,
-        "status": "staged",
-        "archived": False,
-        "published": False,
-        "official": False,
-        "integration": {
-            "catalog_registration": "pending",
-            "report_preview": "not_run",
-            "official_promotion": "withheld",
-        },
-        "builder": BUILDER,
-        "builder_version": BUILDER_VERSION,
-        "created_at_utc": created_at_utc,
+    payload = {
         "scope_marker": approved_scope_marker(plan),
         "execution": {
             "requested_start": plan.requested_start,
@@ -3886,7 +3779,6 @@ def _manifest_payload(
             "status": "not_checked",
             "reason": "no archive digest was supplied",
         }),
-        "artifacts": [database_artifact, *csv_artifacts, verification_artifact],
         "limitations": [
             "stock.db is read-only; no fallback or source mixing is performed.",
             (
@@ -3910,6 +3802,37 @@ def _manifest_payload(
             *[str(item) for item in export_limitations],
         ],
     }
+    return manifest_module.build_manifest(
+        run_id=run_id,
+        run_key=f"{STRATEGY_ID}/{REVISION}/{run_id}",
+        strategy_id=STRATEGY_ID,
+        revision=REVISION,
+        profile=PROFILE,
+        status="staged",
+        archived=False,
+        created_at_utc=created_at_utc,
+        schema_version=SCHEMA_VERSION,
+        contract_version=CONTRACT_VERSION,
+        execution=payload.pop("execution"),
+        inputs=payload.pop("inputs"),
+        cases=payload.pop("cases"),
+        analysis_rules=payload.pop("analysis_rules"),
+        limitations=payload.pop("limitations"),
+        artifacts=[database_artifact, *csv_artifacts],
+        verification=verification,
+        extra={
+            "published": False,
+            "official": False,
+            "integration": {
+                "catalog_registration": "pending",
+                "report_preview": "not_run",
+                "official_promotion": "withheld",
+            },
+            "builder": BUILDER,
+            "builder_version": BUILDER_VERSION,
+            **payload,
+        },
+    )
 
 
 def _verification_payload(
@@ -4181,25 +4104,29 @@ def _verification_payload(
             "plan had no open coverage/policy blocker when execution started",
         )
     )
-    failures = [check for check in checks if check["status"] != "pass"]
-    return {
-        "run_id": run_id,
-        "contract_version": CONTRACT_VERSION,
-        "scope_marker": marker,
-        "status": "pass" if not failures else "fail",
-        "checks": checks,
-        "failures": failures,
-        "coverage": plan.coverage.as_dict(),
-        "archive_preservation": archive_result,
-        "calendar_artifact": calendar_result,
-        "calendar_provenance": provenance,
-        "period_outputs": period_outputs,
-        "limitations": [
-            *export_result.get("limitations", ()),
-            "This verification does not compare against 0002 results; r02 has "
-            "no approved comparator Run.",
-        ],
-    }
+    verification = manifest_module.build_verification(
+        run_id=run_id,
+        run_key=f"{STRATEGY_ID}/{REVISION}/{run_id}",
+        status="fail" if db_result.get("status") == "fail" else None,
+        checks=checks,
+        extra={
+            "scope_marker": marker,
+            "coverage": plan.coverage.as_dict(),
+            "archive_preservation": archive_result,
+            "calendar_artifact": calendar_result,
+            "calendar_provenance": provenance,
+            "period_outputs": period_outputs,
+            "limitations": [
+                *export_result.get("limitations", ()),
+                "This verification does not compare against 0002 results; r02 has "
+                "no approved comparator Run.",
+            ],
+        },
+    )
+    verification["failures"] = [
+        check for check in verification["checks"] if check["status"] == "fail"
+    ]
+    return verification
 
 
 def write_r02_artifacts(
