@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -154,6 +155,57 @@ def _request(root: Path, run_id: str = "20990101-0001") -> runner.RunRequest:
     )
 
 
+@pytest.mark.parametrize(
+    "run_id",
+    ["../20990101-0001", r"..\20990101-0001", r"C:\outside\20990101-0001",
+     "/outside/20990101-0001", "", "２０９９０１０１-０００１"],
+)
+def test_requested_run_id_rejected_before_path_lookup(tmp_path: Path, run_id: str) -> None:
+    root = tmp_path / "runs"
+    with pytest.raises(runner.RunConflictError, match="YYYYMMDD-NNNN"):
+        runner.run_full(_request(root, run_id), _execution({}), register=False)
+    assert not root.exists()
+
+
+def test_requested_run_id_rejects_symlink_outside_root(tmp_path: Path) -> None:
+    root = tmp_path / "runs"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        (root / "20990101-0001").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlinks unavailable")
+    with pytest.raises(runner.RunConflictError, match="escapes"):
+        runner.run_full(_request(root), _execution({}), register=False)
+
+
+def test_legacy_blocked_manifest_recovery_fails_closed(tmp_path: Path) -> None:
+    root = tmp_path / "runs"
+    catalog = tmp_path / "catalog.sqlite"
+    catalog.mkdir()
+    with pytest.raises(runner.RunCatalogError):
+        runner.run_full(_request(root), _execution({}), catalog_path=catalog)
+    final = root / "20990101-0001"
+    manifest_path = final / "research" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["status"] = "blocked"
+    manifest["integration"] = {"catalog_registration": "failed"}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    marker_path = final / "staging.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["manifest"]["sha256"] = runner._sha256_file(manifest_path)
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    original = manifest_path.read_bytes()
+    stable = (final / "catalog-manifest.json").read_bytes()
+    with pytest.raises(runner.RunCatalogError):
+        runner.recover_registration(
+            final, catalog, strategy_id="simple_fixture", revision="r01"
+        )
+    assert manifest_path.read_bytes() == original
+    assert (final / "catalog-manifest.json").read_bytes() == stable
+
+
 def test_stage_resume_skips_completed_execution(tmp_path: Path) -> None:
     run_root = tmp_path / "runs"
     calls: dict[str, int] = {}
@@ -193,6 +245,55 @@ def test_stage_resume_skips_completed_execution(tmp_path: Path) -> None:
     marker = json.loads((staging / "staging.json").read_text(encoding="utf-8"))
     assert marker["stages"]["execute"]["status"] == "completed"
     assert marker["stages"]["export"]["status"] == "completed"
+
+
+@pytest.mark.parametrize("rerun", ["disabled_resume", "changed_database"])
+def test_reexecution_invalidates_old_validation(tmp_path: Path, rerun: str) -> None:
+    root = tmp_path / "runs"
+    calls = {}
+    execution = _execution(calls)
+    first = runner.run_full(_request(root), execution, finalize=False, register=False)
+    if rerun == "changed_database":
+        with closing(sqlite3.connect(first.database)) as connection:
+            with connection:
+                connection.execute("UPDATE case_state SET nav=nav+1 WHERE is_prestart=1")
+
+    def reject(context):
+        return {"status": "fail", "checks": [{"check_id": "fixture:reject", "status": "fail"}]}
+
+    with pytest.raises(runner.RunVerificationError, match="fixture:reject"):
+        runner.run_full(
+            _request(root), replace(execution, validate=reject),
+            finalize=False, register=False, resume=rerun != "disabled_resume",
+        )
+    assert calls["execute"] == 2
+    marker = runner.read_stage_state(first.staging_dir)
+    assert marker["stages"]["validate"]["verification_status"] == "fail"
+    assert "document" not in marker["stages"]
+    assert "manifest" not in marker
+    with pytest.raises(runner.RunConflictError, match="new run id"):
+        runner.run_full(_request(root), execution, finalize=False, register=False)
+    assert calls["execute"] == 2
+
+
+def test_reexecution_discards_downstream_evidence_on_failure(tmp_path: Path) -> None:
+    root = tmp_path / "runs"
+    execution = _execution({})
+    first = runner.run_full(_request(root), execution, finalize=False, register=False)
+
+    def fail(context):
+        raise RuntimeError("execution interrupted")
+
+    with pytest.raises(RuntimeError, match="interrupted"):
+        runner.run_full(
+            _request(root), replace(execution, run=fail),
+            finalize=False, register=False, resume=False,
+        )
+    marker = runner.read_stage_state(first.staging_dir)
+    assert set(marker["stages"]) == {"execute"}
+    assert not {"database", "manifest", "verification", "catalog"} & marker.keys()
+
+
 
 
 def test_custom_validator_cannot_bypass_accounting(tmp_path: Path) -> None:
@@ -300,7 +401,9 @@ def test_catalog_failure_retry_does_not_recompute_cases(tmp_path: Path) -> None:
     marker = json.loads((final / "staging.json").read_text(encoding="utf-8"))
     assert marker["status"] == "failed"
     manifest = json.loads((final / "research" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["status"] == "blocked"
+    assert manifest["status"] == "completed"
+    original_manifest = (final / "research" / "manifest.json").read_bytes()
+    assert original_manifest == (final / "catalog-manifest.json").read_bytes()
     evidence = json.loads((final / "catalog-registration.json").read_text(encoding="utf-8"))
     assert evidence["status"] == "failed"
 
@@ -318,16 +421,14 @@ def test_catalog_failure_retry_does_not_recompute_cases(tmp_path: Path) -> None:
     assert recovered.status == "completed"
     assert recovered.resumed is True
     assert calls["execute"] == 1
-    restored = json.loads((final / "research" / "manifest.json").read_text(encoding="utf-8"))
-    assert restored["status"] == "completed"
+    assert (final / "research" / "manifest.json").read_bytes() == original_manifest
     connection = sqlite3.connect(invalid_catalog)
     try:
         assert connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1
     finally:
         connection.close()
 
-    # A later resume reads the restored completed manifest, not the blocked
-    # failure evidence, and still never recomputes the strategy.
+    # Later resumes preserve the same completed manifest.
     stable = runner.run_full(
         _request(run_root),
         _execution(calls),
@@ -338,6 +439,45 @@ def test_catalog_failure_retry_does_not_recompute_cases(tmp_path: Path) -> None:
     assert stable.status == "completed"
     assert stable.resumed is True
     assert calls["execute"] == 1
+
+
+def test_recover_registration_refuses_modified_archive(tmp_path: Path) -> None:
+    root = tmp_path / "runs"
+    catalog = tmp_path / "catalog.sqlite"
+    catalog.mkdir()
+    with pytest.raises(runner.RunCatalogError):
+        runner.run_full(_request(root), _execution({}), catalog_path=catalog)
+    final = root / "20990101-0001"
+    manifest = final / "research" / "manifest.json"
+    manifest.write_bytes(manifest.read_bytes() + b" ")
+    modified = manifest.read_bytes()
+    with pytest.raises(runner.RunImmutabilityError):
+        runner.recover_registration(
+            final, catalog, strategy_id="simple_fixture", revision="r01"
+        )
+    assert manifest.read_bytes() == modified
+
+
+def test_recover_registration_preserves_manifest(tmp_path: Path) -> None:
+    from backtest_lab.full_archive import catalog as catalog_module
+
+    root = tmp_path / "runs"
+    catalog = tmp_path / "catalog.sqlite"
+    catalog.mkdir()
+    calls = {}
+    with pytest.raises(runner.RunCatalogError):
+        runner.run_full(_request(root), _execution(calls), catalog_path=catalog)
+    final = root / "20990101-0001"
+    manifest = final / "research" / "manifest.json"
+    original = manifest.read_bytes()
+    catalog.rmdir()
+    catalog_module.initialize_catalog(catalog)
+    runner.recover_registration(
+        final, catalog, strategy_id="simple_fixture", revision="r01"
+    )
+    assert manifest.read_bytes() == original
+    assert calls["execute"] == 1
+    assert runner.read_stage_state(final)["stages"]["register"]["status"] == "completed"
 
 
 def test_completed_archive_is_immutable(tmp_path: Path) -> None:

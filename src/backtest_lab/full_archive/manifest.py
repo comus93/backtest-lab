@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 from datetime import date, datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Mapping, Sequence
 
 __all__ = [
@@ -91,6 +91,33 @@ def _kind_for(path: Path) -> str:
     return "artifact"
 
 
+def _artifact_path(value: str | os.PathLike[str], *, allow_absolute: bool) -> Path:
+    raw = os.fspath(value)
+    path = Path(raw)
+    windows = PureWindowsPath(raw)
+    if (
+        ".." in path.parts
+        or ".." in windows.parts
+        or (os.name != "nt" and ("\\" in raw or windows.drive))
+        or (bool(windows.drive or windows.root) and not path.is_absolute())
+        or (
+            not allow_absolute
+            and (path.is_absolute() or windows.is_absolute() or windows.drive or windows.root)
+        )
+    ):
+        raise ManifestError(f"unsafe artifact path: {raw}")
+    return path
+
+
+def _inside_root(target: Path, root: Path) -> tuple[Path, Path]:
+    try:
+        resolved = target.resolve()
+        relative = resolved.relative_to(root.resolve())
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise ManifestError(f"artifact is outside the artifact root: {target}") from exc
+    return resolved, relative
+
+
 def artifact_entry(
     path: str | os.PathLike[str],
     root: str | os.PathLike[str] | None = None,
@@ -101,15 +128,11 @@ def artifact_entry(
 ) -> dict[str, Any]:
     """Describe one existing artifact with its relative path, bytes and hash."""
 
-    target = Path(path)
+    target = _artifact_path(path, allow_absolute=True)
+    base = Path(root) if root is not None else target.absolute().parent
+    target, relative = _inside_root(target, base)
     if not target.is_file():
         raise ManifestError(f"artifact does not exist: {target}")
-    target = target.resolve()
-    base = Path(root).resolve() if root is not None else target.parent
-    try:
-        relative = target.relative_to(base)
-    except ValueError as exc:
-        raise ManifestError(f"artifact is outside the artifact root: {target}") from exc
     if rows is None and target.suffix.lower() == ".csv":
         rows = _csv_rows(target)
     return {
@@ -142,7 +165,8 @@ def collect_artifacts(
     if names is not None:
         targets = []
         for name in names:
-            target = base / name
+            target = base / _artifact_path(name, allow_absolute=False)
+            _inside_root(target, base)
             if not target.is_file():
                 raise ManifestError(f"artifact does not exist: {target}")
             targets.append(target)
@@ -151,7 +175,8 @@ def collect_artifacts(
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
     for target in targets:
-        relative = target.resolve().relative_to(base.resolve()).as_posix()
+        _, relative_path = _inside_root(target, base)
+        relative = relative_path.as_posix()
         if relative in excluded or relative in seen:
             continue
         seen.add(relative)
@@ -171,21 +196,13 @@ def _normalize_artifact(
     raw_path = entry.get("path", path_value)
     if not raw_path:
         raise ManifestError("artifact entries require a path")
-    path = Path(str(raw_path))
-    if path.is_absolute():
-        if root is None:
-            raise ManifestError(
-                f"absolute artifact path requires artifacts_root: {path}"
-            )
-        try:
-            path = path.resolve().relative_to(root.resolve())
-        except ValueError as exc:
-            raise ManifestError(f"artifact is outside the artifact root: {path}") from exc
-        relative = path.as_posix()
-        target = root / path
+    path = _artifact_path(str(raw_path), allow_absolute=root is not None)
+    if root is not None:
+        target, relative_path = _inside_root(path if path.is_absolute() else root / path, root)
+        relative = relative_path.as_posix() if path.is_absolute() else path.as_posix()
     else:
         relative = path.as_posix()
-        target = root / path if root is not None else None
+        target = None
     normalized: dict[str, Any] = {
         str(key): copy.deepcopy(value)
         for key, value in entry.items()

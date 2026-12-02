@@ -1970,48 +1970,39 @@ def _metric_definition() -> dict[str, Any]:
     return definition
 
 
+_SOURCE_ROOT = Path(__file__).resolve().parents[1]
+_SOURCE_FILES = (
+    "full_archive/r02_pipeline.py",
+    "full_archive/native_pipeline.py",
+    "full_archive/native.py",
+    "full_archive/market.py",
+    "full_archive/periods.py",
+    "core.py",
+    "analysis/metrics.py",
+    "strategies/gold_trend_research/r02.py",
+    "strategies/gold_trend_research/concept_engine.py",
+    "strategies/gold_trend_research/indicator_methods.py",
+    "strategies/multi_asset_weekly_sma/line_break.py",
+    "strategies/multi_asset_weekly_sma/r01.py",
+)
+
+
 def _source_hashes() -> dict[str, Any]:
-    paths = [
-        Path(__file__).resolve(),
-        Path(native_pipeline.__file__).resolve(),
-        Path(market.__file__).resolve(),
-        Path(build_period_analysis.__code__.co_filename).resolve(),
-    ]
-    r02_path = (
-        Path(__file__).resolve().parents[1]
-        / "strategies"
-        / "gold_trend_research"
-        / "r02.py"
-    )
-    line_break_path = (
-        Path(__file__).resolve().parents[1]
-        / "strategies"
-        / "multi_asset_weekly_sma"
-        / "line_break.py"
-    )
-    indicator_methods_path = (
-        Path(__file__).resolve().parents[1]
-        / "strategies"
-        / "gold_trend_research"
-        / "indicator_methods.py"
-    )
+    """Hash required execution sources under unambiguous package-relative names."""
+    root = _SOURCE_ROOT.resolve()
     result: dict[str, Any] = {}
-    for path in paths:
-        result[path.name] = native_pipeline._sha256_file(path)
-    if r02_path.is_file():
-        result["r02.py"] = native_pipeline._sha256_file(r02_path)
-    else:
-        result["r02.py"] = "missing"
-    if line_break_path.is_file():
-        result["line_break.py"] = native_pipeline._sha256_file(line_break_path)
-    else:
-        result["line_break.py"] = "missing"
-    if indicator_methods_path.is_file():
-        result["indicator_methods.py"] = native_pipeline._sha256_file(
-            indicator_methods_path
-        )
-    else:
-        result["indicator_methods.py"] = "missing"
+    resolved_paths: set[Path] = set()
+    for name in _SOURCE_FILES:
+        try:
+            path = (root / name).resolve(strict=True)
+            path.relative_to(root)
+            if name in result or path in resolved_paths or not path.is_file():
+                raise ValueError("duplicate or non-file source")
+            digest = native_pipeline._sha256_file(path)
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise R02PipelineError(f"invalid required execution source {name}: {exc}") from exc
+        resolved_paths.add(path)
+        result[name] = digest
     return result
 
 

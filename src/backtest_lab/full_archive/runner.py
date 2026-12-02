@@ -701,6 +701,7 @@ def _validate_stage(context: RunContext, hook: RunHook) -> None:
             for item in payload.get("checks") or ()
             if isinstance(item, Mapping) and item.get("status") == "fail"
         ]
+        context.save_marker()
         raise RunVerificationError(
             "Run verification did not pass: " + ", ".join(failures[:10])
         )
@@ -770,6 +771,17 @@ def _stage_is_executed(context: RunContext) -> bool:
     )
 
 
+def _invalidate_stages(marker: dict[str, Any], start: str) -> None:
+    stages = marker.setdefault("stages", {})
+    for name in STAGE_ORDER[STAGE_ORDER.index(start):]:
+        stages.pop(name, None)
+    for key in ("database", "manifest", "verification", "catalog", "catalog_manifest"):
+        marker.pop(key, None)
+    marker["status"] = STATUS_BUILDING
+    marker["archived"] = False
+
+
+
 def _stage_is_exported(context: RunContext) -> bool:
     stage = _stage(context.marker, STAGE_EXPORT)
     if stage.get("status") != _STAGE_COMPLETED:
@@ -834,6 +846,11 @@ def run_full(
 
     if not execution.fingerprint:
         raise RunError("execution.fingerprint is required for stage resume")
+    if request.requested_run_id is not None and (
+        not request.requested_run_id.isascii()
+        or not native_pipeline.RUN_ID_PATTERN.fullmatch(request.requested_run_id)
+    ):
+        raise RunConflictError("run id must match YYYYMMDD-NNNN")
     run_root = request.run_root.resolve()
     run_root.mkdir(parents=True, exist_ok=True)
 
@@ -842,7 +859,13 @@ def run_full(
     existing_staging: Path | None = None
     existing_marker: dict[str, Any] | None = None
     if request.requested_run_id:
-        final_candidate = run_root / request.requested_run_id
+        candidates = [
+            run_root / request.requested_run_id,
+            *_staging_candidates(run_root, request.requested_run_id),
+        ]
+        final_candidate = candidates[0]
+        if any(candidate.resolve().parent != run_root for candidate in candidates):
+            raise RunConflictError("run path escapes the run root")
         if final_candidate.exists():
             result = _resume_completed(
                 request,
@@ -943,7 +966,12 @@ def run_full(
     resumed = bool(existing_staging is not None and existing_marker is not None)
 
     try:
+        failed_validation = _stage(marker, STAGE_VALIDATE)
+        if failed_validation.get("status") == _STAGE_FAILED and failed_validation.get("verification_status") == "fail":
+            raise RunConflictError("verification found an invalid result; use a new run id")
         if not (resume and _stage_is_executed(context)):
+            _invalidate_stages(marker, STAGE_EXECUTE)
+            context.save_marker()
             _reset_execute_artifacts(staging_dir)
             context.writer = native.RunWriter(context.db_path)
             _set_stage(marker, STAGE_EXECUTE, _STAGE_RUNNING)
@@ -973,6 +1001,7 @@ def run_full(
             context.save_marker()
 
         if not (resume and _stage_is_exported(context)):
+            _invalidate_stages(marker, STAGE_EXPORT)
             _set_stage(marker, STAGE_EXPORT, _STAGE_RUNNING)
             context.save_marker()
             _export_stage(context, export_hook)
@@ -985,6 +1014,10 @@ def run_full(
             _set_stage(marker, STAGE_VALIDATE, _STAGE_RUNNING)
             context.save_marker()
             _validate_stage(context, validate_hook)
+            if not _stage_is_executed(context):
+                _set_stage(marker, STAGE_VALIDATE, _STAGE_FAILED, verification_status="fail")
+                context.save_marker()
+                raise RunVerificationError("research.sqlite changed after execution; use a new run id")
             _set_stage(marker, STAGE_VALIDATE, _STAGE_COMPLETED)
             context.save_marker()
         else:
@@ -1003,6 +1036,11 @@ def run_full(
             context.save_marker()
         else:
             resumed = True
+        if not _stage_is_executed(context):
+            _set_stage(marker, STAGE_VALIDATE, _STAGE_FAILED, verification_status="fail")
+            context.save_marker()
+            raise RunVerificationError("research.sqlite changed after validation; use a new run id")
+
 
         if not finalize:
             marker["status"] = STATUS_STAGED
@@ -1126,22 +1164,6 @@ def _register_stage(
 ) -> dict[str, Any]:
     manifest_path = run_dir / "research" / "manifest.json"
     current_manifest = _read_json(manifest_path, label="archive manifest")
-    if (
-        str(current_manifest.get("status")) == STATUS_BLOCKED
-        and str(
-            (current_manifest.get("integration") or {}).get(
-                "catalog_registration"
-            )
-        )
-        == "failed"
-    ):
-        stable = run_dir / "catalog-manifest.json"
-        if not stable.is_file():
-            raise RunCatalogError(
-                "recovery needs the stable catalog-manifest.json snapshot"
-            )
-        shutil.copyfile(stable, manifest_path)
-        current_manifest = _read_json(manifest_path, label="restored manifest")
     target = (
         Path(catalog_path).resolve()
         if catalog_path is not None
@@ -1360,34 +1382,24 @@ def recover_registration(
 ) -> dict[str, Any]:
     """Re-register one blocked completed archive with the shared registrar.
 
-    The stable ``catalog-manifest.json`` content is restored, the optional
-    research validator must pass, and the shared Catalog registrar is called
-    idempotently.  Repeated calls are safe no-ops for the same registration.
+    The archive evidence is verified before the shared Catalog registrar is
+    called. Repeated calls are safe for the same registration.
     """
 
     final = Path(run_dir).resolve()
     research = final / "research"
     database = final / "research.sqlite"
     manifest_path = research / "manifest.json"
-    stable = final / "catalog-manifest.json"
+    marker = native_pipeline._read_marker(final) or {}
     if not database.is_file() or not manifest_path.is_file():
         raise RunCatalogError(f"archive is incomplete and cannot be recovered: {final}")
     current = _read_json(manifest_path, label="archive manifest")
-    integration = current.get("integration") or {}
-    if (
-        str(current.get("status")) == STATUS_BLOCKED
-        and str(integration.get("catalog_registration")) == "failed"
-    ):
-        if not stable.is_file():
-            raise RunCatalogError(
-                "recovery needs the stable catalog-manifest.json snapshot"
-            )
-        shutil.copyfile(stable, manifest_path)
-        current = _read_json(manifest_path, label="restored manifest")
-        integration = current.get("integration") or {}
+    integration = marker.get("integration") or {}
+    _verify_archive_evidence(final, marker)
     if (
         str(current.get("status")) != STATUS_COMPLETED
-        or str(integration.get("catalog_registration")) != "required"
+        or str(integration.get("catalog_registration")) not in {"required", "failed", "registered"}
+        or _stage(marker, STAGE_FINALIZE).get("status") != _STAGE_COMPLETED
     ):
         raise RunCatalogError(
             "archive is not a recoverable completed Run with a required "
@@ -1410,7 +1422,6 @@ def recover_registration(
         strategy_name=strategy_name,
         strategy_description=strategy_description,
     )
-    marker = native_pipeline._read_marker(final) or {}
     marker.setdefault("run_id", final.name)
     marker.setdefault("run_key", _run_key(request, final.name))
     effective_overrides = (
@@ -1455,22 +1466,7 @@ def _mark_archive_catalog_failed(
     """Mark an archived Run blocked when finalization/registration failed."""
 
     target = Path(run_dir)
-    blocked = dict(manifest)
-    blocked.update(
-        {
-            "status": STATUS_BLOCKED,
-            "archived": False,
-            "published": False,
-            "official": False,
-            "integration": {
-                **dict(manifest.get("integration") or {}),
-                "catalog_registration": "failed",
-                "error": f"{type(error).__name__}: {error}"[:700],
-            },
-        }
-    )
     manifest_path = target / "research" / "manifest.json"
-    _write_json(manifest_path, blocked)
     _write_json(
         target / "catalog-registration.json",
         {
@@ -1481,11 +1477,7 @@ def _mark_archive_catalog_failed(
                 "function": (
                     "backtest_lab.full_archive.runner.recover_registration"
                 ),
-                "stable_manifest": "catalog-manifest.json",
-                "instruction": (
-                    "restore catalog-manifest.json over research/manifest.json, "
-                    "then re-register with the standard Catalog registrar"
-                ),
+                "instruction": "verify the archive and retry Catalog registration",
             },
             "recorded_at_utc": _utc_now(),
         },
@@ -1494,7 +1486,7 @@ def _mark_archive_catalog_failed(
     marker.update(
         {
             "status": STATUS_FAILED,
-            "archived": False,
+            "archived": target.name == str(marker.get("run_id")),
             "catalog": {
                 "status": "failed",
                 "error": f"{type(error).__name__}: {error}"[:700],
@@ -1503,10 +1495,6 @@ def _mark_archive_catalog_failed(
                 **dict(marker.get("integration") or {}),
                 "catalog_registration": "failed",
                 "error": f"{type(error).__name__}: {error}"[:700],
-            },
-            "manifest": {
-                "path": "research/manifest.json",
-                "sha256": _sha256_file(manifest_path),
             },
         }
     )

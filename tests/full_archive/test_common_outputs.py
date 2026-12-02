@@ -577,3 +577,80 @@ def test_manifest_verification_and_document_writer(
         checks=[{"check_id": "x", "status": "fail", "expected": 1, "actual": 0}],
     )
     assert forced["status"] == "fail"
+
+
+def _artifact_manifest(artifact: dict, root: Path | None = None) -> dict:
+    return build_manifest(
+        run_id="fixture",
+        run_key="fixture/r01/fixture",
+        strategy_id="fixture",
+        revision="r01",
+        artifacts=[artifact],
+        artifacts_root=root,
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["../outside.txt", "nested/../../outside.txt", r"..\outside.txt",
+     r"C:\outside.txt", "C:outside.txt", r"\\server\share\outside.txt"],
+)
+@pytest.mark.parametrize("with_root", [False, True])
+def test_manifest_rejects_unsafe_artifact_paths(
+    tmp_path: Path, name: str, with_root: bool
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (tmp_path / "outside.txt").write_text("outside", encoding="utf-8")
+    with pytest.raises(ManifestError):
+        _artifact_manifest({"path": name, "sha256": "provided"}, root if with_root else None)
+    with pytest.raises(ManifestError):
+        collect_artifacts(root, names=[name])
+
+
+def test_manifest_accepts_contained_artifacts_and_rejects_absolute_escape(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "root"
+    nested = root / "nested"
+    nested.mkdir(parents=True)
+    artifact = nested / "output.txt"
+    artifact.write_text("inside", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside", encoding="utf-8")
+
+    for name in ("nested/output.txt", str(artifact)):
+        entry = _artifact_manifest({"path": name}, root)["artifacts"][0]
+        assert entry["path"] == "nested/output.txt"
+        assert entry["sha256"] == _sha(artifact)
+    assert _artifact_manifest({"path": "nested/output.txt", "sha256": "provided"})[
+        "artifacts"
+    ][0]["path"] == "nested/output.txt"
+    assert collect_artifacts(root, names=["nested/output.txt"])[0]["path"] == "nested/output.txt"
+    for artifact_root in (None, root):
+        with pytest.raises(ManifestError):
+            _artifact_manifest({"path": str(outside), "sha256": "provided"}, artifact_root)
+    with pytest.raises(ManifestError):
+        collect_artifacts(root, names=[str(artifact)])
+
+
+def test_artifact_symlinks_cannot_escape_root(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside", encoding="utf-8")
+    link = root / "link.txt"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ManifestError):
+        _artifact_manifest({"path": "link.txt", "sha256": "provided"}, root)
+    with pytest.raises(ManifestError):
+        artifact_entry(link, root)
+    with pytest.raises(ManifestError):
+        artifact_entry(link)
+    with pytest.raises(ManifestError):
+        collect_artifacts(root, names=["link.txt"])
+    with pytest.raises(ManifestError):
+        collect_artifacts(root)

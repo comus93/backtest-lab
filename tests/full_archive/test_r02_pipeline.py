@@ -983,6 +983,82 @@ def test_stage_resume_after_lost_export_never_recomputes_cases(
     assert marker["stages"]["export"]["status"] == "completed"
 
 
+@pytest.mark.parametrize(
+    "changed_source",
+    ["core.py", "strategies/gold_trend_research/concept_engine.py"],
+)
+def test_resume_rejects_changed_execution_source_with_reproducible_evidence(
+    tmp_path: Path, monkeypatch, changed_source: str
+) -> None:
+    import hashlib
+    import shutil
+
+    source_root = tmp_path / "sources"
+    for name in r02_pipeline._SOURCE_FILES:
+        target = source_root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(r02_pipeline._SOURCE_ROOT / name, target)
+    monkeypatch.setattr(r02_pipeline, "_SOURCE_ROOT", source_root)
+
+    plan = _approved_plan(_fixture_db(tmp_path))
+    baseline = _baseline_archive(tmp_path / "baseline")
+    plan = dataclasses.replace(plan, cases=plan.cases[:3], baseline_run_dir=str(baseline))
+    run_root = tmp_path / "runs"
+    kwargs = dict(
+        run_root=run_root,
+        requested_run_id="20990103-0002",
+        finalize=False,
+        execution_approved=True,
+    )
+    result = r02_pipeline.execute_r02_run(plan, **kwargs)
+    with sqlite3.connect(result.database) as connection:
+        metadata = {
+            key: json.loads(value)
+            for key, value in connection.execute(
+                "SELECT key, value_json FROM run_metadata "
+                "WHERE key IN ('code_files_sha256', 'input_fingerprint')"
+            )
+        }
+    hashes = metadata["code_files_sha256"]
+    assert set(hashes) == set(r02_pipeline._SOURCE_FILES)
+    assert all(
+        digest == hashlib.sha256((source_root / name).read_bytes()).hexdigest()
+        for name, digest in hashes.items()
+    )
+    snapshot = r02_pipeline.read_r02_market(plan)
+    assert metadata["input_fingerprint"] == r02_pipeline._input_fingerprint(
+        plan, snapshot, hashes
+    )
+    source = source_root / changed_source
+    source.write_bytes(source.read_bytes() + b"\n# changed execution source\n")
+    changed_hashes = r02_pipeline._source_hashes()
+    assert changed_hashes[changed_source] != hashes[changed_source]
+    assert r02_pipeline._input_fingerprint(plan, snapshot, changed_hashes) != (
+        metadata["input_fingerprint"]
+    )
+    from backtest_lab.full_archive.runner import RunConflictError
+
+    with pytest.raises(RunConflictError):
+        r02_pipeline.execute_r02_run(plan, **kwargs)
+    assert (baseline / "research.sqlite").read_bytes() == b"baseline-database"
+
+
+def test_source_hashes_fail_closed_for_missing_and_colliding_paths(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(r02_pipeline, "_SOURCE_ROOT", tmp_path)
+    monkeypatch.setattr(r02_pipeline, "_SOURCE_FILES", ("missing.py",))
+    with pytest.raises(r02_pipeline.R02PipelineError, match="missing.py"):
+        r02_pipeline._source_hashes()
+
+    (tmp_path / "source.py").write_text("source", encoding="utf-8")
+    monkeypatch.setattr(
+        r02_pipeline, "_SOURCE_FILES", ("source.py", "./source.py")
+    )
+    with pytest.raises(r02_pipeline.R02PipelineError, match="duplicate"):
+        r02_pipeline._source_hashes()
+
+
 def test_baseline_reuse_reports_no_historical_values() -> None:
     report = r02_pipeline.baseline_reuse_report()
     assert report["framework_run_key"] == "gold_trend_research/r01/20261201-0002"
@@ -1343,12 +1419,11 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
     final = run_root / "20990102-0003"
     assert final.is_dir()
     assert catalog_path.is_dir()
-    manifest = json.loads(
-        (final / "research" / "manifest.json").read_text(encoding="utf-8")
-    )
-    assert manifest["status"] == "blocked"
-    assert manifest["archived"] is False
-    assert manifest["integration"]["catalog_registration"] == "failed"
+    manifest_bytes = (final / "research" / "manifest.json").read_bytes()
+    manifest = json.loads(manifest_bytes)
+    assert manifest["status"] == "completed"
+    assert manifest["archived"] is True
+    assert manifest["integration"]["catalog_registration"] == "required"
     evidence = json.loads(
         (final / "catalog-registration.json").read_text(encoding="utf-8")
     )
@@ -1358,6 +1433,8 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
         (final / "staging.json").read_text(encoding="utf-8")
     )
     assert marker["status"] == "failed"
+    assert marker["archived"] is True
+    assert marker["integration"]["catalog_registration"] == "failed"
 
     catalog_path.rmdir()
     _registered_catalog(catalog_path)
@@ -1373,6 +1450,7 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
     assert restored["status"] == "completed"
     assert restored["archived"] is True
     assert restored["integration"]["catalog_registration"] == "required"
+    assert (final / "research" / "manifest.json").read_bytes() == manifest_bytes
     assert (final / "catalog-manifest.json").read_bytes() == (
         final / "research" / "manifest.json"
     ).read_bytes()
@@ -1428,8 +1506,15 @@ def test_rename_failure_leaves_no_catalog_entry(
     manifest = json.loads(
         (staging / "research" / "manifest.json").read_text(encoding="utf-8")
     )
-    assert manifest["status"] == "blocked"
-    assert manifest["integration"]["catalog_registration"] == "failed"
+    # The manifest describes the verified finalization candidate; the
+    # lifecycle marker records that the rename did not actually complete.
+    assert manifest["status"] == "completed"
+    assert manifest["archived"] is True
+    assert manifest["integration"]["catalog_registration"] == "required"
+    marker = json.loads((staging / "staging.json").read_text(encoding="utf-8"))
+    assert marker["status"] == "failed"
+    assert marker["archived"] is False
+    assert marker["integration"]["catalog_registration"] == "failed"
     evidence = json.loads(
         (staging / "catalog-registration.json").read_text(encoding="utf-8")
     )
@@ -1676,10 +1761,15 @@ def test_catalog_precommit_verification_rolls_back(
     final = run_root / "20990105-0002"
     assert final.is_dir()
     assert _catalog_run_count(catalog_path) == 0  # rolled back before COMMIT
-    manifest = json.loads(
-        (final / "research" / "manifest.json").read_text(encoding="utf-8")
-    )
-    assert manifest["status"] == "blocked"
+    manifest_bytes = (final / "research" / "manifest.json").read_bytes()
+    manifest = json.loads(manifest_bytes)
+    assert manifest["status"] == "completed"
+    assert manifest["archived"] is True
+    assert manifest["integration"]["catalog_registration"] == "required"
+    marker = json.loads((final / "staging.json").read_text(encoding="utf-8"))
+    assert marker["status"] == "failed"
+    assert marker["archived"] is True
+    assert marker["integration"]["catalog_registration"] == "failed"
     evidence = json.loads(
         (final / "catalog-registration.json").read_text(encoding="utf-8")
     )
@@ -1695,6 +1785,7 @@ def test_catalog_precommit_verification_rolls_back(
         (final / "research" / "manifest.json").read_text(encoding="utf-8")
     )
     assert restored["status"] == "completed"
+    assert (final / "research" / "manifest.json").read_bytes() == manifest_bytes
 
 
 def test_pyramid_warmup_decision_keeps_actual_signal_timestamp(
