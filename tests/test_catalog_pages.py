@@ -332,3 +332,12 @@ def test_run_id_is_visible_sortable_and_single_dashboard_entry(tmp_path):
     assert 'a.textContent="Open"' not in html
     assert 'add(tr,"run-id",r.report?"":r.run_id)' in html
     assert published_records(html)['runs'][0]['report']=='research/archive/s/r01/20261201-0002/'
+
+
+def test_strategy_revision_has_independent_sortable_column(tmp_path):
+    html=render_catalog(make_asset_catalog(['SPY'],kinds=1),tmp_path,base='')
+    assert 'data-sort="strategy_revision">Strategy ID - Revision</button>' in html
+    assert html.index('data-sort="run_name"') < html.index('data-sort="strategy_revision"') < html.index('data-sort="run_id"')
+    assert 'add(tr,"strategy-revision",strategyRevision(r))' in html
+    assert 'sub(name,r.strategy_id+"-"+r.revision)' not in html
+    assert 'td.colSpan=11' in html

@@ -30,7 +30,7 @@ The research SQLite on MCSVR remains independent of Pages.
   one entry URL, `research/archive/<strategy_id>/<revision>/<run_id>/`.
   The Run entry `index.html` may itself contain charts, or link to multiple
   internal HTML files according to the research design (asset, parameter,
-  portfolio, etc.). The main Index exposes the Run ID in its own sortable column near Run Name; the ID itself is the sole Dashboard link for published or partially published Runs. Unpublished IDs are plain text.
+  portfolio, etc.). The main Index displays a separate sortable Strategy ID - Revision column (`strategy_id-rNN`) between Run Name and Run ID. The main Index exposes the Run ID in its own sortable column near Run Name; the ID itself is the sole Dashboard link for published or partially published Runs. Unpublished IDs are plain text.
 - The approved Run package must contain `index.html` and
   `report_manifest.json` (version 1, exact `run_key`, `pages` list of
   relative HTML `path` and approved `case_ids`). Example:
