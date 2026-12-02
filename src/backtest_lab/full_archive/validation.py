@@ -27,7 +27,6 @@ returns either one check mapping or a sequence of check mappings.
 
 from __future__ import annotations
 
-import hashlib
 import inspect
 import json
 import math
@@ -35,6 +34,12 @@ import os
 import sqlite3
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
+
+from backtest_lab.strategies.gold_trend_research.indicator_methods import (
+    IndicatorMethodError,
+    series_fingerprint,
+)
+
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -767,16 +772,21 @@ def _indicator_check(connection: sqlite3.Connection, max_samples: int) -> dict[s
         except json.JSONDecodeError:
             samples.add(scope, "valid parameters JSON", row[3])
             continue
-        dimensions = {
-            "input_hash": str(row[4]), "price_basis": str(row[2]).split()[0],
-            "parameters": parameters, "algorithm_version": str(row[8]),
-            "warmup_start": str(row[5]), "calculation_start": str(row[6]),
-            "calculation_end": str(row[7]), "indicator_name": str(row[9]),
-            "asset_id": str(row[10]),
-        }
-        encoded = json.dumps(dimensions, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=False, allow_nan=False).encode("utf-8")
-        expected = hashlib.sha256(encoded).hexdigest()
+        try:
+            expected = series_fingerprint(
+                input_hash=str(row[4]),
+                price_basis=str(row[2]),
+                parameters=parameters,
+                algorithm_version=str(row[8]),
+                warmup_start=str(row[5]),
+                calculation_start=str(row[6]),
+                calculation_end=str(row[7]),
+                indicator_name=str(row[9]),
+                asset_id=str(row[10]),
+            )
+        except (IndicatorMethodError, TypeError, ValueError) as exc:
+            samples.add(scope, "valid indicator identity", str(exc))
+            continue
         if str(row[1]) != expected:
             samples.add(scope, expected, row[1], "indicator fingerprint")
     missing_links = connection.execute(

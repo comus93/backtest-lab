@@ -429,6 +429,29 @@ def test_indicator_identity_is_default_and_replay_requires_callback(database):
                            for check in result["checks"])
 
 
+def test_indicator_identity_uses_canonical_normalization(database):
+    fingerprint = series_fingerprint(
+        indicator_name="SMA", asset_id="GLD", input_hash="a" * 64,
+        price_basis="close", parameters={}, algorithm_version="v1",
+        warmup_start="2020-01-01", calculation_start="2020-01-02",
+        calculation_end="2020-12-31",
+    )
+    with sqlite3.connect(database) as connection:
+        for ddl in INDICATOR_SERIES_TABLE_SQL:
+            connection.execute(ddl)
+        connection.execute("UPDATE assets SET price_basis=? WHERE asset_pk=1",
+                           (" close reference price ",))
+        connection.execute(
+            "INSERT INTO indicator_series VALUES(1,?,1,?,'{}',?,"
+            "'2020-01-01','2020-01-02','2020-12-31',?)",
+            (fingerprint, " SMA ", "a" * 64, " v1 "),
+        )
+        connection.execute("INSERT INTO case_indicator_series VALUES(1,1)")
+    result = validate_run_database(database)
+    assert any(check["check_id"] == "indicator:identity" and check["status"] == "pass"
+               for check in result["checks"])
+
+
 def test_validation_extra_strategy_checks_receive_context(database: Path) -> None:
     seen: dict[str, object] = {}
 
