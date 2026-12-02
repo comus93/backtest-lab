@@ -1331,7 +1331,13 @@ def test_candles_disabled_without_recorded_ohlc(tmp_path):
     assert [value for value, _label in price_view.options] == ["line"]
     assert not price_view.js_property_callbacks.get("change:value")
     note = next(layout.select({"name": "optimized-price-note"}))
+    assert note.text == (
+        "<p>OHLC is not recorded for this asset, so candles are disabled; "
+        "no synthetic OHLC is drawn.</p>"
+    )
     assert "synthetic OHLC" in note.text
+    assert "recorded asset price basis" not in note.text
+    assert "Fills are drawn at their recorded fill price" not in note.text
     assert not any(
         str(renderer.name or "").startswith("price-ohlc:")
         for renderer in layout.select({"type": GlyphRenderer})
@@ -1517,15 +1523,27 @@ def test_render_pages_writes_three_standalone_pages(research_inputs, tmp_path):
             in head
         )
         assert (
-            "flex: 1 1 calc(46% - 8px); min-width: 240px; max-width: 46%;"
+            "flex: 1 1 calc(56% - 8px); min-width: 240px; max-width: 56%;"
             in head
+        )
+        assert ".opt-period-cell { flex: 0 0 auto; }" in head
+        assert (
+            ".opt-legend-row { flex-wrap: nowrap; gap: 8px; "
+            "align-items: center; }" in head
         )
         assert (
-            "flex: 0 1 calc(10% - 8px); min-width: 90px; max-width: 10%;"
-            in head
+            ".opt-price-controls { flex-wrap: nowrap; gap: 10px; "
+            "align-items: center; }" in head
         )
         assert "flex: 1 1 calc(50% - 3px);" in head
-        assert "order: 2" in head and "order: 3" in head
+        assert "order: 2" in head
+        assert "optimized-relative-legend" in html
+        # Routine recorded-basis/fill text is gone; real warnings remain.
+        assert "recorded input OHLC" not in html
+        assert "Close line and candle share the same rows" not in html
+        assert "recorded asset price basis" not in html
+        assert "Fills are drawn at their recorded fill price" not in html
+        assert "never projected onto this pane" not in html
         # The effective document path must not rely on a Bokeh Div (sanitised)
         # or the obsolete .bk-root selector.  Scope the check to the injected
         # style block because the inline Bokeh bundle is also in the head.
@@ -2648,12 +2666,12 @@ def _exposure_legend(layout):
     assert len(exposure.legend) == 1
     assert exposure.legend[0] in legends
     assert exposure.legend[0].name == "optimized-exposure-legend"
-    # Performance and MDD carry their own per-strategy legends; the exposure
-    # legend must not be conflated with either of them.
+    # Performance, MDD and Relative carry their own per-strategy legends; the
+    # exposure legend must not be conflated with any of them.
     names = {legend.name for legend in legends}
     assert names == {
         "optimized-exposure-legend", "optimized-performance-legend",
-        "optimized-mdd-legend",
+        "optimized-mdd-legend", "optimized-relative-legend",
     }
     return exposure, exposure.legend[0]
 
@@ -2671,31 +2689,46 @@ def test_control_header_scopes_responsive_layout_to_models(research_inputs):
         "optimized-strategy-select",
         "optimized-compare-select",
         "optimized-case-description",
-        "optimized-reset-view",
     ]
-    strategy, compare, description, reset = controls.children
+    strategy, compare, description = controls.children
     assert isinstance(strategy, Select)
     assert isinstance(compare, Select)
     assert isinstance(description, Div)
-    assert isinstance(reset, Button)
     assert controls.align == "center"
     assert controls.spacing == 8
     assert strategy.css_classes == ["opt-strategy-cell"]
     assert compare.css_classes == ["opt-compare-cell"]
     assert description.css_classes == ["opt-description-cell"]
+
+    legend_row = next(layout.select({"name": "optimized-legend-row"}))
+    assert isinstance(legend_row, Row)
+    assert legend_row.css_classes == ["opt-legend-row"]
+    assert legend_row.align == "center"
+    assert legend_row.spacing == 8
+    assert [child.name for child in legend_row.children] == [
+        "optimized-legend",
+        "optimized-reset-view",
+    ]
+    legend_div, reset = legend_row.children
+    assert isinstance(legend_div, Div)
+    assert isinstance(reset, Button)
+    assert legend_div.css_classes == ["opt-legend-cell"]
     assert reset.css_classes == ["opt-period-cell"]
 
     # The page-level _STYLE block lives in <head> and is not visible inside the
     # Bokeh shadow roots, so the header contract must be model-scoped.
-    header_css = _scoped_css(controls, strategy, compare, description, reset)
+    header_css = _scoped_css(
+        controls, strategy, compare, description, legend_row, legend_div, reset
+    )
     assert header_css
     # Each responsive cell owns its scoped sheet; a row-only fallback would not
     # size Bokeh's shadow-rooted Select/Button hosts.
     assert "22%" in _scoped_css(strategy)
     assert "22%" in _scoped_css(compare)
-    assert re.search(
-        r"flex\s*:\s*0\s+1\s+calc\(10% - 8px\)", _scoped_css(reset)
-    )
+    reset_rules = _css_rule_bodies(_scoped_css(reset), ":host")
+    assert reset_rules
+    assert _css_declarations(reset_rules[0])["flex"] == "0 0 auto"
+
     row_css = _scoped_css(controls)
     row_rules = (
         _css_rule_bodies(row_css, ".opt-control-row")
@@ -2704,6 +2737,12 @@ def test_control_header_scopes_responsive_layout_to_models(research_inputs):
     assert any("flex-wrap" in rule and "wrap" in rule for rule in row_rules)
     row_media = row_css.find("@media (max-width: 720px)")
     assert row_media >= 0 and "gap" in row_css[row_media:]
+
+    legend_css = _scoped_css(legend_row)
+    legend_rules = _css_rule_bodies(legend_css, ":host")
+    assert legend_rules and "nowrap" in legend_rules[0]
+    legend_media = legend_css.find("@media (max-width: 720px)")
+    assert legend_media >= 0 and "gap: 6px" in legend_css[legend_media:]
 
     def _model_rules(model, selector):
         css = _scoped_css(model)
@@ -2721,38 +2760,39 @@ def test_control_header_scopes_responsive_layout_to_models(research_inputs):
         _css_rule_bodies(header_css, ".opt-description-cell")
         or _model_rules(description, ":host")
     )
-    period_rules = (
-        _css_rule_bodies(header_css, ".opt-period-cell")
-        or _model_rules(reset, ":host")
-    )
-    assert strategy_rules and compare_rules and description_rules and period_rules
+    assert strategy_rules and compare_rules and description_rules and reset_rules
 
     strategy_flex = _flex_parts(strategy_rules[0])
     compare_flex = _flex_parts(compare_rules[0])
     description_flex = _flex_parts(description_rules[0])
-    period_flex = _flex_parts(period_rules[0])
+    period_flex = _flex_parts(reset_rules[0])
     assert strategy_flex and compare_flex and description_flex and period_flex
     strategy_grow, _, strategy_basis = strategy_flex
     compare_grow, _, compare_basis = compare_flex
     description_grow, _, description_basis = description_flex
-    period_grow, _, period_basis = period_flex
-    assert strategy_grow == 1 and compare_grow == 1 and period_grow == 0
+    assert strategy_grow == 1 and compare_grow == 1
     assert _css_length(strategy_basis, 1000.0) == pytest.approx(212.0)
     assert _css_length(compare_basis, 1000.0) == pytest.approx(212.0)
-    assert _css_length(description_basis, 1000.0) == pytest.approx(452.0)
-    assert _css_length(period_basis, 1000.0) == pytest.approx(92.0)
+    assert _css_length(description_basis, 1000.0) == pytest.approx(552.0)
     assert description_grow >= 1
     # Each basis accounts for the 8px gutter before flex growth.
     assert (
         _css_length(strategy_basis, 1000.0)
         + _css_length(compare_basis, 1000.0)
         + _css_length(description_basis, 1000.0)
-        + _css_length(period_basis, 1000.0)
-    ) == pytest.approx(968.0)
+    ) == pytest.approx(976.0)
+    # The button no longer claims a percentage of the upper control row; it
+    # keeps its intrinsic width at the right edge of the legend row.
+    assert period_flex == (0.0, 0.0, "auto")
     assert reset.width is not None and reset.width <= 140
+    legend_flex = _flex_parts(
+        _css_rule_bodies(_scoped_css(legend_div), ":host")[0]
+    )
+    assert legend_flex == (1.0, 1.0, "auto")
 
     # Mobile: the two selectors stay side-by-side on one line; the description
-    # and Full period button each take a full-width line after them.
+    # takes the next full-width line. The Full period button keeps its fixed
+    # width inside the legend row instead of stretching.
     for model in (strategy, compare):
         model_css = _scoped_css(model)
         media_index = model_css.find("@media (max-width: 720px)")
@@ -2760,15 +2800,15 @@ def test_control_header_scopes_responsive_layout_to_models(research_inputs):
         mobile_rules = _css_rule_bodies(model_css[media_index:], ":host")
         assert mobile_rules
         assert any("50%" in rule for rule in mobile_rules)
-    for model, order in ((description, "order: 2"), (reset, "order: 3")):
-        model_css = _scoped_css(model)
-        media_index = model_css.find("@media (max-width: 720px)")
-        assert media_index >= 0
-        mobile_rules = _css_rule_bodies(model_css[media_index:], ":host")
-        assert mobile_rules
-        assert any(
-            "100%" in rule and order in rule for rule in mobile_rules
-        )
+    description_css = _scoped_css(description)
+    media_index = description_css.find("@media (max-width: 720px)")
+    assert media_index >= 0
+    mobile_rules = _css_rule_bodies(description_css[media_index:], ":host")
+    assert mobile_rules
+    assert any("100%" in rule and "order: 2" in rule for rule in mobile_rules)
+    reset_css = _scoped_css(reset)
+    assert "@media (max-width: 720px)" not in reset_css
+    assert "100%" not in reset_css
 
 
 def test_exposure_legend_reuses_every_plotted_actual_and_target_renderer(
@@ -3282,7 +3322,6 @@ def test_primary_and_compare_selects_share_unique_options_and_default_none(
         "optimized-strategy-select",
         "optimized-compare-select",
         "optimized-case-description",
-        "optimized-reset-view",
     ]
 
 
@@ -3695,3 +3734,468 @@ def test_private_and_excluded_cases_never_appear_in_any_page_payload(
         assert not any(token in text for text in payload), token
     assert data.excluded
     assert tokens <= set(data.excluded)
+
+
+# ---------------------------------------------------------------------------
+# Approved 2026-12-02 detail UI layout changes (static Bokeh/JS models)
+# ---------------------------------------------------------------------------
+
+
+def test_full_period_joins_actual_fills_legend_row_at_right_edge(research_inputs):
+    from bokeh.models import Button, Div, Row
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    layout = _build_page(data)
+
+    # The upper control row no longer owns Full period; it is now exactly the
+    # two selectors and the shared description.
+    controls = next(layout.select({"name": "optimized-control-row"}))
+    assert isinstance(controls, Row)
+    assert [child.name for child in controls.children] == [
+        "optimized-strategy-select",
+        "optimized-compare-select",
+        "optimized-case-description",
+    ]
+    assert not any(
+        child.name == "optimized-reset-view" for child in controls.children
+    )
+
+    legend_row = next(layout.select({"name": "optimized-legend-row"}))
+    assert isinstance(legend_row, Row)
+    assert legend_row.css_classes == ["opt-legend-row"]
+    assert legend_row.align == "center"
+    assert legend_row.spacing == 8
+    assert [child.name for child in legend_row.children] == [
+        "optimized-legend",
+        "optimized-reset-view",
+    ]
+    legend, reset = legend_row.children
+    assert isinstance(legend, Div)
+    assert isinstance(reset, Button)
+    assert reset.label == "Full period"
+    assert reset.css_classes == ["opt-period-cell"]
+    assert legend.css_classes == ["opt-legend-cell"]
+    assert reset.width is not None and reset.width <= 140
+
+    # The legend cell absorbs slack so the fixed-width button stays last at
+    # the right edge; the row itself never wraps on desktop.
+    legend_flex = _flex_parts(
+        _css_rule_bodies(_scoped_css(legend), ":host")[0]
+    )
+    reset_flex = _flex_parts(
+        _css_rule_bodies(_scoped_css(reset), ":host")[0]
+    )
+    assert legend_flex == (1.0, 1.0, "auto")
+    assert reset_flex == (0.0, 0.0, "auto")
+    legend_row_css = _scoped_css(legend_row)
+    assert "nowrap" in _css_rule_bodies(legend_row_css, ":host")[0]
+    media_index = legend_row_css.find("@media (max-width: 720px)")
+    assert media_index >= 0 and "gap: 6px" in legend_row_css[media_index:]
+
+    # Actual Fills placement: after the controls and immediately before the
+    # price chart, with exactly one legend row and one reset button.
+    root = next(layout.select({"name": "optimized-report-page"}))
+    names = [str(getattr(child, "name", "") or "") for child in root.children]
+    assert names.index("optimized-control-row") + 1 == names.index(
+        "optimized-legend-row"
+    )
+    assert names.index("optimized-legend-row") + 1 == names.index(
+        "optimized-panel-price"
+    )
+    assert len(list(layout.select({"name": "optimized-legend-row"}))) == 1
+    assert len(list(layout.select({"name": "optimized-reset-view"}))) == 1
+
+    # Reset state remains the shared full-X restore with no selection or
+    # collapse side effects.
+    x_range = next(layout.select({"name": "optimized-shared-x-range"}))
+    callbacks = reset.js_event_callbacks["button_click"]
+    assert len(callbacks) == 1
+    reset_cb = callbacks[0]
+    assert reset_cb.args["xr"] is x_range
+    assert (reset_cb.args["full_start"], reset_cb.args["full_end"]) == (
+        x_range.start, x_range.end,
+    )
+    assert reset_cb.code.strip() == "xr.start = full_start; xr.end = full_end;"
+    assert "strategy" not in reset_cb.args and "compare" not in reset_cb.args
+    assert "strategy" not in reset_cb.code and "compare" not in reset_cb.code
+
+
+def test_price_view_shares_indicator_row_with_right_alignment_and_wrap(
+    research_inputs,
+):
+    from bokeh.models import CheckboxGroup, Select, Spacer
+    from bokeh.plotting import figure
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    layout = _build_page(data)
+
+    # No indicators: a stretch spacer holds the left side so Price view sits
+    # at the right edge of the one row below the price chart.
+    row_model = next(layout.select({"name": "optimized-price-controls"}))
+    assert row_model.css_classes == ["opt-price-controls"]
+    assert row_model.align == "center"
+    assert row_model.spacing == 10
+    assert [child.name for child in row_model.children] == [
+        "optimized-price-controls-spacer",
+        "optimized-price-view",
+    ]
+    spacer, price_view = row_model.children
+    assert isinstance(spacer, Spacer)
+    assert spacer.sizing_mode == "stretch_width"
+    assert isinstance(price_view, Select)
+    assert price_view.width == 180
+    assert price_view.css_classes == ["opt-price-view-cell"]
+
+    root = next(layout.select({"name": "optimized-report-page"}))
+    names = [str(getattr(child, "name", "") or "") for child in root.children]
+    assert names.index("optimized-price-controls") == names.index(
+        "optimized-panel-price"
+    ) + 1
+    assert names.index("optimized-price-note") == names.index(
+        "optimized-price-controls"
+    ) + 1
+    assert "optimized-indicator-control" not in names
+
+    price_css = _scoped_css(row_model)
+    desktop_rules = _css_rule_bodies(price_css, ":host")
+    assert desktop_rules and "nowrap" in desktop_rules[0]
+    assert "gap" in desktop_rules[0] and "align-items" in desktop_rules[0]
+    media_index = price_css.find("@media (max-width: 720px)")
+    assert media_index >= 0
+    mobile_rules = _css_rule_bodies(price_css[media_index:], ":host")
+    assert mobile_rules and "wrap" in mobile_rules[0]
+    assert "gap" in mobile_rules[0]
+
+    # The selector remains fixed-width and the existing line/candle callback
+    # still drives the shared source-only glyphs.
+    view_css = _scoped_css(price_view)
+    view_rules = _css_rule_bodies(view_css, ":host")
+    assert _flex_parts(view_rules[0]) == (0.0, 0.0, "auto")
+    view_media = view_css.find("@media (max-width: 720px)")
+    assert view_media >= 0
+    assert "margin-left: auto" in view_css[view_media:]
+    assert len(price_view.js_property_callbacks["change:value"]) == 1
+    view_cb = price_view.js_property_callbacks["change:value"][0]
+    assert view_cb.args["line"].name == "SPY close"
+    assert view_cb.args["wick"].name == "price-ohlc:wick"
+    assert view_cb.args["body"].name == "price-ohlc:body"
+    assert 'const candles = cb_obj.value === "candle";' in view_cb.code
+    assert len(list(layout.select({"type": type(figure())}))) == 6
+
+    # With indicators, the checkbox control occupies the left side of that
+    # same row (immediately left of Price view) and is not a separate section.
+    values = pd.Series(np.linspace(100.0, 110.0, len(DATES)), index=DATES)
+    indicator_data, _ = _page_data(
+        db,
+        research,
+        indicators={
+            "SMA105": IndicatorLine(
+                key="SMA105", label="SMA105", unit="USD",
+                basis="supplied recorded series", values=values,
+            )
+        },
+    )
+    indicator_layout = _build_page(indicator_data)
+    indicator_row = next(
+        indicator_layout.select({"name": "optimized-price-controls"})
+    )
+    assert [child.name for child in indicator_row.children] == [
+        "optimized-indicator-control",
+        "optimized-price-view",
+    ]
+    indicator_control, indicator_view = indicator_row.children
+    assert isinstance(indicator_control, CheckboxGroup)
+    assert indicator_control.inline is True
+    assert indicator_control.sizing_mode == "stretch_width"
+    assert indicator_view is next(
+        indicator_layout.select({"name": "optimized-price-view"})
+    )
+    indicator_root = next(
+        indicator_layout.select({"name": "optimized-report-page"})
+    )
+    indicator_names = [
+        str(getattr(child, "name", "") or "")
+        for child in indicator_root.children
+    ]
+    assert "optimized-indicator-control" not in indicator_names
+    assert len(indicator_control.js_property_callbacks["change:active"]) == 1
+    assert len(indicator_view.js_property_callbacks["change:value"]) == 1
+
+
+def test_routine_recorded_price_wording_removed_but_missing_warning_kept(
+    research_inputs, tmp_path,
+):
+    from bokeh.models import Div
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    layout = _build_page(data)
+    note = next(layout.select({"name": "optimized-price-note"}))
+    # Recorded OHLC exists: no routine price-basis/fill boilerplate remains.
+    assert note.text == ""
+    joined = "\n".join(div.text for div in layout.select({"type": Div}))
+    for phrase in (
+        "recorded input OHLC",
+        "Close line and candle share the same rows",
+        "recorded asset price basis",
+        "yahoo_auto_adjusted_ohlc",
+        "Fills are drawn at their recorded fill price",
+        "a fill of another asset is never projected onto this pane",
+    ):
+        assert phrase not in joined
+
+    # Missing recorded OHLC is a real limitation, so its warning survives.
+    no_db = tmp_path / "no-ohlc.sqlite"
+    _make_run_db(no_db, ohlc=False)
+    no_research = tmp_path / "no-ohlc-research"
+    no_research.mkdir()
+    _write_research(no_research, relative_csv=False)
+    missing, _ = _page_data(no_db, no_research)
+    missing_layout = _build_page(missing)
+    missing_note = next(
+        missing_layout.select({"name": "optimized-price-note"})
+    )
+    assert missing_note.text == (
+        "<p>OHLC is not recorded for this asset, so candles are disabled; "
+        "no synthetic OHLC is drawn.</p>"
+    )
+    assert "synthetic OHLC" in missing_note.text
+    missing_joined = "\n".join(
+        div.text for div in missing_layout.select({"type": Div})
+    )
+    assert "recorded input OHLC" not in missing_joined
+    assert "recorded asset price basis" not in missing_joined
+    assert "Fills are drawn at their recorded fill price" not in missing_joined
+
+
+def test_relative_legend_matches_visible_series_and_updates_dynamically(
+    research_inputs,
+):
+    from bokeh.models import ColumnDataSource, CustomJS
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    layout = _build_page(data)
+    relative = _panel_named(layout, "optimized-panel-relative")
+
+    assert len(relative.legend) == 1
+    legend = relative.legend[0]
+    assert legend.name == "optimized-relative-legend"
+    assert legend.location == "top_left"
+    assert legend.orientation == "horizontal"
+    assert legend.click_policy == "none"
+
+    renderers = {
+        renderer.name.split(":", 1)[1]: renderer
+        for renderer in _renderers(relative, "relative:")
+    }
+    assert len(renderers) == len(data.case_ids)
+    bh_label = data.metadata[data.bh_case].label
+    expected_labels = {
+        case_id: f"{data.metadata[case_id].label} vs {bh_label}"
+        for case_id in renderers
+    }
+    items = {_legend_label(item): item for item in legend.items}
+    # One item per actual relative series; a case without a relative series
+    # cannot leave an empty swatch because items are built from renderers.
+    assert set(items) == set(expected_labels.values())
+    assert len(items) == len(legend.items) == len(renderers)
+    for case_id, renderer in renderers.items():
+        item = items[expected_labels[case_id]]
+        assert list(item.renderers) == [renderer]
+        assert item.visible is (case_id == data.initial_case)
+    # Initial state is exactly the primary; BH is never added implicitly.
+    assert sum(item.visible for item in legend.items) == 1
+    primary_item = items[expected_labels[data.initial_case]]
+    assert primary_item.visible is True
+    assert primary_item.renderers[0].glyph.line_color == (
+        renderers[data.initial_case].glyph.line_color
+    )
+    colors = {renderer.glyph.line_color for renderer in renderers.values()}
+    assert len(colors) == len(renderers)
+
+    # The legend adds no data source, glyph, or figure duplication.
+    sources = list(layout.select({"type": ColumnDataSource}))
+    assert len({model.name for model in sources}) == 8
+    assert all(
+        model.name != "optimized-relative-source" for model in sources
+    )
+    assert len(list(layout.select({"type": type(relative)}))) == 6
+    series_source = _source_named(layout, "optimized-series-source")
+    assert all(
+        item.renderers[0].data_source is series_source
+        for item in legend.items
+    )
+
+    # The existing relative tooltip contract is retained.
+    hover = _hover_for(relative, "relative:")
+    _assert_hover_picker(hover, relative, "relative", series_source)
+    assert hover.mode == "vline"
+    assert [row for row in hover.tooltips if "@date" in row[1]] == [
+        ("Date", "@date{%y%m%d}")
+    ]
+    assert _tooltip_fields(hover.tooltips) == {
+        f"rel__{data.initial_case}"
+    }
+    for label, value in hover.tooltips:
+        if "@date" in value:
+            continue
+        assert value.endswith("{+0.0000}")
+        assert label.endswith(" (index)")
+
+    # Both selectors update the same LegendItem objects and keep the tooltip
+    # rows in the existing relative format. BH is never appended implicitly
+    # and primary/compare are de-duplicated.
+    strategy = next(layout.select({"name": "optimized-strategy-select"}))
+    compare = next(layout.select({"name": "optimized-compare-select"}))
+    for callback in (
+        strategy.js_property_callbacks["change:value"][0],
+        compare.js_property_callbacks["change:value"][0],
+    ):
+        assert isinstance(callback, CustomJS)
+        items_arg = callback.args["relative_legend_items"]
+        assert isinstance(items_arg, Mapping)
+        assert set(items_arg) == set(renderers)
+        assert all(item in legend.items for item in items_arg.values())
+        assert "setLegend(relative_legend_items, relativeIds)" in callback.code
+        assert (
+            "relative_hover.tooltips = tooltipRows("
+            "relativeIds, relative_fields, \"+0.0000\", \" (index)\");"
+            in callback.code
+        )
+        assert "const relativeIds = [primary];" in callback.code
+        assert (
+            "if (compareId && compareId !== primary) "
+            "relativeIds.push(compareId);" in callback.code
+        )
+        assert "bh_id" not in callback.code.split(
+            "const relativeIds", 1
+        )[1].split(";", 1)[0]
+
+
+def test_relative_legend_deduplicates_bh_primary_and_no_compare(research_inputs):
+    db, research = research_inputs
+    data, _ = _page_data(
+        db, research, case_metadata={"initial_case": "BH"}
+    )
+    assert data.initial_case == data.bh_case
+    layout = _build_page(data)
+    relative = _panel_named(layout, "optimized-panel-relative")
+    legend = relative.legend[0]
+    items = list(legend.items)
+    renderers = {
+        renderer.name.split(":", 1)[1]: renderer
+        for renderer in _renderers(relative, "relative:")
+    }
+    labels = [_legend_label(item) for item in items]
+    assert len(labels) == len(set(labels)) == len(renderers)
+    visible = [item for item in items if item.visible]
+    assert len(visible) == 1
+    assert visible[0].renderers[0] is renderers[data.bh_case]
+    # BH primary: no second BH item and no implicit BH duplicate at runtime.
+    compare = next(layout.select({"name": "optimized-compare-select"}))
+    assert compare.value == ""
+    strategy = next(layout.select({"name": "optimized-strategy-select"}))
+    callback = strategy.js_property_callbacks["change:value"][0]
+    assert "setLegend(relative_legend_items, relativeIds)" in callback.code
+    assert "if (compareId && compareId !== primary)" in callback.code
+
+
+def test_relative_legend_omits_case_without_a_relative_series(research_inputs):
+    from dataclasses import replace
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    pruned = replace(
+        data,
+        relative={
+            case_id: frame
+            for case_id, frame in data.relative.items()
+            if case_id != "SPY__FIX60"
+        },
+    )
+    layout = _build_page(pruned)
+    relative = _panel_named(layout, "optimized-panel-relative")
+    renderers = _renderers(relative, "relative:")
+    legend = relative.legend[0]
+    labels = [_legend_label(item) for item in legend.items]
+    # A case with no relative series has no renderer and no empty legend
+    # swatch; every remaining item still maps to one real plotted line.
+    assert "relative:SPY__FIX60" not in {
+        renderer.name for renderer in renderers
+    }
+    assert len(legend.items) == len(renderers)
+    assert not any("FIX60" in label for label in labels)
+    assert {_legend_label(item) for item in legend.items} == {
+        f"{pruned.metadata[renderer.name.split(':', 1)[1]].label} vs "
+        f"{pruned.metadata[pruned.bh_case].label}"
+        for renderer in renderers
+    }
+
+
+def test_panel_order_places_exposure_under_relative_before_pnl(research_inputs):
+    from bokeh.models import CheckboxGroup
+
+    db, research = research_inputs
+    data, _ = _page_data(db, research)
+    layout = _build_page(data)
+    root = next(layout.select({"name": "optimized-report-page"}))
+    names = [str(getattr(child, "name", "") or "") for child in root.children]
+
+    def index(name: str) -> int:
+        assert names.count(name) == 1, name
+        return names.index(name)
+
+    assert index("optimized-section-cumulative") < index(
+        "optimized-section-relative"
+    )
+    assert index("optimized-section-relative") + 1 == index(
+        "optimized-section-exposure"
+    )
+    assert index("optimized-section-exposure") + 1 == index(
+        "optimized-section-pnl"
+    )
+    assert index("optimized-section-pnl") + 1 == index(
+        "optimized-section-mdd"
+    )
+    assert index("optimized-section-mdd") + 1 == index(
+        "optimized-section-annual"
+    )
+    assert index("optimized-section-annual") < index("optimized-ffn-table")
+    assert index("optimized-ffn-table") < index("optimized-matrices")
+    assert index("optimized-matrices") == len(names) - 1
+
+    # The same order is exact at the top of the page as well.
+    assert index("optimized-control-row") + 1 == index(
+        "optimized-legend-row"
+    )
+    assert index("optimized-legend-row") + 1 == index("optimized-panel-price")
+    assert index("optimized-panel-price") + 1 == index(
+        "optimized-price-controls"
+    )
+    assert index("optimized-price-controls") + 1 == index(
+        "optimized-price-note"
+    )
+    assert index("optimized-price-note") < index(
+        "optimized-section-cumulative"
+    )
+
+    # Only Relative starts folded; every other default is unchanged.
+    expected = {
+        "cumulative": True,
+        "relative": False,
+        "exposure": True,
+        "pnl": True,
+        "mdd": True,
+        "annual": True,
+    }
+    for name, expanded in expected.items():
+        toggle = next(layout.select({"name": f"optimized-toggle-{name}"}))
+        assert isinstance(toggle, CheckboxGroup)
+        assert toggle.active == ([0] if expanded else [])
+        content = next(
+            layout.select({"name": f"optimized-collapsible-{name}"})
+        )
+        assert content.visible is expanded

@@ -118,12 +118,12 @@ body > [data-root-id] > .bk-Column { max-width: 1480px; margin: 0 auto; }
   flex: 1 1 calc(22% - 8px); min-width: 160px; max-width: 22%;
 }
 .opt-description-cell {
-  flex: 1 1 calc(46% - 8px); min-width: 240px; max-width: 46%;
+  flex: 1 1 calc(56% - 8px); min-width: 240px; max-width: 56%;
 }
 .opt-description-cell p { margin: 2px 0; font-size: 12px; line-height: 1.45; }
-.opt-period-cell {
-  flex: 0 1 calc(10% - 8px); min-width: 90px; max-width: 10%;
-}
+.opt-period-cell { flex: 0 0 auto; }
+.opt-legend-row { flex-wrap: nowrap; gap: 8px; align-items: center; }
+.opt-price-controls { flex-wrap: nowrap; gap: 10px; align-items: center; }
 .opt-toggle { font-size: 12px; color:#475569; }
 @media (max-width: 720px) {
   body { padding: 0 24px 32px; }
@@ -135,7 +135,8 @@ body > [data-root-id] > .bk-Column { max-width: 1480px; margin: 0 auto; }
     flex: 1 1 calc(50% - 3px); min-width: 0; max-width: calc(50% - 3px);
   }
   .opt-description-cell { flex: 1 1 100%; max-width: 100%; order: 2; }
-  .opt-period-cell { width: 100%; max-width: 100%; order: 3; }
+  .opt-legend-row { gap: 6px; }
+  .opt-price-controls { flex-wrap: wrap; gap: 6px; }
 }
 </style>"""
 
@@ -171,15 +172,24 @@ _COMPARE_CELL_CSS = (
     ":host { flex: 1 1 calc(50% - 3px); min-width: 0; max-width: calc(50% - 3px); } }"
 )
 _DESCRIPTION_CELL_CSS = (
-    ":host { flex: 1 1 calc(46% - 8px); min-width: 240px; max-width: 46%; } "
+    ":host { flex: 1 1 calc(56% - 8px); min-width: 240px; max-width: 56%; } "
     "p { margin: 2px 0; font-size: 12px; line-height: 1.45; } "
     "@media (max-width: 720px) { "
     ":host { flex: 1 1 100%; max-width: 100%; order: 2; } }"
 )
-_PERIOD_CELL_CSS = (
-    ":host { flex: 0 1 calc(10% - 8px); min-width: 90px; max-width: 10%; } "
-    "@media (max-width: 720px) { "
-    ":host { flex: 1 1 100%; max-width: 100%; order: 3; } }"
+_PERIOD_CELL_CSS = ":host { flex: 0 0 auto; }"
+_LEGEND_ROW_CSS = (
+    ":host { flex-wrap: nowrap; gap: 8px; align-items: center; } "
+    "@media (max-width: 720px) { :host { gap: 6px; } }"
+)
+_LEGEND_CELL_CSS = ":host { flex: 1 1 auto; min-width: 0; }"
+_PRICE_CONTROLS_CSS = (
+    ":host { flex-wrap: nowrap; gap: 10px; align-items: center; } "
+    "@media (max-width: 720px) { :host { flex-wrap: wrap; gap: 6px; } }"
+)
+_PRICE_VIEW_CELL_CSS = (
+    ":host { flex: 0 0 auto; } "
+    "@media (max-width: 720px) { :host { margin-left: auto; } }"
 )
 
 @dataclass(frozen=True, slots=True)
@@ -2798,6 +2808,7 @@ def _build_page(data: PageData):
         LegendItem,
         Range1d,
         Select,
+        Spacer,
         Span,
         TabPanel,
         Tabs,
@@ -3267,11 +3278,39 @@ def _build_page(data: PageData):
     }
     performance_initial_ids = _initial_ids(performance_renderers, include_bh=True)
     mdd_initial_ids = _initial_ids(mdd_renderers, include_bh=True)
+    relative_initial_ids = _initial_ids(relative_renderers, include_bh=False)
     _legend(
         "optimized-performance-legend", performance_legend_items,
         performance_initial_ids,
     )
     _legend("optimized-mdd-legend", mdd_legend_items, mdd_initial_ids)
+
+    relative_legend_items = {
+        case_id: LegendItem(
+            label=(
+                f"{data.metadata[case_id].label} vs "
+                f"{data.metadata[bh_id].label}"
+            ),
+            renderers=[renderer],
+            visible=case_id in relative_initial_ids,
+        )
+        for case_id, renderer in relative_renderers.items()
+    }
+    if relative_legend_items:
+        relative_panel.figure.add_layout(
+            Legend(
+                items=list(relative_legend_items.values()),
+                location="top_left",
+                orientation="horizontal",
+                click_policy="none",
+                name="optimized-relative-legend",
+                label_text_font_size="11px",
+                spacing=4,
+                padding=2,
+                background_fill_alpha=0.65,
+                border_line_alpha=0.3,
+            )
+        )
 
     def _hover_picker(panel: ChartComposer, kind: str) -> Any:
         """One transparent full-height renderer per panel for the tooltip.
@@ -3315,7 +3354,6 @@ def _build_page(data: PageData):
         name="optimized-mdd-hover",
     )
     mdd_panel.figure.add_tools(mdd_hover)
-    relative_initial_ids = _initial_ids(relative_renderers, include_bh=False)
     relative_hover = HoverTool(
         renderers=[_hover_picker(relative_panel, "relative")],
         mode="vline",
@@ -3484,12 +3522,22 @@ def _build_page(data: PageData):
         stylesheets=[InlineStyleSheet(css=_PERIOD_CELL_CSS)],
     )
     controls_row = row(
-        [strategy_select, compare_select, description, reset_button],
+        [strategy_select, compare_select, description],
         sizing_mode="stretch_width", align="center", spacing=8,
         name="optimized-control-row", css_classes=["opt-control-row"],
         stylesheets=[InlineStyleSheet(css=_CONTROL_ROW_CSS)],
     )
-    legend = Div(text="", sizing_mode="stretch_width", name="optimized-legend")
+    legend = Div(
+        text="", sizing_mode="stretch_width", name="optimized-legend",
+        css_classes=["opt-legend-cell"],
+        stylesheets=[InlineStyleSheet(css=_LEGEND_CELL_CSS)],
+    )
+    legend_row = row(
+        [legend, reset_button], sizing_mode="stretch_width",
+        align="center", spacing=8, name="optimized-legend-row",
+        css_classes=["opt-legend-row"],
+        stylesheets=[InlineStyleSheet(css=_LEGEND_ROW_CSS)],
+    )
 
     candle_options = [("line", "Close line")]
     if data.ohlc is not None:
@@ -3497,17 +3545,15 @@ def _build_page(data: PageData):
     price_view = Select(
         title="Price view", value="line", options=candle_options, width=180,
         disabled=data.ohlc is None, name="optimized-price-view",
+        css_classes=["opt-price-view-cell"],
+        stylesheets=[InlineStyleSheet(css=_PRICE_VIEW_CELL_CSS)],
     )
     price_note = Div(
         text=(
-            f"<p>{_html.escape(data.price_basis)}. Fills are drawn at their recorded "
-            "fill price; a fill of another asset is never projected onto this panel.</p>"
-            + (
-                ""
-                if data.ohlc is not None
-                else "<p>OHLC is not recorded for this asset, so candles are "
-                "disabled; no synthetic OHLC is drawn.</p>"
-            )
+            ""
+            if data.ohlc is not None
+            else "<p>OHLC is not recorded for this asset, so candles are "
+            "disabled; no synthetic OHLC is drawn.</p>"
         ),
         sizing_mode="stretch_width", name="optimized-price-note",
     )
@@ -3520,7 +3566,8 @@ def _build_page(data: PageData):
                 for index, key in enumerate(indicator_renderers)
                 if key in data.initial_indicators
             ],
-            inline=True, name="optimized-indicator-control",
+            inline=True, sizing_mode="stretch_width",
+            name="optimized-indicator-control",
         )
 
         indicator_control.js_on_change(
@@ -3542,6 +3589,23 @@ def _build_page(data: PageData):
         )
     else:
         indicator_control = None
+
+    price_controls = row(
+        [
+            (
+                indicator_control
+                if indicator_control is not None
+                else Spacer(
+                    sizing_mode="stretch_width",
+                    name="optimized-price-controls-spacer",
+                )
+            ),
+            price_view,
+        ],
+        sizing_mode="stretch_width", align="center", spacing=10,
+        name="optimized-price-controls", css_classes=["opt-price-controls"],
+        stylesheets=[InlineStyleSheet(css=_PRICE_CONTROLS_CSS)],
+    )
 
     if candle_wicks is not None and candle_bodies is not None:
         price_view.js_on_change(
@@ -3853,6 +3917,7 @@ def _build_page(data: PageData):
         setVisible(relative_renderers, relativeIds);
         setLegend(performance_legend_items, performanceIds);
         setLegend(mdd_legend_items, mddIds);
+        setLegend(relative_legend_items, relativeIds);
         performance_hover.tooltips = tooltipRows(performanceIds, performance_fields, "+0.00", " (%)");
         mdd_hover.tooltips = tooltipRows(mddIds, mdd_fields, "+0.00", " (%)");
         relative_hover.tooltips = tooltipRows(relativeIds, relative_fields, "+0.0000", " (index)");
@@ -3906,6 +3971,7 @@ def _build_page(data: PageData):
         relative_fields=relative_fields,
         performance_legend_items=performance_legend_items,
         mdd_legend_items=mdd_legend_items,
+        relative_legend_items=relative_legend_items,
         performance_hover=performance_hover,
         mdd_hover=mdd_hover,
         relative_hover=relative_hover,
@@ -4129,6 +4195,7 @@ def _build_page(data: PageData):
         for items, ids in (
             (performance_legend_items, performance_ids),
             (mdd_legend_items, mdd_ids),
+            (relative_legend_items, relative_ids),
         ):
             for case_id, item in items.items():
                 item.visible = case_id in ids
@@ -4253,16 +4320,10 @@ def _build_page(data: PageData):
         summary_heading,
         summary_table,
         controls_row,
-        legend,
+        legend_row,
         price_panel.figure,
-        row(
-            [price_view, price_note], sizing_mode="stretch_width",
-            name="optimized-price-controls", css_classes=["opt-control-row"],
-        ),
-    ]
-    if indicator_control is not None:
-        sections.append(indicator_control)
-    sections.extend([
+        price_controls,
+        price_note,
         *alternative_sections,
         *indicator_sections,
         _collapsible(
@@ -4274,16 +4335,16 @@ def _build_page(data: PageData):
             name="relative", expanded=False,
         ),
         _collapsible(
+            "Exposure (%)",
+            column([exposure_panel.figure, exposure_note], sizing_mode="stretch_width"),
+            name="exposure", expanded=True,
+        ),
+        _collapsible(
             "P&L (%)", column([pnl_panel.figure, pnl_note], sizing_mode="stretch_width"),
             name="pnl", expanded=True,
         ),
         _collapsible(
             "MDD (%)", mdd_panel.figure, name="mdd", expanded=True,
-        ),
-        _collapsible(
-            "Exposure (%)",
-            column([exposure_panel.figure, exposure_note], sizing_mode="stretch_width"),
-            name="exposure", expanded=True,
         ),
         _collapsible(
             "Annual Returns",
@@ -4293,7 +4354,7 @@ def _build_page(data: PageData):
         ffn_heading,
         ffn_table,
         tabs,
-    ])
+    ]
     layout = column(
         *sections,
         sizing_mode="stretch_width",

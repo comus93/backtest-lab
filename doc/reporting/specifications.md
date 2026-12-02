@@ -214,7 +214,7 @@ strategy, accounting, fill-matching, P&L, or metric calculation.
   staging; `0007` keeps its legacy files. The new pages do not read legacy
   weakness events or rewrite any archived Run.
 
-#### Multi-strategy comparison UI (approved 2026-12-01)
+#### Multi-strategy comparison UI (approved 2026-12-01, layout updated 2026-12-02)
 
 This refinement reuses the existing shared data source, renderer
 visibility, date index, fill and P&L payload; it adds no
@@ -223,9 +223,12 @@ or design expansion. The authoritative common clauses are
 `spec-reporting-baseline-v3.md` RPT-02/08/10~13/15 and its 2026-12-01
 Primary/Compare contract; this subsection records the report-level scope.
 
-- Top row uses Strategy (Primary), Compare, both descriptions and Full
-  Period with a desktop guide of 22/22/46/10%. Both selectors use the
-  same public list; Compare defaults to None and a duplicate strategy is
+- Top row uses Strategy (Primary), Compare and both descriptions with a
+  desktop guide of 22/22/56%. The Full Period reset button is removed
+  from the top controls and sits at the right end of the Actual Fills
+  legend row, keeping its full shared X restore and
+  selection/collapse/visibility semantics. Both selectors use the same
+  public list; Compare defaults to None and a duplicate strategy is
   forbidden (collision resets Compare to None). Mobile places the two
   selectors side by side below the descriptions and shows both strategy
   descriptions.
@@ -235,11 +238,21 @@ Primary/Compare contract; this subsection records the report-level scope.
   YYMMDD plus each shown strategy's cumulative return % at two decimals.
   MDD uses the same method with each shown strategy's drawdown % for that
   day.
-- Relative Performance shows each strategy/Buy & Hold existing ratio.
-- Price, Fills, Alternative Chart, P&L, Exposure Actual/Target and default
-  indicators show Primary only. The Alternative Chart also shows
-  Primary's actual fill markers using the existing fill source, dates,
-  prices and marker rules.
+- Relative Performance shows each strategy/Buy & Hold existing ratio with
+  a visible colour legend matching the actual visible Primary/Compare vs
+  Buy & Hold series. The legend updates on selection change, handles
+  Compare None, Buy & Hold duplicates and empty series, and keeps the
+  existing tooltip.
+- Performance, Relative Performance, Exposure, P&L and MDD appear in that
+  order, so Exposure sits immediately below Relative Performance and above
+  P&L. Other panel order and default collapsed state are unchanged.
+- The Close line/OHLC candle selector shares the indicator-checkbox row
+  below the price chart and is right-aligned when no checkbox exists;
+  routine recorded-OHLC/asset-price-basis/fill-projection notices are
+  omitted, while meaningful warnings such as missing OHLC remain.
+- Price, Fills, Alternative Chart, Exposure Actual/Target and P&L show
+  Primary only. The Alternative Chart also shows Primary's actual fill
+  markers using the existing fill source, dates, prices and marker rules.
 - P&L Y axis and tooltip show actual return % at two decimals instead of
   index or amount: completed-trade net return for full rotation, monthly
   NAV return for position-sizing/Buy & Hold. Existing values and units
