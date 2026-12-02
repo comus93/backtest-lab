@@ -1396,7 +1396,7 @@ def test_finalize_archives_then_registers_with_standard_catalog(
 
 
 def test_catalog_failure_after_archive_is_explicit_and_recoverable(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
     plan = _approved_plan(_fixture_db(tmp_path))
     baseline = _baseline_archive(tmp_path / "baseline")
@@ -1435,6 +1435,11 @@ def test_catalog_failure_after_archive_is_explicit_and_recoverable(
     assert marker["status"] == "failed"
     assert marker["archived"] is True
     assert marker["integration"]["catalog_registration"] == "failed"
+
+    def no_recomputation(*args, **kwargs):
+        raise AssertionError("registration recovery must not execute cases")
+
+    monkeypatch.setattr(r02_pipeline, "_execute_r02_cases", no_recomputation)
 
     catalog_path.rmdir()
     _registered_catalog(catalog_path)
@@ -1908,3 +1913,57 @@ def test_decision_timestamp_guard_detects_moved_judgment(
         for failure in failures
     )
     assert tampered["status"] == "fail"
+
+
+def test_invalid_judgment_refuses_same_run_and_new_run_succeeds(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from backtest_lab.full_archive import runner
+
+    plan = _approved_plan(_fixture_db(tmp_path))
+    baseline = _baseline_archive(tmp_path / "baseline")
+    plan = dataclasses.replace(
+        plan, cases=plan.cases[:3], baseline_run_dir=str(baseline)
+    )
+    root = tmp_path / "runs"
+    engine = r02_pipeline.load_r02_engine()
+    original_export = r02_pipeline.export_r02_research
+    calls = 0
+
+    def corrupt_judgment_then_export(db_path, research_dir):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            with sqlite3.connect(db_path) as connection:
+                decision = connection.execute(
+                    "SELECT case_pk, decision_id FROM decisions "
+                    "ORDER BY case_pk, decision_id LIMIT 1"
+                ).fetchone()
+                assert decision is not None
+                connection.execute(
+                    "UPDATE decisions SET timestamp=? WHERE case_pk=? AND decision_id=?",
+                    ("2099-12-30", *decision),
+                )
+        return original_export(db_path, research_dir)
+
+    monkeypatch.setattr(r02_pipeline, "export_r02_research", corrupt_judgment_then_export)
+    kwargs = dict(plan=plan, run_root=root, engine=engine, finalize=False, execution_approved=True)
+    with pytest.raises(runner.RunVerificationError, match="run:decision_timestamps"):
+        r02_pipeline.execute_r02_run(requested_run_id="20990108-0001", **kwargs)
+
+    staging = next(root.glob(".20990108-0001*"))
+    marker = json.loads((staging / "staging.json").read_text(encoding="utf-8"))
+    checks = {check["check_id"]: check for check in marker["stages"]["validate"]["checks"]}
+    assert checks["run:decision_timestamps"]["status"] == "fail"
+    original_db = (staging / "research.sqlite").read_bytes()
+    with pytest.raises(runner.RunConflictError, match="use a new run id"):
+        r02_pipeline.execute_r02_run(requested_run_id="20990108-0001", **kwargs)
+    assert calls == 1
+    assert (staging / "research.sqlite").read_bytes() == original_db
+
+    fresh = r02_pipeline.execute_r02_run(requested_run_id="20990108-0002", **kwargs)
+    assert fresh.run_id == "20990108-0002"
+    assert fresh.status == "staged"
+    assert fresh.verification["status"] == "pass"
+    assert calls == 2
+    assert (staging / "research.sqlite").read_bytes() == original_db
