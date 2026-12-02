@@ -25,6 +25,7 @@ import math
 import os
 import sqlite3
 import sys
+import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -590,8 +591,39 @@ def _validate_common_calendar(
 # stock.db read path
 
 
-def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
-    """Open ``stock.db`` through a read-only URI with ``query_only`` set."""
+def install_statement_timeout(
+    connection: sqlite3.Connection, timeout_seconds: float
+) -> None:
+    """Abort one runaway statement after ``timeout_seconds`` of wall time.
+
+    The trace callback resets the deadline when a new statement starts, so
+    Python work between statements never consumes the budget.  The hook is
+    opt-in: callers that do not request a timeout keep the historical reader
+    behavior unchanged.
+    """
+
+    limit = max(0.001, float(timeout_seconds))
+    deadline = [time.monotonic() + limit]
+
+    def _reset(_statement: str | None = None) -> None:
+        deadline[0] = time.monotonic() + limit
+
+    def _expired() -> int:
+        return 1 if time.monotonic() >= deadline[0] else 0
+
+    connection.set_trace_callback(_reset)
+    connection.set_progress_handler(_expired, 10_000)
+
+
+def connect_readonly(
+    db_path: str | Path, *, timeout_seconds: float | None = None
+) -> sqlite3.Connection:
+    """Open ``stock.db`` through a read-only URI with ``query_only`` set.
+
+    ``timeout_seconds`` opts into a statement-level wall-clock timeout and the
+    matching busy timeout; omitting it preserves the historical 5s lock wait
+    with no statement timeout.
+    """
 
     path = Path(db_path)
     if not path.is_file():
@@ -602,7 +634,11 @@ def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
     except sqlite3.Error as exc:
         raise MarketError(f"cannot open Market database read-only: {exc}") from exc
     connection.execute("PRAGMA query_only=ON")
-    connection.execute("PRAGMA busy_timeout=5000")
+    if timeout_seconds is None:
+        connection.execute("PRAGMA busy_timeout=5000")
+    else:
+        connection.execute(f"PRAGMA busy_timeout={int(timeout_seconds * 1000)}")
+        install_statement_timeout(connection, timeout_seconds)
     return connection
 
 
@@ -783,8 +819,17 @@ def read_market(
     price_basis: PriceBasis = RAW_PRICE_BASIS,
     expected_calendar: Sequence[str] | None = None,
     require_common_calendar: bool = False,
+    start_dates: Mapping[str, str] | None = None,
+    timeout_seconds: float | None = None,
 ) -> MarketSnapshot:
-    """Read explicit tickers from ``stock.db`` in one read transaction."""
+    """Read explicit tickers from ``stock.db`` in one read transaction.
+
+    ``start_dates`` optionally maps a ticker to its own first session (for
+    assets that list later than the shared window start); every series is
+    still read inside the same ``BEGIN``/``COMMIT`` snapshot.
+    ``timeout_seconds`` applies a statement-level timeout to every query of
+    the snapshot read (opt-in; omitted keeps the historical behavior).
+    """
 
     if not isinstance(price_basis, PriceBasis):
         raise MarketBasisError("price_basis must be a PriceBasis")
@@ -798,14 +843,37 @@ def read_market(
     if end < start:
         raise MarketValidationError("end_date precedes start_date")
     ordered = _validate_mappings(mappings)
-    connection = connect_readonly(db_path)
+    per_ticker_start: dict[str, str] = {}
+    if start_dates is not None:
+        if not isinstance(start_dates, Mapping):
+            raise MarketValidationError("start_dates must be a mapping")
+        known = {mapping.ticker for mapping in ordered}
+        unknown = sorted(set(start_dates) - known)
+        if unknown:
+            raise MarketValidationError(
+                f"start_dates names unknown tickers: {unknown}"
+            )
+        for ticker, value in start_dates.items():
+            per_ticker_start[str(ticker)] = _parse_date(
+                value, f"start_dates[{ticker!r}]"
+            )
+    effective_start = {
+        mapping.ticker: per_ticker_start.get(mapping.ticker, start)
+        for mapping in ordered
+    }
+    for ticker, value in effective_start.items():
+        if value > end:
+            raise MarketValidationError(
+                f"start_dates[{ticker!r}]={value} is after end_date {end}"
+            )
+    connection = connect_readonly(db_path, timeout_seconds=timeout_seconds)
     try:
         connection.execute("BEGIN")
         readings = [
             _read_stock_series(
                 connection,
                 mapping,
-                start_date=start,
+                start_date=effective_start[mapping.ticker],
                 end_date=end,
                 basis=price_basis,
             )
@@ -834,12 +902,13 @@ def read_market(
         expected_calendar=expected_calendar,
         require_common_calendar=require_common_calendar,
     )
+    snapshot_start = min(effective_start.values())
     input_hash = compute_snapshot_hash(
         readings,
         source="stock.db",
         price_basis=price_basis,
         calendar=calendar,
-        start_date=start,
+        start_date=snapshot_start,
         end_date=end,
     )
     path = Path(db_path)
@@ -859,7 +928,7 @@ def read_market(
         locator=path.resolve().as_posix(),
         price_basis=price_basis,
         calendar=calendar,
-        start_date=start,
+        start_date=snapshot_start,
         end_date=end,
         series=tuple(readings),
         input_hash=input_hash,

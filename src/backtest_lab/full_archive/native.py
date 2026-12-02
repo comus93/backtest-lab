@@ -2265,16 +2265,10 @@ class RunWriter:
             raise RunWriterValidationError(
                 f"{case_id}: fills include assets without a trade role"
             )
-        missing_decision_time = connection.execute(
-            "SELECT COUNT(*) FROM decisions d LEFT JOIN case_state s "
-            "ON s.case_pk=d.case_pk AND s.timestamp=d.timestamp "
-            "WHERE d.case_pk=? AND s.case_pk IS NULL",
-            (case_pk,),
-        ).fetchone()[0]
-        if missing_decision_time:
-            raise RunWriterValidationError(
-                f"{case_id}: decisions exist outside recorded state timestamps"
-            )
+        # decisions.timestamp is the actual judged close and has no FK to
+        # case_state; a warm-up judgment legitimately precedes the first
+        # active state.  _validate_decision_asof still requires every decision
+        # to be at or before the final recorded state.
         missing_fill_time = connection.execute(
             "SELECT COUNT(*) FROM fills f LEFT JOIN case_state s "
             "ON s.case_pk=f.case_pk AND s.timestamp=f.timestamp "

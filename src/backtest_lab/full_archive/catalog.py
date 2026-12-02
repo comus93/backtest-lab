@@ -1635,6 +1635,41 @@ def _registration_for_repair(
     )
 
 
+def _verify_artifacts_on_disk(
+    root: str | Path, artifacts: Sequence[ArtifactRecord]
+) -> None:
+    """Verify declared artifact bytes/sha256 against the archived files.
+
+    Called inside the registration transaction; a mismatch aborts the
+    registration before COMMIT, so the Catalog never records a completed Run
+    whose artifacts are missing or changed.
+    """
+
+    base = Path(root)
+    for artifact in artifacts:
+        relative = Path(str(artifact.artifact_path))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise CatalogValidationError(
+                f"artifact path escapes the run directory: {artifact.artifact_path!r}"
+            )
+        path = base / relative
+        if not path.is_file():
+            raise CatalogValidationError(
+                f"artifact is missing for registration: {artifact.artifact_path!r}"
+            )
+        actual_bytes = path.stat().st_size
+        if artifact.bytes is not None and int(artifact.bytes) != actual_bytes:
+            raise CatalogValidationError(
+                f"artifact bytes differ for {artifact.artifact_path!r}: "
+                f"registered={artifact.bytes}, actual={actual_bytes}"
+            )
+        actual_sha = _sha256_file(path)
+        if artifact.sha256 is not None and str(artifact.sha256) != actual_sha:
+            raise CatalogValidationError(
+                f"artifact sha256 differs for {artifact.artifact_path!r}"
+            )
+
+
 class CatalogStore:
     """Connection-scoped Catalog registrar.
 
@@ -1667,7 +1702,12 @@ class CatalogStore:
     def __exit__(self, exc_type, exc, traceback) -> None:
         self.close()
 
-    def register(self, registration: CatalogRegistration) -> RegistrationResult:
+    def register(
+        self,
+        registration: CatalogRegistration,
+        *,
+        verify_artifacts_root: str | Path | None = None,
+    ) -> RegistrationResult:
         prepared = _prepare(registration)
         run_pk = _stable_pk("run", prepared.run.run_key)
         case_pks = _case_pks(prepared.cases)
@@ -1705,6 +1745,10 @@ class CatalogStore:
                     raise CatalogConflictError(
                         f"run {prepared.run.run_key!r} conflicts with the Catalog: "
                         f"{', '.join(shown)}{suffix}"
+                    )
+                if verify_artifacts_root is not None:
+                    _verify_artifacts_on_disk(
+                        verify_artifacts_root, prepared.artifacts
                     )
                 connection.execute("COMMIT")
                 return RegistrationResult(
@@ -1795,6 +1839,25 @@ class CatalogStore:
                 case_pks=case_pks,
                 parent_run_pk=parent_run_pk,
             )
+            # Pre-commit readback of this transaction and of the archived
+            # files; any mismatch rolls the whole registration back.
+            inserted_differences = _existing_diff(
+                connection,
+                prepared,
+                run_pk=run_pk,
+                case_pks=case_pks,
+                parent_run_pk=parent_run_pk,
+            )
+            if inserted_differences:
+                shown = inserted_differences[:20]
+                raise CatalogValidationError(
+                    "pre-commit Catalog readback differs from the registration: "
+                    + ", ".join(shown)
+                )
+            if verify_artifacts_root is not None:
+                _verify_artifacts_on_disk(
+                    verify_artifacts_root, prepared.artifacts
+                )
             connection.execute("COMMIT")
             return RegistrationResult(
                 run_key=prepared.run.run_key,
@@ -1806,7 +1869,7 @@ class CatalogStore:
                 artifact_count=len(prepared.artifacts),
                 case_pks=dict(case_pks),
             )
-        except CatalogConflictError:
+        except (CatalogConflictError, CatalogValidationError):
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
@@ -1891,7 +1954,7 @@ class CatalogStore:
                 "changed": changed,
                 "pks_match": pks_match,
             }
-        except CatalogConflictError:
+        except (CatalogConflictError, CatalogValidationError):
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
@@ -1909,14 +1972,21 @@ class CatalogStore:
 
 
 def register_run(
-    target: str | Path | CatalogStore, registration: CatalogRegistration
+    target: str | Path | CatalogStore,
+    registration: CatalogRegistration,
+    *,
+    verify_artifacts_root: str | Path | None = None,
 ) -> RegistrationResult:
     """Register one Run; the convenience wrapper accepts a path or a store."""
 
     if isinstance(target, CatalogStore):
-        return target.register(registration)
+        return target.register(
+            registration, verify_artifacts_root=verify_artifacts_root
+        )
     with CatalogStore(target) as store:
-        return store.register(registration)
+        return store.register(
+            registration, verify_artifacts_root=verify_artifacts_root
+        )
 
 
 def repair_native_case_pks(
