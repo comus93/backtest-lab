@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "run_key": "gold_trend_research/r02/20261203-0001",
+  "pages": [
+    {
+      "path": "spy_research_report.html",
+      "case_ids": [
+        "SPY__BH",
+        "SPY__TREND25",
+        "SPY__PYRAMID"
+      ]
+    },
+    {
+      "path": "gld_research_report.html",
+      "case_ids": [
+        "GLD__BH",
+        "GLD__TREND25",
+        "GLD__PYRAMID"
+      ]
+    },
+    {
+      "path": "mchi_research_report.html",
+      "case_ids": [
+        "MCHI__BH",
+        "MCHI__TREND25",
+        "MCHI__PYRAMID"
+      ]
+    },
+    {
+      "path": "inda_research_report.html",
+      "case_ids": [
+        "INDA__BH",
+        "INDA__TREND25",
+        "INDA__PYRAMID"
+      ]
+    },
+    {
+      "path": "ewj_research_report.html",
+      "case_ids": [
+        "EWJ__BH",
+        "EWJ__TREND25",
+        "EWJ__PYRAMID"
+      ]
+    }
+  ]
+}

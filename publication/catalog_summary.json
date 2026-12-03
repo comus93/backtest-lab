@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "as_of": "2026-12-01T07:47:15+00:00",
+  "as_of": "2026-12-03T01:07:45+00:00",
   "runs": [
     {
       "run_key": "gold_trend_research/r01/20261129-0005",
@@ -64,6 +64,25 @@
       "run_name": "Momentum Trend - Multi-strategy Comparison",
       "description": "Native FULL run with SMA105 and 3LB, six public strategies, and updated comparison reporting.",
       "verification_status": "pass"
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "strategy_id": "gold_trend_research",
+      "strategy_name": "gold_trend_research",
+      "revision": "r02",
+      "run_id": "20261203-0001",
+      "profile": "FULL",
+      "registration_kind": "native",
+      "status": "completed",
+      "start_date": "2013-01-01",
+      "end_date": "2026-11-06",
+      "finished_at": null,
+      "parent_run_key": null,
+      "verification_status": "pass",
+      "execution_at": "2026-12-02T23:13:01.429841+00:00",
+      "time_source": "run_started",
+      "archive_created_at": null,
+      "case_count": 15
     }
   ],
   "cases": [
@@ -1601,6 +1620,126 @@
       "label": "Trend 2.5",
       "symbols": [
         "USO"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "EWJ__BH",
+      "label": "Buy & Hold",
+      "symbols": [
+        "EWJ"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "EWJ__PYRAMID",
+      "label": "3LB Pyramiding",
+      "symbols": [
+        "EWJ"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "EWJ__TREND25",
+      "label": "Trend 2.5",
+      "symbols": [
+        "EWJ"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "GLD__BH",
+      "label": "Buy & Hold",
+      "symbols": [
+        "GLD"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "GLD__PYRAMID",
+      "label": "3LB Pyramiding",
+      "symbols": [
+        "GLD"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "GLD__TREND25",
+      "label": "Trend 2.5",
+      "symbols": [
+        "GLD"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "INDA__BH",
+      "label": "Buy & Hold",
+      "symbols": [
+        "INDA"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "INDA__PYRAMID",
+      "label": "3LB Pyramiding",
+      "symbols": [
+        "INDA"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "INDA__TREND25",
+      "label": "Trend 2.5",
+      "symbols": [
+        "INDA"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "MCHI__BH",
+      "label": "Buy & Hold",
+      "symbols": [
+        "MCHI"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "MCHI__PYRAMID",
+      "label": "3LB Pyramiding",
+      "symbols": [
+        "MCHI"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "MCHI__TREND25",
+      "label": "Trend 2.5",
+      "symbols": [
+        "MCHI"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "SPY__BH",
+      "label": "Buy & Hold",
+      "symbols": [
+        "SPY"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "SPY__PYRAMID",
+      "label": "3LB Pyramiding",
+      "symbols": [
+        "SPY"
+      ]
+    },
+    {
+      "run_key": "gold_trend_research/r02/20261203-0001",
+      "case_id": "SPY__TREND25",
+      "label": "Trend 2.5",
+      "symbols": [
+        "SPY"
       ]
     }
   ]

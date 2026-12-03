@@ -178,6 +178,39 @@ def test_merge_preserves_unrelated_publications_and_rejects_profile_collision(tm
     with pytest.raises(ValueError): merge_publications(lite,full)
 
 
+def test_snapshot_merge_retains_baseline_and_compacts_approved_full_cases():
+    from backtest_lab.reporting.catalog_pages import compact_publication, merge_publications
+
+    baseline = compact_publication(make_asset_catalog(['SPY', 'QQQ', 'GLD'], kinds=6))
+    baseline['runs'][0]['profile'] = 'FULL'
+    baseline['runs'][0]['run_name'] = 'Official baseline'
+    baseline_run = dict(baseline['runs'][0])
+    baseline_cases = [dict(case) for case in baseline['cases']]
+    run_key = 'gold_trend_research/r02/20261203-0001'
+    assets = ('SPY', 'GLD', 'MCHI', 'INDA', 'EWJ')
+    strategies = ('BH', 'TREND25', 'PYRAMID')
+    cases = [
+        {'run_key': run_key, 'case_id': f'{asset}__{strategy}', 'label': strategy,
+         'symbols': [asset], 'total_return': 0.5, 'currency': 'USD'}
+        for asset in assets for strategy in strategies
+    ]
+    addition = {'runs': [{'run_key': run_key, 'profile': 'FULL', 'case_count': 15}],
+                'cases': cases}
+    merged = compact_publication(merge_publications(baseline, addition))
+
+    assert baseline_run in merged['runs']
+    assert [case for case in merged['cases'] if case['run_key'] == baseline_run['run_key']] == sorted(
+        baseline_cases, key=lambda case: case['case_id']
+    )
+    approved = [case for case in merged['cases'] if case['run_key'] == run_key]
+    assert {case['case_id'] for case in approved} == {
+        f'{asset}__{strategy}' for asset in assets for strategy in strategies
+    }
+    assert len(approved) == 15
+    assert all(set(case) == {'run_key', 'case_id', 'label', 'symbols'} for case in approved)
+    assert all(case['symbols'] == [case['case_id'].split('__')[0]] for case in approved)
+
+
 def test_empty_publication_keeps_unregistered_report_accessible(tmp_path):
     from backtest_lab.reporting.research_index import build_index
     site=tmp_path/'site'

@@ -2734,6 +2734,8 @@ def _pnl_payload(data: PageData) -> tuple[list[dict[str, Any]], dict[str, dict[s
                 "and unrealized results; month returns reconcile the full net return."
             ),
         }
+        if monthly is None:
+            specs[case.case_id]["note"] = "Monthly P&L is unavailable in the archived results."
         if monthly is None or monthly.empty:
             continue
         for record in monthly.itertuples(index=False):
@@ -4387,6 +4389,7 @@ def render_pages(
     analysis: Mapping[str, Any] | None = None,
     indicators: Mapping[str, Any] | None = None,
     alternatives: Mapping[str, Any] | None = None,
+    assets: Sequence[str] = ASSETS,
 ) -> dict[str, Any]:
     """Render the three standalone asset pages and return bounded metadata.
 
@@ -4413,7 +4416,7 @@ def render_pages(
     connection = _connect(db)
     try:
         allowed: set[str] = set()
-        for asset in ASSETS:
+        for asset in assets:
             cases, _ = _case_specs(connection, asset)
             allowed.update(case.case_id for case in cases)
         if not allowed:
@@ -4434,10 +4437,10 @@ def render_pages(
         ):
             from .carryover_prepare import prepare_report_inputs
 
-            prepared_pages = prepare_report_inputs(db, research)
+            prepared_pages = prepare_report_inputs(db, research, assets=assets)
 
         pages: dict[str, dict[str, Any]] = {}
-        for asset in ASSETS:
+        for asset in assets:
             page_started = time.perf_counter()
             page_metadata = _asset_payload(case_metadata, asset)
             page_indicators = _asset_payload(indicators, asset)
@@ -4483,7 +4486,7 @@ def render_pages(
                 or "body > [data-root-id] > .bk-Column" not in head
             ):
                 raise ValueError("Page CSS did not reach the document head")
-            target = destination / PAGE_NAMES[asset]
+            target = destination / f"{asset.lower()}_research_report.html"
             temporary = target.with_name(target.name + ".tmp")
             temporary.write_text(html, encoding="utf-8", newline="\n")
             os.replace(temporary, target)

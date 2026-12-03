@@ -255,6 +255,7 @@ def _page_cases(
     reader: ArchiveReader,
     asset: str,
     manifest: Mapping[str, Any],
+    selection_override: Sequence[str] | None = None,
 ) -> tuple[list[Any], list[str]]:
     """Publish only the new future-public cases requested by the manifest.
 
@@ -267,7 +268,7 @@ def _page_cases(
 
     cases, excluded = _case_specs(reader, asset)
     items = _manifest_case_items(manifest)
-    selection = _review_selection(manifest)
+    selection = set(selection_override) if selection_override is not None else _review_selection(manifest)
     selected: list[Any] = []
     omitted: list[str] = []
     for case in cases:
@@ -291,7 +292,9 @@ def _page_cases(
             "future-public selection and recorded case selection were applied"
         )
     order = {
-        case_id: position for position, case_id in enumerate(FUTURE_PUBLIC_CASE_IDS)
+        case_id: position for position, case_id in enumerate(
+            selection_override if selection_override is not None else FUTURE_PUBLIC_CASE_IDS
+        )
     }
     selected.sort(
         key=lambda case: (
@@ -417,8 +420,9 @@ def _prepare_page(
     series_rows: Sequence[Mapping[str, Any]],
     replayer: Replayer,
     replay_cache: dict[tuple[str, str], pd.DataFrame] | None = None,
+    selection_override: Sequence[str] | None = None,
 ) -> PreparedPage:
-    cases, omitted = _page_cases(reader, asset, manifest)
+    cases, omitted = _page_cases(reader, asset, manifest, selection_override)
     page_case_ids = {case.case_id for case in cases}
     page_asset_ids = {
         str(asset_id) for case in cases for asset_id in case.asset_ids
