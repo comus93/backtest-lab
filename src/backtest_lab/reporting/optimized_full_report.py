@@ -2928,7 +2928,7 @@ def _build_page(data: PageData):
 
     close_renderer = _add_line(
         price_panel, series_source, "price", color="#334155", width=1.5,
-        visible=True, name=f"{data.asset} close",
+        visible=data.ohlc is None, name=f"{data.asset} close",
     )
     _add_hover(
         price_panel,
@@ -2945,14 +2945,14 @@ def _build_page(data: PageData):
         candle_source = series_source
         candle_wicks = price_panel.figure.segment(
             x0="date", y0="High", x1="date", y1="Low", source=candle_source,
-            line_color=palette.wick, line_width=1, visible=False,
+            line_color=palette.wick, line_width=1, visible=True,
             name="price-ohlc:wick",
         )
         candle_bodies = price_panel.figure.vbar(
             x="date", width=0.75 * 24 * 60 * 60 * 1000, top="top", bottom="bottom",
             source=candle_source,
             fill_color={"field": "color"}, line_color={"field": "color"},
-            visible=False, name="price-ohlc:body",
+            visible=True, name="price-ohlc:body",
         )
         price_panel.figure.y_range.renderers = [
             *price_panel.figure.y_range.renderers, candle_wicks, candle_bodies,
@@ -3545,7 +3545,8 @@ def _build_page(data: PageData):
     if data.ohlc is not None:
         candle_options.append(("candle", "OHLC candles"))
     price_view = Select(
-        title="Price view", value="line", options=candle_options, width=180,
+        title="Price view", value="candle" if data.ohlc is not None else "line",
+        options=candle_options, width=180,
         disabled=data.ohlc is None, name="optimized-price-view",
         css_classes=["opt-price-view-cell"],
         stylesheets=[InlineStyleSheet(css=_PRICE_VIEW_CELL_CSS)],
@@ -4234,6 +4235,22 @@ def _build_page(data: PageData):
         _apply_series(case_id, None)
 
     _select_initial(data.initial_case)
+
+    # Explicit price-window fit. Bokeh's native auto-range can retain bounds
+    # contributed by sparse/filtered glyphs or earlier manual Y zoom. Fit only
+    # the selected date window of the active price representation and visible
+    # same-currency overlays, without letting sparse fill glyphs distort scale.
+    from .composer import install_price_window_fit
+
+    install_price_window_fit(
+        price_panel.figure, series_source, close_renderer, candle_wicks,
+        {
+            f"ind__{key}": renderer
+            for key, renderers in indicator_renderers.items()
+            for renderer in renderers
+            if renderer in price_panel.figure.renderers
+        },
+    )
     initial_spec = specs[data.initial_case]
     exposure_panel.figure.title.text = (
         f"Exposure · {initial_spec['label']} actual vs target (%)"

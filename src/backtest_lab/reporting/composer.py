@@ -33,6 +33,75 @@ class Layer:
     glyphs: tuple[Glyph, ...]
 
 
+def install_price_window_fit(figure, source, close_renderer, candle_renderer, overlays):
+    """Fit the price axis to the visible date window, not sparse fill bounds.
+
+    Retain the shared X range and manual Y tools. X changes or visible price/
+    indicator changes restore the automatic range. No new data is serialized.
+    """
+    from bokeh.models import CustomJS, Range1d
+
+    dates = np.asarray(source.data["date"], dtype=float)
+    xr = figure.x_range
+    inside = (dates >= min(xr.start, xr.end)) & (dates <= max(xr.start, xr.end))
+    fields = ["price"] if candle_renderer is None or not candle_renderer.visible else ["Low", "High"]
+    fields += [field for field, renderer in overlays.items() if renderer.visible]
+    values = np.concatenate([np.asarray(source.data[field], dtype=float)[inside] for field in fields])
+    values = values[np.isfinite(values)]
+    if not values.size:
+        values = np.asarray(source.data["price"], dtype=float)
+        values = values[np.isfinite(values)]
+    lo, hi = (float(values.min()), float(values.max())) if values.size else (0.0, 1.0)
+    padding = (hi - lo) * 0.05 if hi > lo else max(abs(lo) * 0.01, 1e-6)
+    yr = Range1d(start=lo - padding, end=hi + padding)
+    figure.y_range = yr
+
+    callback = CustomJS(
+        name="optimized-price-window-fit",
+        args=dict(xr=xr, yr=yr, source=source, close=close_renderer,
+                  candle=candle_renderer, overlays=overlays),
+        code="""
+        // Defer and coalesce: a wheel gesture changes both X endpoints and
+        // a price-view switch changes multiple renderer visibility flags.
+        const key = "_bt_price_fit_frame";
+        if (yr[key] != null) cancelAnimationFrame(yr[key]);
+        yr[key] = requestAnimationFrame(() => {
+            yr[key] = null;
+            const d = source.data;
+            const left = Math.min(xr.start, xr.end);
+            const right = Math.max(xr.start, xr.end);
+            const fields = candle != null && candle.visible
+                ? ["Low", "High"] : ["price"];
+            for (const [field, renderer] of Object.entries(overlays)) {
+                if (renderer.visible) fields.push(field);
+            }
+            let lo = Infinity, hi = -Infinity;
+            for (let i = 0; i < d.date.length; i++) {
+                if (d.date[i] < left || d.date[i] > right) continue;
+                for (const field of fields) {
+                    const v = d[field][i];
+                    if (v == null || !Number.isFinite(v)) continue;
+                    lo = Math.min(lo, v); hi = Math.max(hi, v);
+                }
+            }
+            if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+            const pad = hi > lo ? (hi - lo) * 0.05
+                : Math.max(Math.abs(lo) * 0.01, 1e-6);
+            yr.start = lo - pad;
+            yr.end = hi + pad;
+        });
+        """,
+    )
+    xr.js_on_change("start", callback)
+    xr.js_on_change("end", callback)
+    close_renderer.js_on_change("visible", callback)
+    if candle_renderer is not None:
+        candle_renderer.js_on_change("visible", callback)
+    for renderer in overlays.values():
+        renderer.js_on_change("visible", callback)
+    return callback
+
+
 def _dates(index):
     if not isinstance(index, pd.DatetimeIndex) or index.has_duplicates or not index.is_monotonic_increasing or index.hasnans:
         raise ValueError("Layer requires ordered unique timestamps")

@@ -900,7 +900,7 @@ def test_page_structure_shared_source_and_single_date_array(research_inputs):
     assert len(by_name["optimized-method-select"].js_property_callbacks["change:value"]) == 1
     assert len(by_name["optimized-window-select"].js_property_callbacks["change:value"]) == 1
     price_view = by_name["optimized-price-view"]
-    assert price_view.value == "line"
+    assert price_view.value == "candle"
     assert [value for value, _label in price_view.options] == ["line", "candle"]
     assert price_view.disabled is False
     assert len(price_view.js_property_callbacks["change:value"]) == 1
@@ -910,7 +910,7 @@ def test_page_structure_shared_source_and_single_date_array(research_inputs):
     assert len({chart.x_range.id for chart in figures}) == 1
     assert len({chart.y_range.id for chart in figures}) == 6
     auto = [
-        chart for chart in figures if chart.name != "optimized-panel-exposure"
+        chart for chart in figures if chart.name not in {"optimized-panel-exposure", "optimized-panel-price"}
     ]
     assert all(
         isinstance(chart.y_range, DataRange1d) and chart.y_range.only_visible
@@ -1077,7 +1077,11 @@ def test_page_structure_shared_source_and_single_date_array(research_inputs):
     assert {renderer.name for renderer in candle_renderers} == {
         "price-ohlc:wick", "price-ohlc:body",
     }
-    assert not any(renderer.visible for renderer in candle_renderers)
+    assert all(renderer.visible for renderer in candle_renderers)
+    assert not next(r for r in price_figure.renderers if r.name == "SPY close").visible
+    assert isinstance(price_figure.y_range, Range1d)
+    for prop in ("start", "end"):
+        assert any(cb.name == "optimized-price-window-fit" for cb in price_figure.x_range.js_property_callbacks["change:" + prop])
 
     tables = list(layout.select({"type": DataTable}))
     assert {table.name for table in tables} == {
@@ -1328,6 +1332,7 @@ def test_candles_disabled_without_recorded_ohlc(tmp_path):
     assert "optimized-price-ohlc-source" not in sources
     price_view = next(layout.select({"name": "optimized-price-view"}))
     assert price_view.disabled is True
+    assert price_view.value == "line"
     assert [value for value, _label in price_view.options] == ["line"]
     assert not price_view.js_property_callbacks.get("change:value")
     note = next(layout.select({"name": "optimized-price-note"}))
