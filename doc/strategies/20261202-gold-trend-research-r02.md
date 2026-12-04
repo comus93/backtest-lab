@@ -57,3 +57,36 @@ r01의 삼선도는 상승 반전 시 100% 진입, 하락 반전 시 전량 청�
 - [Reporting Baseline V3](../reporting/spec-reporting-baseline-v3.md)
 
 2026-12-02 사용자 승인: OMP 구현 위임. 구현 및 비UI 검증을 진행하되 초기 실험 조건의 데이터 가용성/호환성 확인, 불일치 보고. 실제 UI 검증은 사용자 담당. 공식 승격 및 Pages 게시 별도 승인.
+
+
+## 2026-12-04 합의 — SMA50 이격도 피라미딩 비교 전략 추가
+
+### 목적 및 범위
+- Strategy ID: gold_trend_research; Revision: r02 유지; Profile: FULL; 신규 Run 자동 발급.
+- 직전 완료 FULL r02 Run의 모든 자산(SPY, GLD, MCHI, INDA, EWJ) 및 기존 비교 Case를 유지하고 자산별 SMA50 Deviation Pyramiding Case를 하나씩 추가한다. 자산별 독립 자본, 멀티에셋 배분 없음.
+- 가설: 가격과 50일 이동평균의 상대적 거리 확대에 따라 노출을 늘리고 축소에 따라 더 빠르게 줄이면 추세 참여와 하락 방어의 균형을 개선할 수 있다. 기존 3LB 피라미딩 및 Buy & Hold 등 직전 Run의 모든 비교군과 비교하며 결과 우위를 사전 가정하지 않는다.
+- 직전 실제 Run의 manifest/Case 설정을 실행 전 read-only 확인하여 기간, 가격 basis, warm-up, 초기 자본, 기존 전략 파라미터, 비용, 체결 규칙 및 분석 범위를 동일하게 유지한다. 기존 명세/소스와 실제 Run 불일치 시 보고하고 임의 변경 금지. 기존 Run 불변.
+- 현재 GitHub main의 r02 pipeline은 SPY/GLD/MCHI/INDA/EWJ, BH/TREND25/PYRAMID, 초기 자본 USD 1,000,000, 2013-01-01~2026-11-06, 2012 warm-up, adj_close_ratio를 선언한다. 원래 명세의 종료일 2026-11-30과 다르므로 실제 직전 Run을 확인하기 전 이 값을 확정 Run 설정으로 간주하지 않는다.
+
+### 지표 및 매매 규칙 (B안)
+- 일봉 종가 P(t), 현재일까지의 50거래일 단순이동평균 SMA50(t), D(t)=100*(P(t)/SMA50(t)-1), 단위 %. 동일 가격 basis 사용. Delta=D(t)-D(t-1).
+- 기준 주문 금액 U=최초 Case 자본*order_ratio, 기존 r02 고정 주문 단위 재사용(기존 기본 order_ratio=0.10). NAV 변동으로 재산정하지 않는다.
+- entry_multiplier=1.0, buy_multiplier=1.0, sell_multiplier=2.0; 매수·매도 배수 변수화, 초기 실험은 단일 조합만. 최초 진입 배수 1.0. 매도는 최초 축소와 지속 축소 동일 배수. 매도 금액은 매수 기본 배수의 2배로 초기 설정하며 매수·매도 배수는 독립 조정 가능.
+- D(t)>0 및 D(t-1)<=0: U*entry_multiplier 매수 요청(보유 중에도 동일 금액, 중복 추가매수 없음).
+- D(t)>0 및 D(t)>D(t-1), 양수 전환이 아닌 경우: 무포지션이면 최초 진입, 보유 중이면 U*buy_multiplier 매수 요청.
+- D(t)<D(t-1): U*sell_multiplier 매도 요청. 양수/0/음수 구간 모두 적용. 0 또는 음수 전환만으로 전량 청산하지 않는다.
+- 그 외: 유지. D(t)<=0에서는 신규 매수 금지. 동일 이격도는 유지. 지표 또는 전일 지표가 유효하지 않으면 판단하지 않는다. 최초 유효 비교에는 warm-up 사용 가능하되 warm-up 자체에는 거래/성과 없음. 최초 활성일에 이미 양수이며 확대가 아닌 경우에는 매수하지 않는 것으로 초안 정의(경계 조건 사용자 검토 대상).
+- 매수는 가용 현금 및 비용, 매도는 실제 보유량 한도 내 정수 수량으로 기존 Runtime/r02 주문 규약 적용. 부족 시 가능한 최대 수량으로 제한하고 0수량은 no-fill. 공매도/레버리지/외부 입금 없음.
+- 신호는 t 종가 확정, 다음 거래일 종가 체결. 거래비용 편도 0.05%, 현금 이자 없음 등 기존 r02 규약 유지. 마지막 신호에 후속 거래일 없으면 미체결 기록. 미래 데이터 사용 금지.
+
+### Reporting 및 분석
+- 기존 FULL Runner/DB/Exporter/Validator/Reporting 재사용, 별도 엔진 또는 Dashboard 신설 금지.
+- 기존 자산별 Dashboard 및 기존 비교군 유지. Alternative 차트에 SMA50 Deviation (%)와 0% 기준선을 추가하고 공통 시간축/툴팁 유지. 지표는 실제 판단과 동일한 method 및 가격 basis로 재현하며 렌더러에서 거래 판단 재계산 금지. Actual Fills는 실제 체결일/가격 표시 유지.
+- 기존 summary/comparison/annual/regime/underperformance 분석 범위 승계. 신규 Case도 동일 분석에 포함. CAGR, Sharpe, MDD, 평균 actual Exposure, 회전율, 거래비용 및 취약 구간을 기존 비교군과 대조. 초기 실험에서 임의 최적화하지 않는다.
+
+### Acceptance / Validator
+- 독립 synthetic fixture: D 시퀀스 -2,1,3,5,4,2,3,-1,-2,-1,0,1,1 (단위 %)의 명목 주문 방향/배수는 없음,+1,+1,+1,-2,-2,+1,-2,-2,없음,없음,+1,없음. 실제 주문/체결은 현금 및 보유량에 의해 제한되고 보유 0에서 매도 체결 없음.
+- 추가 fixture: 음수 전환 시 잔량이 남으면 유지, 음수 확대 하락 시 추가 감축, 음수 회복 시 매수 금지, 0 및 동일값, 현금/보유량 제한, warm-up, 마지막 미체결, 다음 거래일 종가 체결 검증.
+- 전체 결과의 전략 고유 Validator: D/Delta 판단, 주문 배수/고정 U, 음수 매수 금지, 정수 수량 및 보유 한도, 신호-체결 연결을 독립 기대값으로 검증. 공통 회계/무결성 검증과 strategy validate hook 필수. 기존 Case 결과는 동일 입력/설정이면 동일해야 하며 불일치 시 원인 보고.
+- 모든 5개 자산의 신규 Case coverage와 기존 Case 유지 확인. 직전 Run의 실제 Case 수 확인 후 기대 총 Case 수=기존 Case 수+5로 확정.
+- 사용자 UI 검증, 구현/실데이터 실행/OMP 위임/게시 및 공식 승격은 별도 승인. 본 추가 명세 작성은 해당 승인에 해당하지 않는다.
