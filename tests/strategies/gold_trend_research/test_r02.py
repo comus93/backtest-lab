@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest_lab.strategies.gold_trend_research import concept_engine, r02
+from backtest_lab.strategies.gold_trend_research import concept_engine, indicator_methods, r02
 from backtest_lab.strategies.gold_trend_research.concept_engine import (
     DECISION_COLUMNS,
     FILL_COLUMNS,
@@ -32,6 +32,305 @@ def _series(prices=PRICES, symbol="TEST", start="2024-01-02"):
 def _run(prices=PRICES, kind="PYRAMID", **kwargs):
     kwargs.setdefault("initial_cash", 10_000.0)
     return r02.run_case("TEST", _series(prices), kind, **kwargs)
+
+
+def _sma50_signals(deviations, symbol="TEST"):
+    values = np.asarray(deviations, dtype=float)
+    index = pd.bdate_range("2024-01-02", periods=len(values))
+    # Independent synthetic D fixture: execution closes are a separate path,
+    # deliberately different from the 100*(1+D/100) signal reference closes.
+    closes = 100.0 * (1.0 + values / 100.0)
+    previous = np.concatenate(([np.nan], values[:-1]))
+    return pd.DataFrame(
+        {
+            "reference_close": closes,
+            "sma50": np.divide(closes, 1.0 + values / 100.0),
+            "deviation": values,
+            "previous_deviation": previous,
+            "delta": values - previous,
+        },
+        index=index,
+    )
+
+
+def _run_sma50_signals(deviations, *, initial_cash=10_000.0, params=None,
+                       execution_prices=None):
+    signals = _sma50_signals(deviations)
+    baseline = pd.DataFrame(
+        {
+            "reference_close": [100.0], "sma50": [np.nan], "deviation": [np.nan],
+            "previous_deviation": [np.nan], "delta": [np.nan],
+        },
+        index=[signals.index[0] - pd.offsets.BDay()],
+    )
+    signals = pd.concat([baseline, signals])
+    strategy = r02.Sma50DeviationPyramiding(
+        "TEST", signals, initial_cash,
+        r02.PyramidParams(**dict(params or r02.DEFAULT_SMA50_PARAMS)),
+    )
+    if execution_prices is None:
+        prices = signals["reference_close"]
+    else:
+        prices = pd.Series([100.0, *execution_prices], index=signals.index, dtype=float)
+    from backtest_lab.core import Runtime
+    result = Runtime(strategy, initial_cash, r02.RUNTIME_CONFIG).run(
+        prices.rename("TEST").to_frame(), start=signals.index[1]
+    )
+    return {
+        "result": result,
+        "strategy": strategy,
+        "signals": signals,
+        "decisions": r02._decisions_frame(strategy, "SMA50"),
+        "fills": r02._fills_frame(result),
+    }
+
+
+def _sma50_run(deviations, *, initial_cash=10_000.0, params=None, start=None, end=None):
+    values = np.asarray(deviations, dtype=float)
+    closes = 100.0 * (1.0 + values / 100.0)
+    series = _series(closes)
+    return r02.run_case(
+        "TEST", series, "SMA50", initial_cash=initial_cash,
+        params=params, start=start, end=end,
+    )
+
+
+def test_sma50_independent_deviation_fixture_directions_budgets_and_execution():
+    deviations = [-2, 1, 3, 5, 4, 2, 3, -1, -2, -1, 0, 1, 1]
+    signals = _sma50_signals(deviations)
+    execution_prices = [100, 101, 102, 103, 99, 98, 97, 105, 106, 107, 100, 101, 102]
+    out = _run_sma50_signals(deviations, initial_cash=10_000.0,
+                             execution_prices=execution_prices)
+    decisions = out["decisions"]
+
+    assert decisions["order_type"].tolist() == [
+        "hold", "entry", "buy", "buy", "sell", "sell", "entry",
+        "sell", "sell", "hold", "hold", "entry",
+    ]
+    assert decisions["requested_budget"].tolist() == [
+        0.0, 1000.0, 1000.0, 1000.0, 2000.0, 2000.0, 1000.0,
+        2000.0, 2000.0, 0.0, 0.0, 1000.0,
+    ]
+    assert decisions["deviation"].tolist() == pytest.approx(deviations[:-1])
+    assert decisions["previous_deviation"].iloc[1:].tolist() == pytest.approx(deviations[:-2])
+    assert decisions["delta"].iloc[1:].tolist() == pytest.approx(np.diff(deviations)[:-1])
+    assert decisions["order_unit"].tolist() == pytest.approx([1000.0] * len(decisions))
+    assert (decisions.loc[decisions["order_type"].isin(["none", "hold"]), "quantity"] == 0).all()
+    assert (decisions.loc[decisions["order_type"].isin(["none", "hold"]), "execution_status"] == "no_fill").all()
+
+    dates = signals.index
+    prices = pd.Series(execution_prices, index=dates, dtype=float)
+    for position, row in enumerate(decisions.itertuples(index=False)):
+        signal_position = position
+        assert row.timestamp == row.signal_date == dates[signal_position]
+        assert row.reference_close == signals["reference_close"].iloc[signal_position]
+        if position + 1 < len(dates):
+            assert row.execution_date == dates[signal_position + 1]
+            assert row.execution_reference_close == prices.iloc[signal_position + 1]
+        else:
+            assert pd.isna(row.execution_date)
+            assert pd.isna(row.execution_reference_close)
+            assert row.execution_status == "no_fill"
+            assert row.quantity == 0
+    assert decisions["quantity"].tolist() == [0, 9, 9, 10, 20, 8, 9, 9, 0, 0, 0, 9]
+    assert len(out["fills"]) == 8
+    assert out["fills"]["timestamp"].tolist() == dates[2:9].tolist() + [dates[12]]
+    assert out["fills"]["side"].tolist() == ["buy", "buy", "buy", "sell", "sell", "buy", "sell", "buy"]
+    # No pending liquidation is fabricated by this lower-level fixture.
+    assert out["result"].portfolio.quantity("TEST") == 9.0
+
+
+def test_sma50_registry_compute_metadata_replay_and_fingerprint():
+    deviations = np.linspace(-3.0, 4.0, 120)
+    series = _series(100.0 * (1.0 + deviations / 100.0))
+    methods = indicator_methods.compute_asset_methods("TEST", series)
+    frame = methods.frame("sma50_deviation")
+
+    assert list(frame.columns) == [
+        "reference_close", "sma50", "deviation", "previous_deviation", "delta"
+    ]
+    assert frame["sma50"].iloc[:49].isna().all()
+    expected_sma50 = series.rolling(50, min_periods=50).mean()
+    expected_deviation = 100.0 * (series / expected_sma50 - 1.0)
+    assert frame["sma50"].iloc[49:].tolist() == pytest.approx(expected_sma50.iloc[49:])
+    assert frame["deviation"].iloc[49:].tolist() == pytest.approx(expected_deviation.iloc[49:])
+    assert pd.isna(frame["deviation"].iloc[48])
+    assert pd.isna(frame["previous_deviation"].iloc[49])
+    assert pd.isna(frame["delta"].iloc[49])
+    assert frame["delta"].iloc[50:].tolist() == pytest.approx(expected_deviation.diff().iloc[50:])
+    assert indicator_methods.INDICATOR_SMA50_DEVIATION in indicator_methods.INDICATOR_NAMES
+
+    metadata = methods.series_metadata(
+        "sma50_deviation", price_basis="adj_close_ratio",
+        calculation_start=series.index[49],
+    )
+    assert metadata.parameters["days"] == 50
+    assert metadata.fingerprint == metadata.canonical_fingerprint()
+    assert metadata.code_sha
+    assert metadata.deps_sha
+    replay = indicator_methods.replay_indicator_series(
+        metadata.db_fields(), series, expected_frame=frame,
+        dependency_versions=metadata.dependency_versions,
+    )
+    pd.testing.assert_frame_equal(replay, frame)
+
+    changed = indicator_methods.build_indicator_series(
+        "sma50_deviation", series, asset_id="TEST", price_basis="adj_close_ratio",
+        warmup_start=series.index[0], calculation_start=series.index[49],
+        calculation_end=series.index[-1], parameters={"days": 51},
+    )
+    assert changed.metadata.fingerprint != metadata.fingerprint
+    assert changed.metadata.parameters["days"] == 51
+    with pytest.raises(indicator_methods.IndicatorParameterError):
+        indicator_methods.normalize_parameters("sma50_deviation", {"days": True})
+    with pytest.raises(indicator_methods.IndicatorReplayMismatch):
+        indicator_methods.replay_indicator_series(
+            metadata, series,
+            expected_frame=frame.assign(delta=frame["delta"] + 1.0),
+            dependency_versions=metadata.dependency_versions,
+        )
+
+
+def test_sma50_negative_residual_and_negative_recovery_never_buy():
+    deviations = [-2, -1, -3, -2, -1, -2, -1, 0, -1, 0]
+    out = _run_sma50_signals(deviations)
+    decisions = out["decisions"]
+    assert decisions["order_type"].tolist() == [
+        "hold", "hold", "sell", "hold", "hold", "sell", "hold", "hold", "sell"
+    ]
+    assert decisions["requested_budget"].tolist() == pytest.approx(
+        [0, 0, 2000, 0, 0, 2000, 0, 0, 2000]
+    )
+    assert decisions["quantity"].eq(0).all()
+    assert decisions["execution_status"].eq("no_fill").all()
+    assert out["fills"].empty
+    assert out["result"].portfolio.quantity("TEST") == 0.0
+    assert out["result"].portfolio.cash == 10_000.0
+
+
+def test_sma50_zero_equal_and_invalid_deviations_hold():
+    deviations = [-1, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 1, 1]
+    valid = _run_sma50_signals(deviations)
+    signals = valid["signals"].copy()
+    signals.loc[signals.index[11], ["deviation", "previous_deviation", "delta"]] = np.nan
+    out = r02.Sma50DeviationPyramiding(
+        "TEST", signals, 10_000.0, r02.PyramidParams(**r02.DEFAULT_SMA50_PARAMS)
+    )
+    from backtest_lab.core import Runtime
+    runtime = Runtime(out, 10_000.0, r02.RUNTIME_CONFIG)
+    prices = signals["reference_close"].rename("TEST").to_frame()
+    runtime.run(prices, start=signals.index[1])
+    decisions = r02._decisions_frame(out, "SMA50")
+    assert decisions["order_type"].tolist() == [
+        "hold", "hold", "hold", "entry", "hold", "buy", "hold", "sell", "hold",
+        "sell", "entry",
+    ]
+    assert pd.isna(decisions.iloc[0]["previous_deviation"])
+    assert decisions.iloc[0]["order_type"] == "hold"
+    assert decisions.iloc[0]["quantity"] == 0
+    assert decisions.iloc[0]["execution_status"] == "no_fill"
+    assert len(decisions) == int(signals["deviation"].notna().sum()) - 1
+    assert decisions["timestamp"].tolist() == signals.index[signals["deviation"].notna()][:-1].tolist()
+
+
+def test_sma50_cash_and_holdings_caps_and_fixed_unit():
+    prices = [600.0] * 12
+    out = _run(prices, kind="SMA50", initial_cash=1000.0,
+               params=r02.PyramidParams(order_ratio=0.8).as_dict())
+    assert out["decisions"]["quantity"].eq(0).all()
+    assert out["decisions"]["requested_budget"].eq(0.0).all()
+    assert out["decisions"]["order_unit"].eq(800.0).all()
+
+    deviations = [-2, 1, 3, 5, -1, -2]
+    constrained = _run_sma50_signals(deviations, initial_cash=10_500.0)
+    decisions = constrained["decisions"]
+    assert decisions["order_type"].tolist() == ["hold", "entry", "buy", "buy", "sell"]
+    assert decisions["quantity"].tolist() == [0, 10, 10, 10, 21]
+    assert decisions["execution_status"].tolist() == [
+        "no_fill", "filled", "filled", "filled", "filled"
+    ]
+    assert decisions["order_unit"].eq(1050.0).all()
+    assert decisions["requested_budget"].tolist() == pytest.approx([0, 1050, 1050, 1050, 2100])
+    assert constrained["result"].portfolio.cash >= -1e-9
+    assert constrained["result"].portfolio.quantity("TEST") == 9.0
+
+
+def test_sma50_warmup_pending_final_and_execution_window():
+    warm = r02.run_case("TEST", _series([100.0] * 50), "SMA50", initial_cash=10_000.0)
+    assert len(warm["decisions"]) == 1
+    assert warm["decisions"].iloc[0]["order_type"] == "hold"
+    assert warm["decisions"].iloc[0]["execution_status"] == "no_fill"
+    assert warm["fills"].empty
+    assert warm["signals"]["deviation"].iloc[:-1].isna().all()
+    assert warm["signals"]["deviation"].iloc[-1] == 0.0
+    assert pd.isna(warm["signals"]["delta"].iloc[-1])
+
+    # A warmup prefix may precede start; only the active window executes.
+    long_series = _series(np.linspace(98.0, 102.0, 80))
+    start = long_series.index[60]
+    windowed = r02.run_case(
+        "TEST", long_series, "SMA50", initial_cash=10_000.0,
+        start=start, end=long_series.index[62],
+    )
+    decisions = windowed["decisions"]
+    assert decisions.iloc[0]["signal_date"] == long_series.index[59]
+    assert decisions.iloc[0]["execution_date"] == start
+    assert decisions.iloc[-1]["signal_date"] == long_series.index[62]
+    assert decisions.iloc[-1]["execution_status"] == "pending"
+    assert pd.isna(decisions.iloc[-1]["execution_date"])
+    assert windowed["positions"]["timestamp"].iloc[[0, -1]].tolist() == [start, long_series.index[62]]
+
+    series = _series([100, 101, 102, 103, 102, 101])
+    full = r02.run_case("TEST", series, "SMA50", initial_cash=10_000.0)
+    assert len(full["decisions"]) == 1
+    assert full["decisions"].iloc[0]["order_type"] == "hold"
+    assert full["fills"].empty
+
+    signals = _sma50_signals([-2, 1, 3, 2, 4, 3])
+    strategy = r02.Sma50DeviationPyramiding(
+        "TEST", signals, 10_000.0, r02.PyramidParams(**r02.DEFAULT_SMA50_PARAMS)
+    )
+    from backtest_lab.core import Runtime
+    Runtime(strategy, 10_000.0, r02.RUNTIME_CONFIG).run(
+        signals["reference_close"].rename("TEST").to_frame()
+    )
+    strategy.finalize(signals.index[-1], 10_000.0, 10.0)
+    pending = strategy.decisions[-1]
+    assert pending["signal_date"] == signals.index[-1]
+    assert pending["order_type"] == "sell"
+    assert pending["execution_status"] == "pending"
+    assert pd.isna(pending["execution_date"])
+    assert pd.isna(pending["execution_reference_close"])
+    assert pending["quantity"] == 0
+
+
+def test_sma50_next_close_execution_and_future_isolation():
+    prices = np.concatenate((np.full(50, 100.0), [101, 103, 105, 104, 102, 103, 99, 98, 99, 100, 101, 101]))
+    series = _series(prices)
+    full = r02.run_case("TEST", series, "SMA50", initial_cash=10_000.0)
+    assert len(full["decisions"]) >= 12
+
+    # Altering a future close cannot change an earlier executed decision.
+    changed = series.copy()
+    changed.iloc[57] *= 2.0
+    changed.iloc[58] *= 0.5
+    altered = r02.run_case("TEST", changed, "SMA50", initial_cash=10_000.0)
+    executed = full["decisions"][full["decisions"]["execution_date"].notna()]
+    altered_executed = altered["decisions"][altered["decisions"]["execution_date"].notna()]
+    pd.testing.assert_frame_equal(executed.iloc[:6], altered_executed.iloc[:6])
+    pd.testing.assert_frame_equal(full["fills"].iloc[:5], altered["fills"].iloc[:5])
+
+    for cutoff in (52, 55, 60, 65):
+        prefix = series.iloc[:cutoff]
+        truncated = r02.run_case("TEST", prefix, "SMA50", initial_cash=10_000.0)
+        expected = full["decisions"][full["decisions"]["execution_date"] <= prefix.index[-1]]
+        actual = truncated["decisions"][truncated["decisions"]["execution_date"].notna()]
+        pd.testing.assert_frame_equal(actual.reset_index(drop=True), expected.reset_index(drop=True))
+        pd.testing.assert_frame_equal(
+            truncated["fills"], full["fills"][full["fills"]["timestamp"] <= prefix.index[-1]].reset_index(drop=True)
+        )
+        pd.testing.assert_frame_equal(truncated["signals"], full["signals"].iloc[:cutoff])
+        assert truncated["decisions"].iloc[-1]["execution_status"] in {"pending", "no_fill"}
 
 
 def test_single_5bps_cost_maps_to_ex05_split_without_double_charge():
@@ -196,6 +495,18 @@ def test_pyramid_params_validation_and_strategy_contract():
         "sell_multiplier": 2.0,
     }
     assert r02.pyramid_params(entry_multiplier=2.0)["entry_multiplier"] == 2.0
+    assert r02.DEFAULT_SMA50_PARAMS == {
+        "order_ratio": 0.10,
+        "entry_multiplier": 1.0,
+        "buy_multiplier": 1.0,
+        "exit_multiplier": 2.0,
+        "sell_multiplier": 2.0,
+    }
+    sma50 = r02.make_strategy("TEST", _series(), "SMA50", initial_cash=10_000.0)
+    assert sma50.params == r02.DEFAULT_SMA50_PARAMS
+    assert sma50.order_unit == pytest.approx(1000.0)
+    with pytest.raises(ValueError):
+        r02.make_strategy("TEST", _series(), "TREND25", params=r02.DEFAULT_SMA50_PARAMS)
     with pytest.raises(ValueError):
         r02.pyramid_params(unknown=1.0)
     with pytest.raises(ValueError):
@@ -328,6 +639,13 @@ def test_frame_contract_and_position_reconciliation(kind):
     if kind == "PYRAMID":
         assert list(decisions.columns) == list(r02.PYRAMID_COLUMNS)
         assert positions["target_weight"].isna().all()
+    elif kind == "SMA50":
+        assert list(decisions.columns) == list(r02.SMA50_COLUMNS)
+        assert positions["target_weight"].isna().all()
+        assert out["signals"] is out["strategy"].signals
+        assert list(out["signals"].columns) == [
+            "reference_close", "sma50", "deviation", "previous_deviation", "delta"
+        ]
     else:
         assert list(decisions.columns) == list(DECISION_COLUMNS)
     assert len(positions) == len(result.equity)

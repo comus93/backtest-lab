@@ -1,7 +1,11 @@
 """Registered indicator calculation methods for the carry-over research.
 
-Only the two already approved calculations are exposed:
+Only the already approved calculations are exposed:
 
+``sma50_deviation``
+    the trailing 50-close SMA and ``D = 100 * (Close / SMA50 - 1)``, with the
+    prior completed deviation and its delta (next-session execution is a caller
+    rule).
 ``sma105``
     :func:`backtest_lab.strategies.multi_asset_weekly_sma.r01.daily_sma_signals`
     over the frozen reference Close, unchanged (105 completed closes including
@@ -59,7 +63,13 @@ from backtest_lab.strategies.multi_asset_weekly_sma.r01 import (
 
 INDICATOR_SMA105 = "sma105"
 INDICATOR_LINE_BREAK = "line_break_3"
-INDICATOR_NAMES = (INDICATOR_SMA105, INDICATOR_LINE_BREAK)
+INDICATOR_SMA50_DEVIATION = "sma50_deviation"
+INDICATOR_NAMES = (
+    INDICATOR_SMA105,
+    INDICATOR_LINE_BREAK,
+    INDICATOR_SMA50_DEVIATION,
+)
+SMA50_DAYS = 50
 
 MIN_CONFIRMED_BLOCKS = 3
 NUMERIC_ABS_TOL = 1e-9
@@ -336,6 +346,24 @@ def _compute_sma105(
     return daily_sma_signals(closes, int(parameters["days"]))
 
 
+def _compute_sma50_deviation(
+    closes: pd.Series, parameters: Mapping[str, Any]
+) -> pd.DataFrame:
+    sma50 = closes.rolling(int(parameters["days"]), min_periods=int(parameters["days"])).mean()
+    deviation = 100.0 * (closes / sma50 - 1.0)
+    previous_deviation = deviation.shift(1)
+    return pd.DataFrame(
+        {
+            "reference_close": closes,
+            "sma50": sma50,
+            "deviation": deviation,
+            "previous_deviation": previous_deviation,
+            "delta": deviation - previous_deviation,
+        },
+        index=closes.index,
+    )
+
+
 def _compute_line_break_3(
     closes: pd.Series, parameters: Mapping[str, Any]
 ) -> pd.DataFrame:
@@ -343,6 +371,24 @@ def _compute_line_break_3(
 
 
 _REGISTRY: dict[str, MethodDefinition] = {
+    INDICATOR_SMA50_DEVIATION: MethodDefinition(
+        indicator_name=INDICATOR_SMA50_DEVIATION,
+        version="sma50_deviation.v1",
+        parameter_defaults={
+            "days": SMA50_DAYS,
+            "input_field": "reference_close",
+            "initialization": "first_valid_after_days",
+        },
+        source_paths=(_SELF_SOURCE,),
+        compute=_compute_sma50_deviation,
+        value_columns=(
+            "reference_close",
+            "sma50",
+            "deviation",
+            "previous_deviation",
+            "delta",
+        ),
+    ),
     INDICATOR_SMA105: MethodDefinition(
         indicator_name=INDICATOR_SMA105,
         version="sma105.v1",
@@ -413,12 +459,12 @@ def normalize_parameters(
             raise IndicatorParameterError(
                 f"{method.indicator_name}.{fixed} must remain {defaults[fixed]!r}"
             )
-    if method.indicator_name == INDICATOR_SMA105:
+    if method.indicator_name in (INDICATOR_SMA105, INDICATOR_SMA50_DEVIATION):
         days = merged["days"]
         if isinstance(days, bool) or not isinstance(days, (int, np.integer)):
-            raise IndicatorParameterError("sma105.days must be an integer")
+            raise IndicatorParameterError(f"{method.indicator_name}.days must be an integer")
         if int(days) < 2:
-            raise IndicatorParameterError("sma105.days must be >= 2")
+            raise IndicatorParameterError(f"{method.indicator_name}.days must be >= 2")
         merged["days"] = int(days)
     else:
         lines = merged["reversal_lines"]
@@ -472,7 +518,11 @@ def _validate_frame(
     result = frame.loc[:, list(method.value_columns)]
     numeric = (
         "reference_close",
+        "sma50",
         "sma105",
+        "deviation",
+        "previous_deviation",
+        "delta",
         "line_open",
         "line_close",
         "prior_line_high",
@@ -485,7 +535,11 @@ def _validate_frame(
         finite = values.dropna()
         if not np.isfinite(finite.to_numpy(dtype=float)).all():
             raise IndicatorMethodError(f"{indicator_name}.{column} must be finite")
-    if INDICATOR_SMA105 == indicator_name:
+    if INDICATOR_SMA50_DEVIATION == indicator_name:
+        first_valid = result["deviation"].first_valid_index()
+        if first_valid is not None and result.loc[first_valid:, "deviation"].isna().any():
+            raise IndicatorMethodError("sma50_deviation has an internal NaN gap")
+    elif INDICATOR_SMA105 == indicator_name:
         directions = set(int(v) for v in result["direction"].unique())
         if not directions <= {-1, 0, 1}:
             raise IndicatorMethodError("sma105.direction must be -1, 0 or 1")
@@ -740,11 +794,15 @@ class AssetIndicatorMethods:
     input_hash: str
     sma105: pd.DataFrame
     line_break_3: pd.DataFrame
+    sma50_deviation: pd.DataFrame
     sma_parameters: Mapping[str, Any]
     line_break_parameters: Mapping[str, Any]
+    sma50_parameters: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def frames(self) -> dict[str, pd.DataFrame]:
+        # Preserve the carry-over two-method view; the new r02 method is
+        # available explicitly through frame()/INDICATOR_NAMES.
         return {
             INDICATOR_SMA105: self.sma105,
             INDICATOR_LINE_BREAK: self.line_break_3,
@@ -752,6 +810,8 @@ class AssetIndicatorMethods:
 
     def frame(self, indicator_name: str) -> pd.DataFrame:
         method = method_definition(indicator_name)
+        if method.indicator_name == INDICATOR_SMA50_DEVIATION:
+            return self.sma50_deviation
         return self.frames[method.indicator_name]
 
     @property
@@ -777,7 +837,9 @@ class AssetIndicatorMethods:
         effective = parameters
         if effective is None:
             effective = (
-                self.sma_parameters
+                self.sma50_parameters
+                if method.indicator_name == INDICATOR_SMA50_DEVIATION
+                else self.sma_parameters
                 if method.indicator_name == INDICATOR_SMA105
                 else self.line_break_parameters
             )
@@ -815,8 +877,9 @@ def compute_asset_methods(
     calendar: Any | None = None,
     sma_days: int = SMA_DAYS,
     reversal_lines: int = DEFAULT_REVERSAL_LINES,
+    sma50_days: int = SMA50_DAYS,
 ) -> AssetIndicatorMethods:
-    """Compute both approved methods once for one asset; reuse the result."""
+    """Compute the approved methods once for one asset; reuse the result."""
 
     asset = _require_text(asset_id, "asset_id")
     data = _normalize_closes(closes)
@@ -834,6 +897,14 @@ def compute_asset_methods(
     line_parameters = normalize_parameters(
         INDICATOR_LINE_BREAK, {"reversal_lines": reversal_lines}
     )
+    sma50_parameters = normalize_parameters(
+        INDICATOR_SMA50_DEVIATION, {"days": sma50_days}
+    )
+    sma50 = _validate_frame(
+        INDICATOR_SMA50_DEVIATION,
+        _REGISTRY[INDICATOR_SMA50_DEVIATION].compute(data, sma50_parameters),
+        data,
+    )
     sma = _validate_frame(
         INDICATOR_SMA105,
         _REGISTRY[INDICATOR_SMA105].compute(data, sma_parameters),
@@ -850,8 +921,10 @@ def compute_asset_methods(
         input_hash=hash_price_series(data),
         sma105=sma,
         line_break_3=line_break,
+        sma50_deviation=sma50,
         sma_parameters=sma_parameters,
         line_break_parameters=line_parameters,
+        sma50_parameters=sma50_parameters,
     )
 
 
@@ -861,6 +934,7 @@ def methods_for_assets(
     calendar: Any | None = None,
     sma_days: int = SMA_DAYS,
     reversal_lines: int = DEFAULT_REVERSAL_LINES,
+    sma50_days: int = SMA50_DAYS,
 ) -> dict[str, AssetIndicatorMethods]:
     """Compute each asset exactly once; results stay in memory for sharing."""
 
@@ -874,6 +948,7 @@ def methods_for_assets(
             calendar=calendar,
             sma_days=sma_days,
             reversal_lines=reversal_lines,
+            sma50_days=sma50_days,
         )
     return result
 
@@ -909,7 +984,9 @@ def build_indicator_series(
                 f"{asset}: computed methods do not match the supplied Close input"
             )
         expected_parameters = (
-            computed.sma_parameters
+            computed.sma50_parameters
+            if method.indicator_name == INDICATOR_SMA50_DEVIATION
+            else computed.sma_parameters
             if method.indicator_name == INDICATOR_SMA105
             else computed.line_break_parameters
         )
@@ -919,15 +996,11 @@ def build_indicator_series(
             )
         frame = computed.frame(method.indicator_name)
     else:
-        computed = compute_asset_methods(
-            asset,
+        frame = _validate_frame(
+            method.indicator_name,
+            method.compute(data, normalized),
             data,
-            sma_days=int(normalized.get("days", SMA_DAYS)),
-            reversal_lines=int(
-                normalized.get("reversal_lines", DEFAULT_REVERSAL_LINES)
-            ),
         )
-        frame = computed.frame(method.indicator_name)
 
     warmup = _iso_date(warmup_start, "warmup_start")
     start = _iso_date(calculation_start, "calculation_start")

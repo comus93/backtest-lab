@@ -2171,13 +2171,14 @@ def _carryover_prices(level: float) -> pd.Series:
     # The archive persists the recorded dates, not a pandas frequency; the
     # replayed closes therefore carry a plain DatetimeIndex, and the expected
     # signals must be derived from that same representation.
-    recorded_dates = pd.DatetimeIndex([stamp for stamp in CARRYOVER_DATES])
+    recorded_dates = pd.DatetimeIndex([stamp.normalize() for stamp in CARRYOVER_DATES])
     return pd.Series(prices, index=recorded_dates, dtype=float)
 
 
 def _carryover_kind(logical: str) -> str:
     return {
         "SMA105_LONG": "SMA105",
+        "SMA50": "SMA50",
         "LINEBREAK_LONG_CASH": "LINEBREAK3",
         "FIXMATCH_TREND2": "FIXMATCH",
         "FIXMATCH_CONTRA2": "FIXMATCH",
@@ -2187,7 +2188,7 @@ def _carryover_kind(logical: str) -> str:
     }.get(logical, logical)
 
 
-def _make_carryover_db(path: Path, *, indicators: bool = True) -> None:
+def _make_carryover_db(path: Path, *, indicators: bool = True, sma50: bool = False) -> None:
     connection = sqlite3.connect(path)
     connection.executescript(RUN_SCHEMA)
     connection.execute(
@@ -2203,13 +2204,14 @@ def _make_carryover_db(path: Path, *, indicators: bool = True) -> None:
              "adjusted_close", "XNYS"),
         )
         prices = _carryover_prices(CARRYOVER_LEVELS[asset])
+        prices.index = prices.index.normalize()
         for stamp, close in prices.items():
             connection.execute(
                 "INSERT INTO input_prices (asset_pk,timestamp,close) VALUES (?,?,?)",
                 (pk, stamp.date().isoformat(), float(close)),
             )
 
-    logicals = (*CARRYOVER_PUBLIC, *CARRYOVER_HIDDEN)
+    logicals = (*CARRYOVER_PUBLIC, *CARRYOVER_HIDDEN, *(("SMA50",) if sma50 else ()))
     case_pk: dict[str, int] = {}
     next_pk = 1
     for asset in CARRYOVER_LEVELS:
@@ -2307,8 +2309,31 @@ def _make_carryover_db(path: Path, *, indicators: bool = True) -> None:
                     "line_break_3|code:" + "c" * 64 + "|deps:" + "d" * 64,
                     ("LINEBREAK_LONG_CASH",),
                 ),
+                **({"sma50_deviation": (
+                    None, None, None, ("SMA50",),
+                )} if sma50 else {}),
             }
             for method, (fingerprint, parameters, version, linked) in built.items():
+                if method == "sma50_deviation":
+                    from backtest_lab.strategies.gold_trend_research.indicator_methods import (
+                        build_indicator_series, default_dependency_versions,
+                    )
+
+                    metadata = build_indicator_series(
+                        method, _carryover_prices(CARRYOVER_LEVELS[asset]),
+                        asset_id=asset, price_basis="adjusted_close",
+                        warmup_start=CARRYOVER_DATES[0].date().isoformat(),
+                        calculation_start=CARRYOVER_DATES[0].date().isoformat(),
+                        calculation_end=CARRYOVER_DATES[-1].date().isoformat(),
+                        parameters={"days": 50}, code_sha="e" * 64,
+                        dependency_versions=default_dependency_versions(),
+                    ).metadata
+                    fingerprint = metadata.fingerprint
+                    parameters = metadata.parameters_json
+                    version = metadata.algorithm_version
+                    input_hash = metadata.input_hash
+                else:
+                    input_hash = f"input-{asset}"
                 connection.execute(
                     "INSERT INTO indicator_series "
                     "(series_pk,fingerprint,asset_pk,indicator_name,parameters_json,"
@@ -2316,7 +2341,7 @@ def _make_carryover_db(path: Path, *, indicators: bool = True) -> None:
                     "algorithm_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (
                         series_pk, fingerprint, pk, method, parameters,
-                        f"input-{asset}", CARRYOVER_DATES[0].date().isoformat(),
+                        input_hash, CARRYOVER_DATES[0].date().isoformat(),
                         CARRYOVER_DATES[0].date().isoformat(),
                         CARRYOVER_DATES[-1].date().isoformat(), version,
                     ),
@@ -2389,6 +2414,15 @@ class _CountingReplayer:
             from backtest_lab.strategies.multi_asset_weekly_sma.r01 import daily_sma_signals
 
             return daily_sma_signals(closes, int(parameters["days"]))
+        if row["indicator_name"] == "sma50_deviation":
+            from backtest_lab.strategies.gold_trend_research.indicator_methods import (
+                default_dependency_versions, replay_indicator_series,
+            )
+
+            return replay_indicator_series(
+                row, closes, code_sha="e" * 64,
+                dependency_versions=default_dependency_versions(),
+            )
         from backtest_lab.strategies.multi_asset_weekly_sma.line_break import (
             daily_line_break_signals,
         )
@@ -2556,6 +2590,103 @@ def test_prepare_propagates_replay_identity_failure(carryover_inputs):
 
     with pytest.raises(RuntimeError, match="fingerprint mismatch"):
         prepare_report_inputs(db, research, replayer=broken)
+
+
+def test_prepare_sma50_deviation_uses_recorded_replay_without_persisting_values(
+    tmp_path,
+):
+    from bokeh.models import GlyphRenderer, Select, Span
+
+    from backtest_lab.reporting.carryover_prepare import SMA50_DEVIATION_KEY, _prepare_page
+    from backtest_lab.full_archive.direct_read import ArchiveReader
+    from backtest_lab.full_archive.native import read_indicator_series
+
+    db = tmp_path / "sma50.sqlite"
+    _make_carryover_db(db, sma50=True)
+    connection = sqlite3.connect(db)
+    try:
+        connection.execute(
+            "INSERT INTO fills (case_pk,fill_id,timestamp,asset_pk,side,quantity,"
+            "reference_price,fill_price,notional,fee,slippage,cost) "
+            "SELECT c.case_pk,1,c.start_date,a.asset_pk,'buy',1,100,100,100,0,0,0 "
+            "FROM cases c JOIN case_assets a ON a.case_pk=c.case_pk"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    replayer = _CountingReplayer()
+    connection = _connect(db)
+    try:
+        rows = read_indicator_series(connection)
+        sma50_row = next(row for row in rows if row["indicator_name"] == "sma50_deviation")
+        prepared = _prepare_page(
+            ArchiveReader(connection), "SPY", {}, rows, replayer,
+            selection_override=("BH", "SMA50"),
+        )
+    finally:
+        connection.close()
+    page = prepared
+    assert replayer.calls == [("SPY", sma50_row["fingerprint"])]
+    chart = page.alternatives[SMA50_DEVIATION_KEY]
+    assert chart.chart_type == chart.kind == "line"
+    assert chart.unit == "%"
+    assert chart.basis == "50-session adjusted Close · recorded method replay"
+    assert set(chart.frame) == {"values"}
+    assert chart.frame["values"].first_valid_index() == CARRYOVER_DATES[49]
+    assert page.case_metadata["cases"]["SPY__SMA50"]["alternative"] == SMA50_DEVIATION_KEY
+    connection = _connect(db)
+    try:
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert connection.execute(
+            "SELECT count(*) FROM indicator_series"
+        ).fetchone()[0] == 9
+    finally:
+        connection.close()
+    assert "indicator_values" not in tables
+    assert "sma50_deviation" not in tables
+
+    data, _ = _page_data(
+        db, tmp_path, case_metadata=page.case_metadata,
+        alternatives=page.alternatives, analysis={},
+    )
+    layout = _build_page(data)
+    panel = _panel_named(layout, "optimized-panel-alternative-SMA50_DEVIATION")
+    assert panel.yaxis.axis_label == "%"
+    assert panel.x_range is _panel_named(layout, "optimized-panel-price").x_range
+    line = next(
+        renderer for renderer in panel.renderers
+        if isinstance(renderer, GlyphRenderer) and renderer.name == "SMA50_DEVIATION:0"
+    )
+    assert line.glyph.__class__.__name__ == "Line"
+    expected_values = chart.frame["values"].dropna()
+    assert list(line.data_source.data["date"]) == [
+        int(stamp.value // 1_000_000) for stamp in expected_values.index
+    ]
+    np.testing.assert_allclose(
+        line.data_source.data["value"],
+        expected_values.to_numpy(dtype=float),
+        equal_nan=True,
+    )
+    zero = next(item for item in panel.center if isinstance(item, Span))
+    assert zero.location == 0 and zero.dimension == "width"
+    fills = _source_named(layout, "optimized-fill-source")
+    marks = [
+        renderer for renderer in panel.references()
+        if isinstance(renderer, GlyphRenderer)
+        and str(renderer.name or "").startswith("alt-fills:SMA50_DEVIATION:")
+    ]
+    assert marks
+    assert all(renderer.data_source is fills for renderer in marks)
+    assert all(renderer.glyph.x == "date" and renderer.glyph.y == "price" for renderer in marks)
+    select = next(
+        item for item in layout.select({"type": Select})
+        if item.name == "optimized-strategy-select"
+    )
+    assert [case_id for case_id, _label in select.options] == ["SPY__BH", "SPY__SMA50"]
 
 
 def test_prepare_without_indicator_tables_keeps_cases(tmp_path):

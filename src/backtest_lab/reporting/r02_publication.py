@@ -17,8 +17,8 @@ from .carryover_prepare import _default_replayer, _prepare_page
 from .optimized_full_report import _connect, render_pages
 
 ASSETS = ("SPY", "GLD", "MCHI", "INDA", "EWJ")
-CASES = ("BH", "TREND25", "PYRAMID")
-RUN_KEY = "gold_trend_research/r02/20261203-0001"
+CASES = ("BH", "TREND25", "PYRAMID", "SMA50")
+RUN_KEY = "gold_trend_research/r02/20261204-0001"
 
 def _stored_analysis(case_id: str, row: dict) -> SimpleNamespace:
     """Expose stored summary values only; unavailable analysis stays absent."""
@@ -97,11 +97,18 @@ def publish(db: str | Path, research: str | Path, destination: str | Path) -> di
         if set(page.case_metadata["case_ids"]) != expected:
             raise ValueError(f"Unexpected case coverage for {asset}")
         pyramid = page.case_metadata["cases"][f"{asset}__PYRAMID"]
+        sma50 = page.case_metadata["cases"][f"{asset}__SMA50"]
         alternatives = [key for key in page.alternatives if key.startswith("LINEBREAK_3")]
-        if len(alternatives) != 1:
-            raise ValueError(f"Expected one recorded line-break series for {asset}")
+        deviation_keys = [key for key in page.alternatives if key.startswith("SMA50_DEVIATION")]
+        if len(alternatives) != 1 or len(deviation_keys) != 1:
+            raise ValueError(f"Expected one recorded line-break and SMA50 deviation series for {asset}")
         pyramid["alternative"] = alternatives[0]
         pyramid["description"] = "3LB pyramiding with fixed order units and next eligible close execution."
+        sma50["alternative"] = deviation_keys[0]
+        sma50["description"] = (
+            "B-plan SMA50 deviation pyramiding using fixed order units and "
+            "next eligible close execution."
+        )
     result = render_pages(db, research, destination, assets=ASSETS, analysis=analyses,
         case_metadata={asset: page.case_metadata for asset, page in prepared.items()},
         indicators={asset: page.indicators for asset, page in prepared.items()},
@@ -114,8 +121,8 @@ def publish(db: str | Path, research: str | Path, destination: str | Path) -> di
     (destination / "report_manifest.json").write_text(json.dumps({"version": 1, "run_key": RUN_KEY, "pages": pages}, indent=2) + "\n", encoding="utf-8")
     links = "\n".join(f'<li><a href="{page["path"]}">{html.escape(asset)}</a></li>' for asset, page in zip(ASSETS, pages))
     (destination / "index.html").write_text(f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gold Trend Research r02 · 20261203-0001</title></head>
-<body><main><a href="../../../../../">Research Index</a><h1>Gold Trend Research r02 · 20261203-0001</h1><p>FULL · Buy &amp; Hold, Trend 2.5 and 3LB Pyramiding</p><nav aria-label="Asset reports"><ul>{links}</ul></nav></main></body></html>\n''', encoding="utf-8")
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gold Trend Research r02 · 20261204-0001</title></head>
+<body><main><a href="../../../../../">Research Index</a><h1>Gold Trend Research r02 · 20261204-0001</h1><p>FULL · Buy &amp; Hold, Trend 2.5, 3LB Pyramiding and SMA50 Deviation Pyramiding</p><nav aria-label="Asset reports"><ul>{links}</ul></nav></main></body></html>\n''', encoding="utf-8")
     return result
 
 

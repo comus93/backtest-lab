@@ -61,9 +61,11 @@ __all__ = [
 # study's approved method names, not display labels.
 SMA105 = "sma105"
 LINE_BREAK_3 = "line_break_3"
+SMA50_DEVIATION = "sma50_deviation"
 
 SMA105_KEY = "SMA105"
 LINE_BREAK_3_KEY = "LINEBREAK_3"
+SMA50_DEVIATION_KEY = "SMA50_DEVIATION"
 
 FULL_ROTATION_LOGICAL_CASES = frozenset({"SMA105_LONG", "LINEBREAK_LONG_CASH"})
 
@@ -83,6 +85,11 @@ _INDICATOR_ALIASES = {
     "sma105_long": SMA105_KEY,
     "sma_105": SMA105_KEY,
     "sma105 long": SMA105_KEY,
+    "sma50_deviation": SMA50_DEVIATION_KEY,
+    "sma50 deviation": SMA50_DEVIATION_KEY,
+    "sma50-deviation": SMA50_DEVIATION_KEY,
+    "sma50_deviation_long": SMA50_DEVIATION_KEY,
+    "sma50 deviation pyramiding": SMA50_DEVIATION_KEY,
     "line_break_3": LINE_BREAK_3_KEY,
     "line break 3": LINE_BREAK_3_KEY,
     "3-line break": LINE_BREAK_3_KEY,
@@ -93,6 +100,9 @@ _INDICATOR_ALIASES = {
 
 _REQUIRED_METHOD_COLUMNS = {
     SMA105: ("reference_close", "sma105", "direction"),
+    SMA50_DEVIATION: (
+        "reference_close", "sma50", "deviation", "previous_deviation", "delta",
+    ),
     LINE_BREAK_3: (
         "reference_close",
         "direction",
@@ -361,6 +371,7 @@ def _indicator_display_key(
 ) -> str | None:
     base = {
         SMA105: SMA105_KEY,
+        SMA50_DEVIATION: SMA50_DEVIATION_KEY,
         LINE_BREAK_3: LINE_BREAK_3_KEY,
     }.get(indicator_name)
     if base is None:
@@ -512,6 +523,24 @@ def _prepare_page(
                 basis="105 trading-day Close · recorded method replay",
                 values=values.astype(float),
             )
+        elif indicator_name == SMA50_DEVIATION:
+            values = pd.to_numeric(frame["deviation"], errors="coerce")
+            if not values.notna().any():
+                notes.append(
+                    f"{asset}: the recorded SMA50 deviation replay has no valid "
+                    "value in its calculation window; no alternative is drawn."
+                )
+                continue
+            alternatives[key] = AlternativeChart(
+                key=key,
+                label="SMA50 Deviation",
+                unit="%",
+                basis="50-session adjusted Close · recorded method replay",
+                chart_type="line",
+                frame=pd.DataFrame(
+                    {"values": values.astype(float)}, index=frame.index
+                ),
+            )
         elif indicator_name == LINE_BREAK_3:
             alternatives[key] = AlternativeChart(
                 key=key,
@@ -578,8 +607,9 @@ def _prepare_page(
                 f"{case.case_id}: declared alternative {declared_alternative!r} is "
                 "not present in the recorded indicator metadata for this case."
             )
-        if not declared_alternative and logical == "LINEBREAK_LONG_CASH":
-            candidate = linked_keys.get(LINE_BREAK_3)
+        if not declared_alternative and logical in {"LINEBREAK_LONG_CASH", "SMA50"}:
+            method = LINE_BREAK_3 if logical == "LINEBREAK_LONG_CASH" else SMA50_DEVIATION
+            candidate = linked_keys.get(method)
             if candidate and candidate in alternatives:
                 alternative_key = candidate
         if alternative_key and alternative_key not in alternatives:

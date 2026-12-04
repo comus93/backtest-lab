@@ -1,6 +1,6 @@
-"""Fixture tests for the r02 15-case FULL preparation path.
+"""Fixture tests for the r02 20-case FULL preparation path.
 
-The tests never read the production stock.db, never execute the real 15-case
+The tests never read the production stock.db, never execute the real 20-case
 study and never create a Run beneath ``runs/``.  They use temporary SQLite
 fixtures and the existing concept engine only to exercise the schema-v3
 writer/exporter contracts.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import sqlite3
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ import pytest
 
 from backtest_lab.full_archive import r02_pipeline
 from backtest_lab.full_archive import market
+from backtest_lab.full_archive import native as native_module
 from backtest_lab.full_archive.native import RunWriter
 from backtest_lab.strategies.gold_trend_research import concept_engine
 
@@ -268,7 +270,7 @@ def _write_fixture_run(tmp_path: Path, plan, cases=3) -> Path:
     }
     writer = RunWriter(db_path)
     writer.initialize(metadata, assets, input_rows)
-    kinds = ("BH", "TREND25", "TREND2")
+    kinds = ("BH", "TREND25", "TREND2", "SMA50")
     decision_digests: dict[str, str] = {}
     for spec, engine_kind in zip(plan.cases[:cases], kinds):
         writer.register_case(
@@ -276,16 +278,20 @@ def _write_fixture_run(tmp_path: Path, plan, cases=3) -> Path:
             case_assets=r02_pipeline._case_assets(spec, plan),
             benchmarks=r02_pipeline._benchmarks(spec),
         )
-        payload = concept_engine.run_case(
-            "SPY",
-            closes,
-            engine_kind,
-            observer_factory=(
-                lambda symbol, strategy, case_id=spec.case_id: writer.observer(
-                    case_id, strategy
-                )
-            ),
-        )
+        if engine_kind == "SMA50":
+            from backtest_lab.strategies.gold_trend_research import r02
+            payload = r02.run_case("SPY", closes, "SMA50", params=r02.DEFAULT_SMA50_PARAMS)
+        else:
+            payload = concept_engine.run_case(
+                "SPY",
+                closes,
+                engine_kind,
+                observer_factory=(
+                    lambda symbol, strategy, case_id=spec.case_id: writer.observer(
+                        case_id, strategy
+                    )
+                ),
+            )
         decision_frame = payload.get("decisions")
         decision_digests[spec.case_id] = (
             r02_pipeline.decision_timestamp_digest(
@@ -312,26 +318,267 @@ def _write_fixture_run(tmp_path: Path, plan, cases=3) -> Path:
             [indicator_metadata],
             {"SPY__PYRAMID": indicator_metadata.fingerprint},
         )
+    if cases >= 20:
+        sma50_metadata, sma50_frame = r02_pipeline.build_indicator_metadata(
+            case_id="SPY__SMA50",
+            asset_id=asset_id,
+            price_basis="adj_close_ratio",
+            closes=closes,
+            calculation_start="2018-01-02",
+            calculation_end="2019-12-31",
+        )
+        writer.register_indicator_series(
+            [sma50_metadata], {"SPY__SMA50": sma50_metadata.fingerprint}
+        )
+        writer._connection.execute(
+            "INSERT INTO run_metadata(key, value_json) VALUES (?,?)",
+            ("indicator_frame_digests", r02_pipeline.native_pipeline._canonical_json({
+                indicator_metadata.fingerprint: r02_pipeline.frame_summary(indicator_frame),
+                sma50_metadata.fingerprint: r02_pipeline.frame_summary(sma50_frame),
+            })),
+        )
     writer.finish()
     return db_path
 
 
 def test_case_universe_matches_approved_scope() -> None:
+    from backtest_lab.strategies.gold_trend_research import r02
+
     cases = r02_pipeline.build_case_specs()
-    assert len(cases) == r02_pipeline.EXPECTED_CASES == 15
+    assert len(cases) == r02_pipeline.EXPECTED_CASES == 20
     assert {case.asset for case in cases} == set(r02_pipeline.ASSET_SYMBOLS)
     assert {case.token for case in cases} == set(r02_pipeline.STRATEGY_TOKENS)
+    original = cases[:15]
+    assert [case.case_id for case in original] == [
+        f"{symbol}__{token}"
+        for symbol in r02_pipeline.ASSET_SYMBOLS
+        for token in ("BH", "TREND25", "PYRAMID")
+    ]
+    assert [case.case_index for case in original] == list(range(1, 16))
     for asset in r02_pipeline.ASSET_SYMBOLS:
-        tokens = [case.token for case in cases if case.asset == asset]
-        assert tokens == ["BH", "TREND25", "PYRAMID"]
-        assert [case.case_index for case in cases if case.asset == asset] == [
-            index + 1 + r02_pipeline.ASSET_SYMBOLS.index(asset) * 3
-            for index in range(3)
+        bh, trend, pyramid = [
+            case for case in original if case.asset == asset
         ]
+        assert bh.parameters == {"target": 1.0}
+        assert trend.parameters == r02_pipeline.TREND25_PARAMS
+        assert pyramid.parameters == {
+            **r02_pipeline.DEFAULT_PYRAMID_PARAMS,
+            "execution_rule": "next_eligible_close",
+            "transaction_cost_rate": 0.0005,
+        }
+    assert [case.case_id for case in cases[15:]] == [
+        f"{symbol}__SMA50" for symbol in r02_pipeline.ASSET_SYMBOLS
+    ]
+    assert [case.case_index for case in cases[15:]] == list(range(16, 21))
+    sma50 = cases[15]
+    assert sma50.label == "SMA50 Deviation Pyramiding"
+    assert sma50.kind == "SMA50"
+    assert sma50.parameters == {
+        **r02.DEFAULT_SMA50_PARAMS,
+        "execution_rule": "next_eligible_close",
+        "transaction_cost_rate": 0.0005,
+    }
+    assert sma50.parameters["order_ratio"] == pytest.approx(0.1)
+    assert sma50.parameters["entry_multiplier"] == pytest.approx(1.0)
+    assert sma50.parameters["buy_multiplier"] == pytest.approx(1.0)
+    assert sma50.parameters["sell_multiplier"] == pytest.approx(2.0)
+    assert sma50.benchmark_case_id == "SPY__BH"
     pyramid = next(case for case in cases if case.token == "PYRAMID")
     assert pyramid.parameters["order_ratio"] == pytest.approx(0.10)
     assert pyramid.parameters["sell_multiplier"] == pytest.approx(2.0)
     assert pyramid.benchmark_case_id == "SPY__BH"
+
+
+def test_sma50_decision_rules_and_next_close_fills() -> None:
+    from backtest_lab.strategies.gold_trend_research import indicator_methods, r02
+
+    dates = pd.bdate_range("2017-01-02", periods=180)
+    prices = pd.Series(
+        [100.0 + 0.05 * index + 10.0 * math.sin(index / 12.0)
+         for index in range(len(dates))],
+        index=dates,
+        name="SPY",
+    )
+    asset_id = r02_pipeline._asset_id("SPY", "adj_close_ratio")
+    metadata, signals = r02_pipeline.build_indicator_metadata(
+        case_id="SPY__SMA50",
+        asset_id=asset_id,
+        price_basis="adj_close_ratio",
+        closes=prices,
+        calculation_start="2017-01-02",
+        calculation_end=str(dates[-1].date()),
+    )
+    assert metadata.indicator_name == indicator_methods.INDICATOR_SMA50_DEVIATION
+    assert signals.index.equals(dates)
+    for column in ("reference_close", "sma50", "deviation", "previous_deviation", "delta"):
+        assert column in signals
+    assert signals["sma50"].iloc[:49].isna().all()
+    assert pd.isna(signals["sma50"].iloc[49]) is False
+    pd.testing.assert_series_equal(
+        signals["reference_close"], prices.rename(asset_id), check_names=False
+    )
+    expected_d = 100.0 * (prices / prices.rolling(50).mean() - 1.0)
+    pd.testing.assert_series_equal(signals["deviation"], expected_d, check_names=False)
+    pd.testing.assert_series_equal(
+        signals["delta"], expected_d - expected_d.shift(1), check_names=False
+    )
+
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.executescript(native_module.RUN_DDL)
+        # This independent result uses the strategy contract directly, then
+        # serializes only the same decision/fill evidence the pipeline writes.
+        connection.execute(
+            "INSERT INTO assets(asset_pk,asset_id,asset_key,symbol,market,currency,"
+            "source,source_symbol,price_basis,calendar) VALUES "
+            "(1,?,?,?,?,?,?,?,?,?)",
+            (asset_id, "US:SPY", "SPY", "US", "USD", "fixture", "SPY",
+             "adj_close_ratio", "XNYS"),
+        )
+        connection.execute(
+            "INSERT INTO cases(case_pk,case_id,label,kind,strategy_id,revision,"
+            "parameters_json,start_date,end_date,currency,initial_cash,"
+            "initial_performance,metric_basis) VALUES "
+            "(1,'SPY__SMA50','SMA50 Deviation Pyramiding','SMA50',"
+            "'gold_trend_research','r02',?,'2017-03-10',?,'USD',1000000,100,'fixture')",
+            (json.dumps(r02_pipeline.DEFAULT_SMA50_PARAMS), str(dates[-1].date())),
+        )
+        connection.execute(
+            "INSERT INTO case_assets(case_pk,asset_pk,role) VALUES (1,1,'trade')"
+        )
+        connection.executemany(
+            "INSERT INTO input_prices(asset_pk,timestamp,close) VALUES (1,?,?)",
+            [(stamp.strftime("%Y-%m-%d"), float(close))
+             for stamp, close in prices.items()],
+        )
+        connection.executemany(
+            "INSERT INTO case_state(case_pk,timestamp,is_prestart,nav,cash,"
+            "performance_index,external_flow,actual_exposure,target_exposure) "
+            "VALUES (1,?,0,1000000,1000000,100,0,0,NULL)",
+            [(stamp.strftime("%Y-%m-%d"),) for stamp in dates
+             if stamp >= pd.Timestamp("2017-03-10")],
+        )
+        connection.execute(
+            "INSERT INTO case_state(case_pk,timestamp,is_prestart,nav,cash,"
+            "performance_index,external_flow,actual_exposure,target_exposure) "
+            "VALUES (1,'2016-12-31',1,1000000,1000000,100,0,0,NULL)"
+        )
+        payload = r02.run_case(
+            "SPY", prices, "SMA50", params=r02.DEFAULT_SMA50_PARAMS,
+            config=r02.runtime_config(r02_pipeline.TRANSACTION_COST_RATE),
+            start="2017-03-10", end=dates[-1],
+        )
+        decision_records = r02_pipeline._normalized_decision_records(
+            payload["decisions"]
+        )
+        active_decisions = [
+            record for record in decision_records
+            if r02_pipeline._date_token(record["timestamp"]) >= "2017-03-10"
+        ]
+        for decision_id, record in enumerate(active_decisions, 1):
+            details = {
+                key: value for key, value in record.items()
+                if key not in {
+                    "timestamp", "signal_date", "execution_date",
+                    "deviation", "previous_deviation", "delta",
+                }
+            }
+            details["execution_reference_close"] = (
+                None if pd.isna(record["execution_reference_close"])
+                else float(record["execution_reference_close"])
+            )
+            # execution_date is structured by RunWriter, not details_json.
+            connection.execute(
+                "INSERT INTO decisions(case_pk,decision_id,timestamp,decision_type,"
+                "details_json) VALUES (1,?,?,?,?)",
+                (decision_id, r02_pipeline._date_token(record["timestamp"]),
+                 "target_update", json.dumps(details)),
+            )
+        active_dates = {
+            r02_pipeline._date_token(record["timestamp"])
+            for record in active_decisions
+        }
+        for fill in payload["result"].fills:
+            matching = payload["decisions"].loc[
+                (payload["decisions"]["execution_date"] == fill.timestamp)
+                & payload["decisions"]["timestamp"].map(r02_pipeline._date_token).isin(active_dates)
+            ]
+            decision = next(
+                row[0] for row in connection.execute(
+                    "SELECT decision_id FROM decisions WHERE timestamp=?",
+                    (r02_pipeline._date_token(matching["timestamp"].iloc[0]),)
+                )
+            )
+            fill_slippage = abs(float(fill.fill_price) - float(fill.reference_price)) * float(fill.quantity)
+            connection.execute(
+                "INSERT INTO fills(case_pk,fill_id,decision_id,timestamp,asset_pk,"
+                "side,quantity,reference_price,fill_price,notional,fee,slippage,cost) "
+                "VALUES (1,?,?,?,1,?,?,?,?,?,?,?,?)",
+                (decision, decision, r02_pipeline._date_token(fill.timestamp),
+                 fill.side, float(fill.quantity), float(fill.reference_price),
+                 float(fill.fill_price), float(fill.quantity * fill.fill_price),
+                 float(fill.fee), fill_slippage, float(fill.fee + fill_slippage)),
+            )
+        for row in payload["positions"].itertuples():
+            if float(row.quantity) > 0.0:
+                connection.execute(
+                    "INSERT INTO asset_holdings(case_pk,timestamp,asset_pk,quantity,"
+                    "market_value,actual_weight) VALUES (1,?,1,?,?,?)",
+                    (r02_pipeline._date_token(row.timestamp), float(row.quantity),
+                     float(row.quantity * row.price), float(row.actual_weight)),
+                )
+        result = r02_pipeline._verify_sma50_results(connection)
+        assert result["failure_count"] == 0, result
+        assert len(result["cases"]) == 1
+        assert result["cases"][0]["linked_fills"] > 0
+        order_types = {
+            json.loads(row[0])["order_type"]
+            for row in connection.execute("SELECT details_json FROM decisions")
+        }
+        assert "entry" in order_types
+        assert "sell" in order_types
+    finally:
+        connection.close()
+
+
+def test_comparison_pairs_preserve_existing_and_add_sma50(tmp_path: Path) -> None:
+    db_path = tmp_path / "comparison.sqlite"
+    connection = sqlite3.connect(db_path)
+    try:
+        connection.executescript(
+            "CREATE TABLE cases(case_pk INTEGER PRIMARY KEY, case_id TEXT, kind TEXT);"
+            "CREATE TABLE case_assets(case_pk INTEGER, asset_pk INTEGER, role TEXT);"
+            "CREATE TABLE assets(asset_pk INTEGER PRIMARY KEY, symbol TEXT);"
+        )
+        for asset_index, asset in enumerate(r02_pipeline.ASSET_SYMBOLS, 1):
+            connection.execute(
+                "INSERT INTO assets(asset_pk,symbol) VALUES (?,?)", (asset_index, asset)
+            )
+            for token_index, token in enumerate(r02_pipeline.STRATEGY_TOKENS):
+                case_pk = (asset_index - 1) * 4 + token_index + 1
+                connection.execute(
+                    "INSERT INTO cases VALUES (?,?,?)",
+                    (case_pk, f"{asset}__{token}", token),
+                )
+                connection.execute(
+                    "INSERT INTO case_assets VALUES (?,?,'trade')",
+                    (case_pk, asset_index),
+                )
+        connection.commit()
+    finally:
+        connection.close()
+    pairs = r02_pipeline._comparison_pairs_from_archive(db_path)
+    assert len(pairs) == 30
+    for pair in pairs:
+        asset = pair["left_case_id"].split("__")[0]
+        left = pair["left_case_id"].split("__")[1]
+        right = pair["right_case_id"].split("__")[1]
+        assert pair["left_case_id"] == f"{asset}__{left}"
+        assert pair["right_case_id"] == f"{asset}__{right}"
+        assert (left, right) in {
+            ("PYRAMID", "BH"), ("TREND25", "BH"), ("PYRAMID", "TREND25"),
+            ("SMA50", "BH"), ("SMA50", "TREND25"), ("SMA50", "PYRAMID"),
+        }
 
 
 def test_approved_scope_constants_are_frozen() -> None:
@@ -340,7 +587,7 @@ def test_approved_scope_constants_are_frozen() -> None:
     assert r02_pipeline.WARMUP_START == "2012-01-01"
     assert r02_pipeline.APPROVED_PRICE_BASIS == "adj_close_ratio"
     assert r02_pipeline.APPROVED_SHARE_SEMANTICS == "integer_research_units"
-    assert r02_pipeline.EXPECTED_CASES == 15
+    assert r02_pipeline.EXPECTED_CASES == 20
 
 
 def test_production_defaults_are_ready_on_full_coverage(tmp_path: Path) -> None:
@@ -820,10 +1067,11 @@ def _baseline_archive(path: Path) -> Path:
 
 def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
     plan = _approved_plan(_fixture_db(tmp_path))
+    cases = [plan.cases[0], plan.cases[1], plan.cases[2], plan.cases[15]]
     baseline = _baseline_archive(tmp_path / "baseline-archive")
     plan = dataclasses.replace(
         plan,
-        cases=plan.cases[:3],
+        cases=cases,
         baseline_run_dir=str(baseline),
     )
     run_root = tmp_path / "runs"
@@ -838,7 +1086,7 @@ def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
     assert result.status == "staged"
     assert result.archived is False
     assert result.final_dir is None
-    assert result.case_ids == ("SPY__BH", "SPY__TREND25", "SPY__PYRAMID")
+    assert result.case_ids == ("SPY__BH", "SPY__TREND25", "SPY__PYRAMID", "SPY__SMA50")
     database = Path(result.database)
     assert database.is_file()
     assert not (run_root / "20990101-0001").exists()
@@ -877,15 +1125,17 @@ def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
             "SELECT s.fingerprint, s.indicator_name, s.algorithm_version "
             "FROM indicator_series s"
         ).fetchall()
-        assert len(series_rows) == 1
-        assert series_rows[0][1] == "line_break_3"
-        assert series_rows[0][0]
-        assert series_rows[0][2].startswith("line_break_3.v1|code:")
+        assert len(series_rows) == 2
+        assert {row[1] for row in series_rows} == {"line_break_3", "sma50_deviation"}
+        assert all(row[0] for row in series_rows)
+        assert {row[2].split("|")[0] for row in series_rows} == {
+            "line_break_3.v1", "sma50_deviation.v1"
+        }
         link_rows = connection.execute(
             "SELECT c.case_id FROM case_indicator_series l "
             "JOIN cases c USING(case_pk)"
         ).fetchall()
-        assert [row[0] for row in link_rows] == ["SPY__PYRAMID"]
+        assert {row[0] for row in link_rows} == {"SPY__PYRAMID", "SPY__SMA50"}
         assert "indicator_methods" not in {
             row[0]
             for row in connection.execute(
@@ -903,7 +1153,7 @@ def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
                 "WHERE key='indicator_frame_digests'"
             ).fetchone()[0]
         )
-        assert set(digests) == {series_rows[0][0]}
+        assert set(digests) == {row[0] for row in series_rows}
         assert digests[series_rows[0][0]]["rows"] > 0
         assert digests[series_rows[0][0]]["frame_sha256"]
         pyramid_pk = connection.execute(
@@ -928,6 +1178,27 @@ def test_execute_ready_plan_stages_only(tmp_path: Path) -> None:
             (pyramid_pk,),
         ).fetchone()[0]
         assert next_session > 0
+        sma50_pk = connection.execute(
+            "SELECT case_pk FROM cases WHERE case_id='SPY__SMA50'"
+        ).fetchone()[0]
+        sma50_decisions = connection.execute(
+            "SELECT decision_id, timestamp, details_json FROM decisions "
+            "WHERE case_pk=? ORDER BY decision_id", (sma50_pk,)
+        ).fetchall()
+        assert sma50_decisions
+        for decision_id, timestamp, details_json in sma50_decisions:
+            detail = json.loads(details_json)
+            assert "deviation" not in detail
+            assert "previous_deviation" not in detail
+            assert "delta" not in detail
+            assert detail["order_unit"] == pytest.approx(100_000.0)
+        sma50_fills = connection.execute(
+            "SELECT f.timestamp, d.timestamp FROM fills f JOIN decisions d "
+            "ON d.case_pk=f.case_pk AND d.decision_id=f.decision_id "
+            "WHERE f.case_pk=? AND f.decision_id IS NOT NULL", (sma50_pk,)
+        ).fetchall()
+        assert len(sma50_fills) == 0
+        assert checks["run:sma50_decision_rules"]["status"] == "pass"
     finally:
         connection.close()
 
@@ -1579,6 +1850,77 @@ def test_indicator_replay_detects_signal_digest_mismatch(tmp_path: Path) -> None
         for failure in failures
     )
     assert tampered["status"] == "fail"
+
+
+def test_indicator_replay_detects_sma50_signal_digest_mismatch(tmp_path: Path) -> None:
+    plan = _approved_plan(_fixture_db(tmp_path))
+    plan = dataclasses.replace(
+        plan, cases=[plan.cases[0], plan.cases[1], plan.cases[2], plan.cases[15]]
+    )
+    baseline = _baseline_archive(tmp_path / "baseline")
+    plan = dataclasses.replace(plan, baseline_run_dir=str(baseline))
+    result = r02_pipeline.execute_r02_run(
+        plan, run_root=tmp_path / "runs", requested_run_id="20990101-0100",
+        engine=r02_pipeline.load_r02_engine(), finalize=False,
+        execution_approved=True,
+    )
+    connection = sqlite3.connect(result.database)
+    try:
+        fingerprint = connection.execute(
+            "SELECT s.fingerprint FROM indicator_series s "
+            "WHERE s.indicator_name='sma50_deviation'"
+        ).fetchone()[0]
+        digests = json.loads(connection.execute(
+            "SELECT value_json FROM run_metadata WHERE key='indicator_frame_digests'"
+        ).fetchone()[0])
+        digests[fingerprint]["frame_sha256"] = "0" * 64
+        connection.execute(
+            "UPDATE run_metadata SET value_json=? WHERE key='indicator_frame_digests'",
+            (json.dumps(digests),),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    verification = r02_pipeline.verify_r02_database(result.database, expected_cases=4)
+    checks = {check["check_id"]: check for check in verification["checks"]}
+    assert checks["run:indicator_replay"]["status"] == "fail"
+
+
+def test_sma50_verifier_rejects_changed_budget_and_quantity(tmp_path: Path) -> None:
+    plan = _approved_plan(_fixture_db(tmp_path))
+    plan = dataclasses.replace(
+        plan, cases=[plan.cases[0], plan.cases[1], plan.cases[2], plan.cases[15]]
+    )
+    baseline = _baseline_archive(tmp_path / "baseline")
+    plan = dataclasses.replace(plan, baseline_run_dir=str(baseline))
+    result = r02_pipeline.execute_r02_run(
+        plan, run_root=tmp_path / "runs", requested_run_id="20990101-0101",
+        engine=r02_pipeline.load_r02_engine(), finalize=False,
+        execution_approved=True,
+    )
+    connection = sqlite3.connect(result.database)
+    try:
+        decision = next(
+            (row[0], row[1])
+            for row in connection.execute(
+                "SELECT d.decision_id, d.details_json FROM decisions d "
+                "JOIN cases c USING(case_pk) WHERE c.kind='SMA50'"
+            )
+            if json.loads(row[1]).get("requested_budget", 0.0) > 0.0
+        )
+        details = json.loads(decision[1])
+        details["requested_budget"] += 1.0
+        details["quantity"] += 1
+        connection.execute(
+            "UPDATE decisions SET details_json=? WHERE decision_id=?",
+            (json.dumps(details), decision[0]),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    verification = r02_pipeline.verify_r02_database(result.database, expected_cases=4)
+    checks = {check["check_id"]: check for check in verification["checks"]}
+    assert checks["run:sma50_decision_rules"]["status"] == "fail"
 
 
 def test_calendar_artifact_detects_warmup_gap(tmp_path: Path) -> None:

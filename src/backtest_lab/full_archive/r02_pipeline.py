@@ -1,8 +1,8 @@
 """Execution preparation for the Gold Trend Research r02 FULL study.
 
-The approved r02 design is a 15-case, single-asset study: five US-listed ETFs
-(SPY, GLD, MCHI, INDA, EWJ) x three strategies (Buy & Hold, the r01 Trend 2.5
-carry-over and the new three-line-break pyramid).  The shared FrameWork
+The approved r02 design is a 20-case, single-asset study: five US-listed ETFs
+(SPY, GLD, MCHI, INDA, EWJ) x four strategies (Buy & Hold, the r01 Trend 2.5
+carry-over, the new three-line-break pyramid and SMA50 deviation pyramiding).  The shared FrameWork
 contract is the official FULL baseline ``gold_trend_research/r01/20261201-0002``:
 schema version 3 (zero views), the 7 published research artifacts and the
 existing read-only staging/verification discipline.
@@ -108,12 +108,15 @@ ASSET_LABELS = {
     "INDA": "MSCI India ETF",
     "EWJ": "MSCI Japan ETF",
 }
-STRATEGY_TOKENS = ("BH", "TREND25", "PYRAMID")
-CASE_KINDS = {"BH": "BH", "TREND25": "TREND25", "PYRAMID": "PYRAMID"}
+STRATEGY_TOKENS = ("BH", "TREND25", "PYRAMID", "SMA50")
+CASE_KINDS = {
+    "BH": "BH", "TREND25": "TREND25", "PYRAMID": "PYRAMID", "SMA50": "SMA50"
+}
 CASE_LABELS = {
     "BH": "Buy & Hold",
     "TREND25": "Trend 2.5",
     "PYRAMID": "3LB Pyramiding",
+    "SMA50": "SMA50 Deviation Pyramiding",
 }
 EXPECTED_CASES = len(ASSET_SYMBOLS) * len(STRATEGY_TOKENS)
 
@@ -121,6 +124,13 @@ DEFAULT_PYRAMID_PARAMS = {
     "order_ratio": 0.10,
     "entry_multiplier": 1.0,
     "buy_multiplier": 1.2,
+    "exit_multiplier": 2.0,
+    "sell_multiplier": 2.0,
+}
+DEFAULT_SMA50_PARAMS = {
+    "order_ratio": 0.10,
+    "entry_multiplier": 1.0,
+    "buy_multiplier": 1.0,
     "exit_multiplier": 2.0,
     "sell_multiplier": 2.0,
 }
@@ -421,12 +431,12 @@ class R02RunResult:
 
 
 def build_case_specs() -> tuple[R02CaseSpec, ...]:
-    """Return the deterministic 15-case universe in execution order."""
+    """Return the deterministic 20-case universe in execution order."""
 
     cases: list[R02CaseSpec] = []
     for asset_index, symbol in enumerate(ASSET_SYMBOLS):
         benchmark_id = f"{symbol}__BH"
-        for token_index, token in enumerate(STRATEGY_TOKENS):
+        for token_index, token in enumerate(STRATEGY_TOKENS[:-1]):
             case_id = f"{symbol}__{token}"
             if token == "BH":
                 parameters: dict[str, Any] = {"target": 1.0}
@@ -446,10 +456,29 @@ def build_case_specs() -> tuple[R02CaseSpec, ...]:
                     kind=CASE_KINDS[token],
                     label=CASE_LABELS[token],
                     parameters=parameters,
-                    case_index=asset_index * len(STRATEGY_TOKENS) + token_index + 1,
+                    case_index=asset_index * len(STRATEGY_TOKENS[:-1]) + token_index + 1,
                     benchmark_case_id=None if token == "BH" else benchmark_id,
                 )
             )
+    # The approved fifteen cases retain their exact order and indices.  The
+    # SMA50 extension is appended once per asset, with the next five indices.
+    for offset, symbol in enumerate(ASSET_SYMBOLS):
+        cases.append(
+            R02CaseSpec(
+                case_id=f"{symbol}__SMA50",
+                asset=symbol,
+                token="SMA50",
+                kind="SMA50",
+                label=CASE_LABELS["SMA50"],
+                parameters={
+                    **DEFAULT_SMA50_PARAMS,
+                    "execution_rule": "next_eligible_close",
+                    "transaction_cost_rate": TRANSACTION_COST_RATE,
+                },
+                case_index=15 + offset + 1,
+                benchmark_case_id=f"{symbol}__BH",
+            )
+        )
     if len(cases) != EXPECTED_CASES:
         raise R02PipelineError(
             f"internal case universe has {len(cases)} cases, expected {EXPECTED_CASES}"
@@ -476,7 +505,7 @@ def baseline_reuse_report() -> dict[str, Any]:
             "0002's frozen 2007-2026 Yahoo snapshot and its result values",
         ],
         "reason": (
-            "r02 is a new 15-case study over a different 2012-2026 stock.db "
+            "r02 is a new 20-case study over a different 2012-2026 stock.db "
             "input window; only the framework/contract is reusable, never the "
             "historical result rows."
         ),
@@ -653,7 +682,8 @@ def frame_summary(frame: pd.DataFrame) -> dict[str, Any]:
 
     The full indicator series is never persisted.  This summary is the
     execution-time evidence used to compare the real signals with the
-    registered method replay.
+    registered method replay.  NaN values remain null in the canonical digest;
+    SMA50 rows cover the true warm-up dates through ``delta``.
     """
 
     if not isinstance(frame, pd.DataFrame) or frame.empty:
@@ -717,13 +747,26 @@ def build_indicator_metadata(
     calculation_end: str,
     dependency_versions: Mapping[str, Any] | None = None,
 ) -> tuple[Any, pd.DataFrame]:
-    """Registered ``line_break_3`` metadata plus its computed signal frame."""
+    """Registered method metadata plus its computed signal frame.
+
+    ``case_id`` selects the case's approved method; both PYRAMID and SMA50 use
+    the same shared method computation/replay APIs.
+    """
 
     from backtest_lab.strategies.gold_trend_research import indicator_methods
 
     methods = indicator_methods.compute_asset_methods(asset_id, closes)
+    indicator_name = (
+        indicator_methods.INDICATOR_LINE_BREAK
+        if case_id.endswith("__PYRAMID")
+        else indicator_methods.INDICATOR_SMA50_DEVIATION
+        if case_id.endswith("__SMA50")
+        else None
+    )
+    if indicator_name is None:
+        raise R02PipelineError(f"{case_id}: unsupported indicator method")
     metadata = methods.series_metadata(
-        indicator_methods.INDICATOR_LINE_BREAK,
+        indicator_name,
         price_basis=price_basis,
         calculation_start=calculation_start,
         calculation_end=calculation_end,
@@ -734,7 +777,7 @@ def build_indicator_metadata(
         ),
         asset_id=asset_id,
     )
-    return metadata, methods.frame(indicator_methods.INDICATOR_LINE_BREAK)
+    return metadata, methods.frame(indicator_name)
 
 
 def _run_metadata_value(
@@ -800,7 +843,7 @@ def recover_catalog_registration(
         catalog_path,
         strategy_id=STRATEGY_ID,
         revision=REVISION,
-        purpose="user-approved 15-case FULL r02 study",
+        purpose="user-approved 20-case FULL r02 study",
         spec_path="doc/strategies/20261202-gold-trend-research-r02.md",
         revision_purpose="user-approved 15-case FULL r02 study",
         validator=lambda path: verify_r02_database(
@@ -1758,7 +1801,7 @@ def prepare_r02_study(
     fixture_mode: bool = False,
     calendar_path: str | os.PathLike[str] | None = None,
 ) -> R02StudyPlan:
-    """Build the 15-case plan and fail closed on any open data/policy issue.
+    """Build the 20-case plan and fail closed on any open data/policy issue.
 
     The production defaults are the user-approved adjusted-close basis and
     integer research units over 2013-01-01..2026-11-06 with a 2012 warm-up.
@@ -1959,6 +2002,7 @@ def _initial_settings(plan: R02StudyPlan) -> dict[str, Any]:
         "assets": list(ASSET_SYMBOLS),
         "strategies": list(STRATEGY_TOKENS),
         "pyramid_defaults": dict(DEFAULT_PYRAMID_PARAMS),
+        "sma50_defaults": dict(DEFAULT_SMA50_PARAMS),
         "trend25": dict(TREND25_PARAMS),
         "framework_baseline_run_key": plan.baseline_run_key,
     }
@@ -2034,7 +2078,7 @@ def _writer_metadata(
         "run_key": f"{STRATEGY_ID}/{REVISION}/{run_id}",
         "strategy_id": STRATEGY_ID,
         "revision": REVISION,
-        "execution_kind": "native_r02_15_case_stockdb",
+        "execution_kind": "native_r02_20_case_stockdb",
         "schema_version": SCHEMA_VERSION,
         "contract_version": CONTRACT_VERSION,
         "input_fingerprint": fingerprint,
@@ -2128,6 +2172,7 @@ def load_r02_engine() -> Any:
         "run_case",
         "runtime_config",
         "DEFAULT_PYRAMID_PARAMS",
+        "DEFAULT_SMA50_PARAMS",
         "CASE_LABELS",
         "TRANSACTION_COST_RATE",
     )
@@ -2138,7 +2183,7 @@ def load_r02_engine() -> Any:
         )
     if set(getattr(r02, "CASE_LABELS", {})) != set(STRATEGY_TOKENS):
         raise R02EngineUnavailable(
-            "r02 CASE_LABELS must cover exactly BH/TREND25/PYRAMID"
+            "r02 CASE_LABELS must cover exactly BH/TREND25/PYRAMID/SMA50"
         )
     return r02
 
@@ -2351,6 +2396,13 @@ def _persist_signal_decisions(
             raise R02PipelineError(
                 f"{spec.case_id}: decision {index} has no signal timestamp"
             )
+        if spec.token == "SMA50":
+            # D, previous_D and Delta are signal-frame diagnostics, not durable
+            # decision details.  The frame digest/replay remains authoritative.
+            record = {
+                key: value for key, value in record.items()
+                if key not in {"deviation", "previous_deviation", "delta"}
+            }
         if last_timestamp is not None and signal > str(last_timestamp)[:10]:
             raise R02PipelineError(
                 f"{spec.case_id}: decision timestamp {signal} is after the "
@@ -2668,7 +2720,7 @@ def _execute_r02_cases(
     series_by_symbol = _series_from_snapshot(snapshot)
     indicator_by_case: dict[str, tuple[Any, pd.DataFrame]] = {}
     for spec in plan.cases:
-        if spec.token != "PYRAMID":
+        if spec.token not in {"PYRAMID", "SMA50"}:
             continue
         close = series_by_symbol[spec.asset]
         active = close.loc[close.index >= pd.Timestamp(plan.requested_start)]
@@ -2707,6 +2759,9 @@ def _execute_r02_cases(
         "PYRAMID": dict(
             getattr(engine, "DEFAULT_PYRAMID_PARAMS", DEFAULT_PYRAMID_PARAMS)
         ),
+        "SMA50": dict(
+            getattr(engine, "DEFAULT_SMA50_PARAMS", DEFAULT_SMA50_PARAMS)
+        ),
     }
     indicator_series_records: list[Any] = []
     indicator_links: dict[str, set[str]] = {}
@@ -2721,7 +2776,7 @@ def _execute_r02_cases(
             symbol: str, strategy: Any, *, case_id: str = spec.case_id
         ) -> Callable[..., None]:
             adapter = _DecisionAdapter(
-                strategy, defer_decisions=spec.token == "PYRAMID"
+                strategy, defer_decisions=spec.token in {"PYRAMID", "SMA50"}
             )
             return writer.observer(case_id, adapter)
 
@@ -2739,7 +2794,7 @@ def _execute_r02_cases(
             raise R02PipelineError(
                 f"{spec.case_id}: engine returned no Runtime result"
             )
-        if spec.token == "PYRAMID":
+        if spec.token in {"PYRAMID", "SMA50"}:
             plan_record, method_frame = indicator_by_case[spec.case_id]
             actual_signals = getattr(payload.get("strategy"), "signals", None)
             if not isinstance(actual_signals, pd.DataFrame):
@@ -2751,7 +2806,7 @@ def _execute_r02_cases(
             if actual_summary != method_summary:
                 raise R02PipelineError(
                     f"{spec.case_id}: runtime signals differ from the "
-                    "registered line_break_3 method"
+                    f"registered {plan_record.indicator_name} method"
                 )
             frame_digests[plan_record.fingerprint] = actual_summary
             indicator_series_records.append(plan_record)
@@ -2765,7 +2820,7 @@ def _execute_r02_cases(
                 for record in _normalized_decision_records(decisions)
             ]
         )
-        if spec.token == "PYRAMID":
+        if spec.token in {"PYRAMID", "SMA50"}:
             _persist_signal_decisions(writer, spec, decisions)
         else:
             _flush_unobserved_decisions(writer, spec, decisions)
@@ -2819,7 +2874,7 @@ def execute_r02_run(
     execution_approved: bool = False,
     catalog_path: str | os.PathLike[str] | None = None,
 ) -> R02RunResult:
-    """Execute the 15-case study through the shared FULL Runner lifecycle.
+    """Execute the 20-case study through the shared FULL Runner lifecycle.
 
     The Runner owns Run-id allocation, durable staging, stage-level resume,
     export/validation ordering, immutable local finalization and verification-
@@ -2872,10 +2927,32 @@ def execute_r02_run(
         revision=REVISION,
         run_root=root,
         requested_run_id=requested_run_id,
-        purpose="user-approved 15-case FULL r02 study",
+        purpose="user-approved 20-case FULL r02 study",
         spec_path="doc/strategies/20261202-gold-trend-research-r02.md",
         revision_purpose="user-approved 15-case FULL r02 study",
     )
+    def validate_stage(context: runner_module.RunContext) -> dict[str, Any]:
+        verified = verify_r02_database(
+            context.db_path,
+            expected_cases=len(plan.cases),
+            expected_window=(plan.requested_start, plan.requested_end),
+            expected_price_basis=plan.price_basis,
+            expected_share_semantics=plan.share_semantics,
+        )
+        common_ids = {
+            check["check_id"]
+            for check in runner_module.default_validate(context)["checks"]
+        }
+        return {
+            "status": verified["status"],
+            "checks": [
+                check for check in verified["checks"]
+                if check["check_id"] not in common_ids
+            ],
+            "failures": verified["failures"],
+            "expected_cases": len(plan.cases),
+        }
+
     execution = runner_module.RunExecution(
         fingerprint=fingerprint,
         expected_cases=len(plan.cases),
@@ -2898,13 +2975,7 @@ def execute_r02_run(
         export=lambda context: export_r02_research(
             context.db_path, context.research_dir
         ),
-        validate=lambda context: _verify_r02_specific(
-            context.db_path,
-            expected_cases=len(plan.cases),
-            expected_window=(plan.requested_start, plan.requested_end),
-            expected_price_basis=plan.price_basis,
-            expected_share_semantics=plan.share_semantics,
-        ),
+        validate=validate_stage,
         document=lambda context, export_payload, validation_payload: (
             _write_r02_documents(
                 context=context,
@@ -2984,6 +3055,9 @@ def _comparison_pairs_from_archive(db_path: Path) -> list[dict[str, Any]]:
             ("PYRAMID", "BH"),
             ("TREND25", "BH"),
             ("PYRAMID", "TREND25"),
+            ("SMA50", "BH"),
+            ("SMA50", "TREND25"),
+            ("SMA50", "PYRAMID"),
         ):
             left = roles.get(left_kind)
             right = roles.get(right_kind)
@@ -3320,7 +3394,11 @@ def _verify_r02_specific(
         replay_evidence: list[dict[str, Any]] = []
         replay_status: dict[str, Any] = {}
         indicator_rows: list[dict[str, Any]] = []
-        pyramid_expected = max(1, expected_cases // len(STRATEGY_TOKENS))
+        expected_series = (
+            len(ASSET_SYMBOLS) * 2
+            if expected_cases == EXPECTED_CASES
+            else None
+        )
         try:
             from backtest_lab.strategies.gold_trend_research import (
                 indicator_methods as indicator_module,
@@ -3352,25 +3430,39 @@ def _verify_r02_specific(
                 indicator_failures.append(
                     {"problem": "no indicator_series rows"}
                 )
-            pyramid_ids = sorted(
+            indicator_ids = sorted(
                 str(row[0])
                 for row in connection.execute(
-                    "SELECT case_id FROM cases WHERE kind='PYRAMID'"
+                    "SELECT case_id FROM cases WHERE kind IN ('PYRAMID','SMA50')"
                 )
             )
-            if len(pyramid_ids) != pyramid_expected:
+            signal_assets = connection.execute(
+                "SELECT COUNT(DISTINCT a.symbol) FROM cases c "
+                "JOIN case_assets ca ON ca.case_pk=c.case_pk "
+                "JOIN assets a ON a.asset_pk=ca.asset_pk "
+                "WHERE c.kind IN ('PYRAMID','SMA50') AND ca.role='trade'"
+            ).fetchone()[0]
+            signal_kinds = {
+                str(row[0]) for row in connection.execute(
+                    "SELECT DISTINCT kind FROM cases WHERE kind IN ('PYRAMID','SMA50')"
+                )
+            }
+            expected_signal_series = int(signal_assets) * len(signal_kinds)
+            if expected_series is not None:
+                expected_signal_series = expected_series
+            if expected_series is not None and len(indicator_ids) != len(indicator_rows):
                 indicator_failures.append(
                     {
-                        "problem": "pyramid case count",
-                        "expected": pyramid_expected,
-                        "actual": len(pyramid_ids),
+                        "problem": "approved case/series count",
+                        "cases": len(indicator_ids),
+                        "series": len(indicator_rows),
                     }
                 )
-            if len(indicator_rows) != pyramid_expected:
+            if len(indicator_rows) != expected_signal_series:
                 indicator_failures.append(
                     {
                         "problem": "indicator series count",
-                        "expected": pyramid_expected,
+                        "expected": expected_signal_series,
                         "actual": len(indicator_rows),
                     }
                 )
@@ -3379,12 +3471,20 @@ def _verify_r02_specific(
                 for row in indicator_rows
                 for case_id in row["case_ids"]
             )
-            if linked_cases != pyramid_ids:
+            if linked_cases != indicator_ids:
                 indicator_failures.append(
                     {
                         "problem": "case link mismatch",
-                        "expected": pyramid_ids,
+                        "expected": indicator_ids,
                         "actual": linked_cases,
+                    }
+                )
+            if expected_series is not None and len(indicator_rows) != expected_series:
+                indicator_failures.append(
+                    {
+                        "problem": "approved series count",
+                        "expected": expected_series,
+                        "actual": len(indicator_rows),
                     }
                 )
             prices_by_asset: dict[str, pd.Series] = {}
@@ -3491,14 +3591,14 @@ def _verify_r02_specific(
             _check(
                 "run:indicator_replay",
                 not indicator_failures
-                and len(indicator_rows) == pyramid_expected
+                and len(indicator_rows) == expected_signal_series
                 and len(replay_evidence) == len(indicator_rows),
                 {
-                    "series": pyramid_expected,
-                    "links": pyramid_expected,
-                    "method": "line_break_3",
+                    "series": len(indicator_rows),
+                    "links": len(indicator_ids),
+                    "methods": ["line_break_3", "sma50_deviation"],
                     "compare": "actual execution signals vs replay "
-                    "(dates, values, direction, confirmed blocks)",
+                    "(dates, values, direction, deviation changes, confirmed blocks)",
                 },
                 {
                     "replay": replay_status,
@@ -3618,6 +3718,187 @@ def _verify_r02_specific(
     }
 
 
+def _verify_sma50_results(
+    connection: sqlite3.Connection,
+) -> dict[str, Any]:
+    """Recompute SMA50 decision rules and integer fills from archived inputs."""
+
+    failures: list[dict[str, Any]] = []
+    evidence: list[dict[str, Any]] = []
+    rows = connection.execute(
+        "SELECT c.case_pk, c.case_id, c.parameters_json, a.asset_pk "
+        "FROM cases c JOIN case_assets ca ON ca.case_pk=c.case_pk "
+        "JOIN assets a ON a.asset_pk=ca.asset_pk "
+        "WHERE c.kind='SMA50' AND ca.role='trade' ORDER BY c.case_id"
+    ).fetchall()
+    try:
+        for case_pk, case_id, raw_parameters, asset_pk in rows:
+            parameters = json.loads(str(raw_parameters))
+            price_rows = connection.execute(
+                "SELECT timestamp, close FROM input_prices "
+                "WHERE asset_pk=? ORDER BY timestamp", (int(asset_pk),)
+            ).fetchall()
+            prices = pd.Series(
+                [float(row[1]) for row in price_rows],
+                index=pd.to_datetime([str(row[0]) for row in price_rows]),
+            )
+            sma50 = prices.rolling(50, min_periods=50).mean()
+            deviation = 100.0 * (prices / sma50 - 1.0)
+            previous = deviation.shift(1)
+            delta = deviation - previous
+            valid = deviation.notna() & previous.notna() & delta.notna()
+            window = connection.execute(
+                "SELECT start_date, end_date FROM cases WHERE case_pk=?",
+                (int(case_pk),),
+            ).fetchone()
+            first_state = connection.execute(
+                "SELECT MIN(timestamp) FROM case_state "
+                "WHERE case_pk=? AND is_prestart=0", (int(case_pk),)
+            ).fetchone()[0]
+            first_execution = pd.Timestamp(first_state or window[0])
+            judgment_start = prices.index[
+                max(0, prices.index.get_loc(first_execution) - 1)
+            ]
+            expected_dates = list(
+                prices.index[
+                    deviation.notna()
+                    & (prices.index >= judgment_start)
+                    & (prices.index <= pd.Timestamp(window[1]))
+                ].strftime("%Y-%m-%d")
+            )
+            decisions = connection.execute(
+                "SELECT decision_id, timestamp, details_json FROM decisions "
+                "WHERE case_pk=? ORDER BY decision_id", (int(case_pk),)
+            ).fetchall()
+            details = [
+                (int(row[0]), str(row[1]), json.loads(str(row[2])))
+                for row in decisions
+            ]
+            actual_dates = [row[1] for row in details]
+            if actual_dates != expected_dates:
+                failures.append({
+                    "case_id": case_id,
+                    "problem": "decision dates differ from finite D/Delta dates",
+                    "expected": expected_dates[:3],
+                    "actual": actual_dates[:3],
+                })
+                continue
+            fills = connection.execute(
+                "SELECT decision_id, timestamp, side, quantity, reference_price, "
+                "fill_price, notional, fee, slippage, cost FROM fills "
+                "WHERE case_pk=? ORDER BY fill_id", (int(case_pk),)
+            ).fetchall()
+            holdings = connection.execute(
+                "SELECT h.timestamp, h.quantity FROM asset_holdings h "
+                "WHERE h.case_pk=? ORDER BY h.timestamp", (int(case_pk),)
+            ).fetchall()
+            if any(abs(float(row[1]) - round(float(row[1]))) > 1e-9
+                   or float(row[1]) < 0.0 for row in holdings):
+                failures.append({"case_id": case_id, "problem": "non-integer/negative holding"})
+            if any(
+                float(row[3]) <= 0.0
+                or abs(float(row[3]) - round(float(row[3]))) > 1e-9
+                for row in fills
+            ):
+                failures.append({"case_id": case_id, "problem": "non-positive/non-integer fill"})
+            fill_by_decision = {int(row[0]): row for row in fills if row[0] is not None}
+            unit = INITIAL_CASH * float(parameters["order_ratio"])
+            expected_quantity = 0
+            filled_count = 0
+            for decision_id, date_text, detail in details:
+                stamp = pd.Timestamp(date_text)
+                d_value = float(deviation.loc[stamp])
+                previous_value = float(previous.loc[stamp])
+                change = float(delta.loc[stamp])
+                held = float(detail.get("pretrade_quantity", 0.0))
+                if pd.isna(change) and pd.isna(previous_value):
+                    order_type, budget = "hold", 0.0
+                elif not math.isclose(float(change), d_value - previous_value, abs_tol=1e-9):
+                    failures.append({"case_id": case_id, "problem": "Delta != D - previous_D"})
+                    continue
+                elif d_value > 0.0 and previous_value <= 0.0:
+                    order_type, budget = "entry", unit
+                elif d_value > 0.0 and change > 0.0:
+                    if held > 0.0:
+                        order_type, budget = "buy", unit
+                    else:
+                        order_type, budget = "entry", unit
+                elif change < 0.0:
+                    order_type, budget = "sell", 2.0 * unit
+                else:
+                    order_type, budget = "hold", 0.0
+                if detail.get("order_type") != order_type:
+                    failures.append({"case_id": case_id, "problem": "D/Delta order rule"})
+                    continue
+                if not math.isclose(float(detail.get("order_unit", -1)), unit, abs_tol=1e-9):
+                    failures.append({"case_id": case_id, "problem": "order_unit is not fixed U"})
+                expected_reference = float(prices.loc[stamp])
+                if not math.isclose(
+                    float(detail.get("reference_close", -1)), expected_reference, abs_tol=1e-9
+                ):
+                    failures.append({"case_id": case_id, "problem": "signal close mismatch"})
+                if not math.isclose(float(detail.get("requested_budget", -1)), budget, abs_tol=1e-9):
+                    failures.append({"case_id": case_id, "problem": "fixed U budget rule"})
+                fill = fill_by_decision.get(decision_id)
+                if order_type == "hold":
+                    if fill is not None or detail.get("execution_status") != "no_fill":
+                        failures.append({"case_id": case_id, "problem": "hold produced a fill"})
+                    continue
+                if fill is None:
+                    if detail.get("execution_status") not in {"pending", "no_fill"}:
+                        failures.append({"case_id": case_id, "problem": "missing fill/status"})
+                    continue
+                filled_count += 1
+                execution = str(fill[1])
+                next_date = prices.index[prices.index.get_loc(stamp) + 1].strftime("%Y-%m-%d")
+                if execution != next_date:
+                    failures.append({"case_id": case_id, "problem": "fill is not next close"})
+                reference = float(prices.loc[pd.Timestamp(execution)])
+                if order_type == "entry" or order_type == "buy":
+                    if d_value <= 0.0:
+                        failures.append({"case_id": case_id, "problem": "negative-deviation buy"})
+                    expected_quantity = min(
+                        math.floor(budget / reference + 1e-12),
+                        math.floor(float(detail.get("pretrade_cash", 0.0)) /
+                                   (reference * (1.0 + SLIPPAGE_RATE) * (1.0 + FEE_RATE)) + 1e-12),
+                    )
+                    expected_quantity = max(0, expected_quantity)
+                    if str(fill[2]) != "buy":
+                        failures.append({"case_id": case_id, "problem": "buy side mismatch"})
+                else:
+                    expected_quantity = max(0, min(
+                        math.floor(budget / reference + 1e-12), int(held)
+                    ))
+                    if str(fill[2]) != "sell":
+                        failures.append({"case_id": case_id, "problem": "sell side mismatch"})
+                expected_fill_price = reference * (
+                    1.0 + SLIPPAGE_RATE if str(fill[2]) == "buy" else 1.0 - SLIPPAGE_RATE
+                )
+                if not math.isclose(float(fill[4]), reference, abs_tol=1e-9):
+                    failures.append({"case_id": case_id, "problem": "fill reference price"})
+                if not math.isclose(float(fill[5]), expected_fill_price, abs_tol=1e-9):
+                    failures.append({"case_id": case_id, "problem": "fill slippage price"})
+                expected_notional = expected_fill_price * expected_quantity
+                expected_fee = expected_notional * FEE_RATE
+                expected_slippage = reference * SLIPPAGE_RATE * expected_quantity
+                for actual, expected, problem in (
+                    (float(fill[6]), expected_notional, "fill notional"),
+                    (float(fill[7]), expected_fee, "fill fee"),
+                    (float(fill[8]), expected_slippage, "fill slippage"),
+                    (float(fill[9]), expected_fee + expected_slippage, "fill cost"),
+                ):
+                    if not math.isclose(actual, expected, abs_tol=1e-8):
+                        failures.append({"case_id": case_id, "problem": problem})
+                if int(detail.get("quantity", -1)) != expected_quantity or not math.isclose(
+                    float(fill[3]), expected_quantity, abs_tol=1e-9
+                ):
+                    failures.append({"case_id": case_id, "problem": "integer quantity/holding limit"})
+            evidence.append({"case_id": case_id, "decisions": len(details), "linked_fills": filled_count})
+    except Exception as exc:  # noqa: BLE001 - surfaced as a failed check
+        failures.append({"problem": f"{type(exc).__name__}: {exc}"[:400]})
+    return {"failures": failures[:10], "cases": evidence, "failure_count": len(failures)}
+
+
 def verify_r02_database(
     db_path: str | os.PathLike[str],
     *,
@@ -3647,9 +3928,29 @@ def verify_r02_database(
         expected_price_basis=expected_price_basis,
         expected_share_semantics=expected_share_semantics,
     )
-    checks = [*common["checks"], *specific["checks"]]
+    sma50_connection = _open_readonly(Path(db_path))
+    try:
+        sma50 = _verify_sma50_results(sma50_connection)
+    finally:
+        sma50_connection.close()
+    sma50_count = int(sma50.pop("failure_count"))
+    expected_sma50 = (
+        len(ASSET_SYMBOLS) if expected_cases == EXPECTED_CASES else None
+    )
+    sma50_passed = sma50_count == 0 and (
+        expected_sma50 is None or len(sma50["cases"]) == expected_sma50
+    )
+    sma50_check = _check(
+        "run:sma50_decision_rules",
+        sma50_passed,
+        "finite D/Delta decisions, fixed U budgets, next-close integer fills",
+        sma50,
+        "independent whole-result SMA50 decision and fill reconstruction",
+    )
+    checks = [*common["checks"], *specific["checks"], sma50_check]
     failures = [check for check in checks if check["status"] == "fail"]
     return {
+        **specific,
         "status": "fail" if failures else "pass",
         "checks": checks,
         "failures": failures,
@@ -4177,7 +4478,7 @@ def write_r02_artifacts(
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Inspect stock.db coverage and build the r02 15-case FULL plan. "
+            "Inspect stock.db coverage and build the r02 20-case FULL plan. "
             "This command never executes the study or writes a Run directory."
         )
     )

@@ -254,9 +254,10 @@ class IndicatorLine:
 class AlternativeChart:
     """A recorded alternative-chart geometry supplied by analysis.
 
-    ``frame`` is indexed by real confirmed dates and carries the block columns
-    understood by :func:`backtest_lab.reporting.composer.line_break_layer`
-    (``line_open``, ``line_close``, ``direction``, ``line_formed``).
+    ``frame`` is indexed by real dates.  ``line_break`` frames carry the block
+    columns understood by :func:`backtest_lab.reporting.composer.line_break_layer`
+    (``line_open``, ``line_close``, ``direction``, ``line_formed``); ``line``
+    frames carry supplied ``values`` and are never computed here.
     """
 
     key: str
@@ -264,6 +265,11 @@ class AlternativeChart:
     unit: str
     basis: str
     frame: pd.DataFrame
+    chart_type: str = "line_break"
+
+    @property
+    def kind(self) -> str:
+        return self.chart_type
 
 
 # Archived quantities and prices are floats; these tolerances only decide a
@@ -1869,7 +1875,12 @@ def _normalise_alternatives(
             raise ValueError(f"alternative {key!r} requires a dated frame")
         if frame.index.has_duplicates or frame.index.hasnans:
             raise ValueError(f"alternative {key!r} requires ordered unique dates")
-        missing = {"line_open", "line_close", "direction", "line_formed"} - set(frame.columns)
+        if item.chart_type == "line_break":
+            missing = {"line_open", "line_close", "direction", "line_formed"} - set(frame.columns)
+        elif item.chart_type == "line":
+            missing = {"values"} - set(frame.columns)
+        else:
+            raise ValueError(f"alternative {key!r} has unsupported chart type {item.chart_type!r}")
         if missing:
             raise ValueError(
                 f"alternative {key!r} is missing columns: " + ", ".join(sorted(missing))
@@ -2816,7 +2827,7 @@ def _build_page(data: PageData):
         Tabs,
     )
 
-    from .composer import line_break_layer
+    from .composer import line_break_layer, line_layer
 
     palette = DEFAULT_PALETTE
     grid = _shared_grid(data)
@@ -3421,12 +3432,27 @@ def _build_page(data: PageData):
             chart.label, x_range, unit=chart.unit, height=260,
             name=f"optimized-panel-alternative-{key}",
         )
-        renderers = composer.add(
-            line_break_layer(
-                key, chart.label, chart.frame, unit=chart.unit, basis=chart.basis
+        if chart.chart_type == "line":
+            values = pd.Series(
+                pd.to_numeric(chart.frame["values"], errors="coerce").to_numpy(dtype=float),
+                index=chart.frame.index,
+            ).dropna()
+            if values.empty:
+                continue
+            renderers = composer.add(
+                line_layer(key, chart.label, values, unit=chart.unit, basis=chart.basis)
             )
-        )
-        _share_horizontal_segment_y(renderers)
+            composer.figure.add_layout(
+                Span(location=0, dimension="width", line_color="#94a3b8",
+                     line_dash="dashed", line_width=1)
+            )
+        else:
+            renderers = composer.add(
+                line_break_layer(
+                    key, chart.label, chart.frame, unit=chart.unit, basis=chart.basis
+                )
+            )
+            _share_horizontal_segment_y(renderers)
         # Actual execution markers reuse the one shared fill source: same date,
         # recorded fill price, case/glyph classification, and primary-only
         # visibility as the price panel.  No second fill ledger is serialised.

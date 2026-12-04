@@ -15,6 +15,16 @@ Runtime/Portfolio accounting path:
   next-session fill separately in ``execution_date``; no-fill judgments are
   retained, and a confirmed final block with no next session is stored as
   ``execution_status='pending'`` with a null execution date.
+* ``SMA50``: prior completed 50-day SMA deviation, ``D = 100 * (close / SMA50
+  - 1)``.  Warm-up is allowed and execution is at the next close.  A new
+  non-positive deviation or its first positive recovery buys one entry unit;
+  a positive deviation above its prior value buys one buy unit (or one entry
+  unit when flat); a lower deviation sells two sell units regardless of sign.
+  Equal or invalid deviations hold.  ``U = initial_cash * order_ratio`` is
+  fixed, there is no forced liquidation, and the final signal remains pending.
+  Decisions carry both deviations, their delta, order intent, fixed budget,
+  quantity, pre-trade state and execution prices.  The replay frame is exposed
+  in memory but no indicator values are persisted.
 * ``TREND25``: r01 carry-over Trend 2.5 monthly target update (k_up=2.5,
   k_down=2.0, initial target 0.60) with integer order quantities.
 * ``BH``: integer Buy & Hold.
@@ -45,6 +55,7 @@ import pandas as pd
 from backtest_lab.core import (
     BacktestResult,
     Order,
+    PortfolioSnapshot,
     Runtime,
     RuntimeConfig,
     RuntimeObserver,
@@ -63,6 +74,7 @@ from .concept_engine import (
     _MonthlyTrend,
     _normalize_close,
 )
+from .indicator_methods import INDICATOR_SMA50_DEVIATION, build_indicator_series
 
 STRATEGY_ID = "gold_trend_research"
 REVISION = "r02"
@@ -76,11 +88,12 @@ _SLIPPAGE_SHARE = (EX05_SLIPPAGE_BPS / 10_000.0) / TRANSACTION_COST_RATE
 TREND25_K_UP = 2.5
 TREND25_K_DOWN = 2.0
 
-KINDS = ("BH", "TREND25", "PYRAMID")
+KINDS = ("BH", "TREND25", "PYRAMID", "SMA50")
 CASE_LABELS = {
     "BH": "Buy & Hold",
     "TREND25": "Trend 2.5",
     "PYRAMID": "3LB Pyramiding",
+    "SMA50": "SMA50 Deviation Pyramiding",
 }
 
 PYRAMID_COLUMNS = (
@@ -94,6 +107,24 @@ PYRAMID_COLUMNS = (
     "line_formed",
     "reversal",
     "block",
+    "order_type",
+    "requested_budget",
+    "quantity",
+    "pretrade_quantity",
+    "pretrade_cash",
+    "order_unit",
+)
+
+SMA50_COLUMNS = (
+    "timestamp",
+    "signal_date",
+    "execution_date",
+    "execution_status",
+    "reference_close",
+    "execution_reference_close",
+    "deviation",
+    "previous_deviation",
+    "delta",
     "order_type",
     "requested_budget",
     "quantity",
@@ -162,6 +193,11 @@ class PyramidParams:
 
 
 DEFAULT_PYRAMID_PARAMS = PyramidParams().as_dict()
+DEFAULT_SMA50_PARAMS = PyramidParams(
+    entry_multiplier=1.0,
+    buy_multiplier=1.0,
+    sell_multiplier=2.0,
+).as_dict()
 
 
 def pyramid_params(**overrides: float) -> dict[str, float]:
@@ -405,6 +441,197 @@ class ThreeLineBreakPyramiding:
 
 
 @dataclass
+class Sma50DeviationPyramiding:
+    """Prior-close SMA50 deviation pyramiding with next-close integer orders."""
+
+    symbol: str
+    signals: pd.DataFrame
+    initial_cash: float
+    sizing: PyramidParams = field(default_factory=PyramidParams)
+    config: RuntimeConfig = field(default_factory=runtime_config)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
+    _last_signal_date: pd.Timestamp | None = None
+
+    def __post_init__(self) -> None:
+        if not self.symbol:
+            raise ValueError("symbol is required")
+        if self.initial_cash <= 0.0:
+            raise ValueError("initial_cash must be positive")
+        required = {
+            "reference_close", "deviation", "previous_deviation", "delta"
+        }
+        missing = required - set(self.signals.columns)
+        if missing:
+            raise ValueError(f"signals missing columns: {', '.join(sorted(missing))}")
+
+    @property
+    def params(self) -> dict[str, float]:
+        return self.sizing.as_dict()
+
+    @property
+    def order_unit(self) -> float:
+        return float(self.initial_cash) * float(self.sizing.order_ratio)
+
+    def _classify(self, deviation: float, previous: float, held: float) -> tuple[str, float]:
+        if not (math.isfinite(deviation) and math.isfinite(previous)):
+            return "hold", 0.0
+        delta = deviation - previous
+        if deviation > 0.0 and previous <= 0.0:
+            return "entry", self.order_unit * float(self.sizing.entry_multiplier)
+        if deviation > 0.0 and delta > 0.0:
+            multiplier = self.sizing.buy_multiplier if held > 0.0 else self.sizing.entry_multiplier
+            order_type = "buy" if held > 0.0 else "entry"
+            return order_type, self.order_unit * float(multiplier)
+        if delta < 0.0:
+            return "sell", self.order_unit * float(self.sizing.sell_multiplier)
+        return "hold", 0.0
+
+    def _record(
+        self,
+        *,
+        signal_date: pd.Timestamp,
+        execution_date: pd.Timestamp | None,
+        execution_status: str,
+        state: pd.Series,
+        order_type: str,
+        requested_budget: float,
+        quantity: int,
+        held: float,
+        cash: float,
+        execution_close: float,
+    ) -> None:
+        self.decisions.append(
+            {
+                "timestamp": signal_date,
+                "signal_date": signal_date,
+                "execution_date": execution_date,
+                "execution_status": execution_status,
+                "reference_close": float(state["reference_close"]),
+                "execution_reference_close": float(execution_close),
+                "deviation": float(state["deviation"]),
+                "previous_deviation": float(state["previous_deviation"]),
+                "delta": float(state["delta"]),
+                "order_type": order_type,
+                "requested_budget": float(requested_budget),
+                "quantity": int(quantity),
+                "pretrade_quantity": float(held),
+                "pretrade_cash": float(cash),
+                "order_unit": self.order_unit,
+            }
+        )
+
+    def _orders(self, context: StrategyContext, state: pd.Series, signal_date: pd.Timestamp,
+                execution_date: pd.Timestamp | None, pending: bool = False) -> list[Order]:
+        price = float(context.prices[self.symbol])
+        held = float(context.portfolio.quantity(self.symbol))
+        cash = float(context.portfolio.cash)
+        order_type, budget = self._classify(
+            float(state["deviation"]), float(state["previous_deviation"]), held
+        )
+        if order_type in ("entry", "buy"):
+            quantity = _buy_quantity(budget, cash, price, self.config)
+            side = "buy"
+        elif order_type == "sell":
+            quantity = _sell_quantity(budget, held, price)
+            side = "sell"
+        else:
+            quantity = 0
+            side = "none"
+        if quantity <= 0:
+            side = "none"
+        status = "no_fill"
+        if pending and order_type != "hold":
+            status = "pending"
+            quantity = 0
+        elif quantity > 0:
+            status = "filled"
+        self._record(
+            signal_date=signal_date,
+            execution_date=execution_date,
+            execution_status=status,
+            state=state,
+            order_type=order_type,
+            requested_budget=budget,
+            quantity=quantity,
+            held=held,
+            cash=cash,
+            execution_close=float("nan") if pending else price,
+        )
+        if pending or quantity <= 0:
+            return []
+        return [Order(self.symbol, side, float(quantity))]
+
+    def on_step(self, context: StrategyContext) -> list[Order]:
+        latest = self.signals.index.searchsorted(context.timestamp, side="left") - 1
+        if latest < 0:
+            return []
+        signal_date = pd.Timestamp(self.signals.index[latest])
+        if signal_date >= pd.Timestamp(context.timestamp):
+            raise ValueError("signal date must precede execution date")
+        if self._last_signal_date is not None and signal_date <= self._last_signal_date:
+            return []
+        self._last_signal_date = signal_date
+        state = self.signals.iloc[latest]
+        if not bool(state["deviation"] == state["deviation"]):
+            return []
+        deviation = float(state["deviation"])
+        previous = float(state["previous_deviation"])
+        delta = float(state["delta"])
+        if not (math.isfinite(deviation) and math.isfinite(previous) and math.isfinite(delta)):
+            self._record(
+                signal_date=signal_date,
+                execution_date=pd.Timestamp(context.timestamp),
+                execution_status="no_fill",
+                state=state,
+                order_type="hold",
+                requested_budget=0.0,
+                quantity=0,
+                held=float(context.portfolio.quantity(self.symbol)),
+                cash=float(context.portfolio.cash),
+                execution_close=float(context.prices[self.symbol]),
+            )
+            return []
+        return self._orders(context, state, signal_date, pd.Timestamp(context.timestamp))
+
+    def finalize(self, last_timestamp: pd.Timestamp, cash: float, held: float) -> None:
+        """Retain the final valid signal without inventing a next session."""
+        last_timestamp = pd.Timestamp(last_timestamp)
+        position = self.signals.index.searchsorted(last_timestamp, side="right") - 1
+        if position < 0 or pd.Timestamp(self.signals.index[position]) != last_timestamp:
+            return
+        if self._last_signal_date is not None and last_timestamp <= self._last_signal_date:
+            return
+        self._last_signal_date = last_timestamp
+        state = self.signals.iloc[position]
+        if not all(math.isfinite(float(state[name])) for name in
+                   ("deviation", "previous_deviation", "delta")):
+            self._record(
+                signal_date=last_timestamp,
+                execution_date=None,
+                execution_status="no_fill",
+                state=state,
+                order_type="hold",
+                requested_budget=0.0,
+                quantity=0,
+                held=float(held),
+                cash=float(cash),
+                execution_close=float("nan"),
+            )
+            return
+        price = float(state["reference_close"])
+        # finalize receives only terminal cash/holdings; no fill is attempted.
+        context = StrategyContext(
+            timestamp=last_timestamp,
+            prices={self.symbol: price},
+            portfolio=PortfolioSnapshot(
+                cash=cash, positions={self.symbol: held} if held else {}
+            ),
+            history=pd.DataFrame(),
+        )
+        self._orders(context, state, last_timestamp, None, pending=True)
+
+
+@dataclass
 class _Trend25Integer:
     """r01 Trend 2.5 target logic wrapped with integer-only orders."""
 
@@ -496,10 +723,22 @@ def make_strategy(
 ):
     """Build one r02 case strategy.  No market data is fetched or inferred."""
     normalized_kind = _normalize_kind(kind)
-    if params is not None and normalized_kind != "PYRAMID":
-        raise ValueError("params only apply to the PYRAMID case")
+    if params is not None and normalized_kind not in ("PYRAMID", "SMA50"):
+        raise ValueError("params only apply to the PYRAMID and SMA50 cases")
     close = _normalize_close(symbol, close_series)
     runtime = config or RUNTIME_CONFIG
+    if normalized_kind == "SMA50":
+        sma50 = PyramidParams(**dict(params or DEFAULT_SMA50_PARAMS))
+        series = build_indicator_series(
+            INDICATOR_SMA50_DEVIATION,
+            close,
+            asset_id=symbol,
+            price_basis="adj_close_ratio",
+            warmup_start=close.index[0],
+            calculation_start=close.index[0],
+            calculation_end=close.index[-1],
+        )
+        return Sma50DeviationPyramiding(symbol, series.frame, initial_cash, sma50, runtime)
     if normalized_kind == "PYRAMID":
         pyramid = PyramidParams(**dict(params or DEFAULT_PYRAMID_PARAMS))
         signals = daily_line_break_signals(close, reversal_lines)
@@ -517,7 +756,11 @@ def make_strategy(
 
 
 def _decisions_frame(strategy: Any, kind: str) -> pd.DataFrame:
-    columns = PYRAMID_COLUMNS if kind == "PYRAMID" else DECISION_COLUMNS
+    columns = (
+        PYRAMID_COLUMNS if kind == "PYRAMID"
+        else SMA50_COLUMNS if kind == "SMA50"
+        else DECISION_COLUMNS
+    )
     return pd.DataFrame(strategy.decisions, columns=list(columns))
 
 
@@ -543,7 +786,7 @@ def _fills_frame(result: BacktestResult) -> pd.DataFrame:
 
 
 def _target_series(decisions: pd.DataFrame, kind: str, timestamps: pd.DatetimeIndex) -> pd.Series:
-    if kind == "PYRAMID":
+    if kind in ("PYRAMID", "SMA50"):
         return pd.Series(float("nan"), index=timestamps, dtype=float)
     if kind == "BH":
         return pd.Series(1.0, index=timestamps, dtype=float)
@@ -668,4 +911,5 @@ def run_case(
         "decisions": decisions,
         "fills": _fills_frame(result),
         "strategy": strategy,
+        "signals": strategy.signals if normalized_kind == "SMA50" else None,
     }
