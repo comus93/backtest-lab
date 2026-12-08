@@ -82,12 +82,12 @@ MCSVR repo D:/Workspace/github/backtest-lab에서 기존 환경과 dirty 상태�
 Python 함수/클래스 직접 import/call, snake_case, 명시적 typed input/output, 시간대와 가격 basis 보존. 예시(계약 스케치, 실제 구현 아님): `from backtest_lab.analysis.event_study import event_study`; 전략에서 명시적으로 함수 호출. YAML은 명세/사용 Block ID 기록이며 동적 객체 생성·연결을 하지 않는다. API 응답 경계 검증 및 pagination/timeout/retry는 provider 책임, 공시 판단은 전략 책임, 분석은 읽기 전용 snapshot 대상이다.
 
 ### OMP Orchestrator 지침 및 Job Alert
-실행 승인 후 기존 Rules와 Job Alert 스킬을 먼저 직접 확인한다. 기존 GitHub issue→Telegram 알림 경로를 사용하고 프로젝트/ID 등록 등 별도 알림 시스템을 만들지 않는다. 완료, 실패, blocked, 사용자 승인/답변 필요 시에만 알림; 일상 진행/중간 성공 알림 금지. 실제 block 이유/사용자 결정 내용을 전용 구역에 포함, OMP root context 사용/잔여율 및 StepFun 공유 구독 잔여율을 기존 스킬 형식대로 표시(조회 불가 시 명시). 승인/답변은 기존 OMP pane에서 처리하고 알림 송신을 승인으로 간주하지 않는다. 전달 여부 확인, 실패 시 원인 보고; Rules/스킬 자체 변경 금지. Orchestrator가 하위 에이전트를 조율하고 최종 검증/알림 책임을 갖는다. 각 Phase 결과에는 변경 파일, 테스트 명령/결과, 데이터 증거, blocker, 다음 의존 Gate를 포함한다.
+OMP Orchestrator는 rules.md의 Job Alert 규약을 참조한다.
 
 ### Boundaries
 Always: 최신 main/AGENTS/architecture-vnext/관련 명세와 실제 코드 확인; 기존 변경 보존; 영향 범위 테스트; 입력 및 결과 provenance 기록; Store 항목은 구현/테스트와 일치; 증거 없는 완료 금지.
 Ask first: H01~H05, 데이터 소스/기간/가격 기준 변경, 의존성 추가, 기존 Core/DB/Catalog/CI 계약 변경, 게시, 대량 수집, 연구 규칙 변경. OMP는 기술 세부 구현을 자율 결정하되 계약 변경은 GPT/사용자에게 반환한다.
-Never: 기존 FULL baseline 변경, stock.db 쓰기/갱신, 기존 전략 강제 이전, YAML 객체 조립 엔진, 별도 범용 Runtime/포지션 lifecycle/전체 스크리너, 비밀 commit, 무단 데이터 소스 혼합, 결측값 삭제/보간으로 성공 위장, 무단 게시/알림 시스템 변경.
+Never: 기존 FULL baseline 변경, stock.db 쓰기/갱신, 기존 전략 강제 이전, YAML 객체 조립 엔진, 별도 범용 Runtime/포지션 lifecycle/전체 스크리너, 비밀 commit, 무단 데이터 소스 혼합, 결측값 삭제/보간으로 성공 위장, 무단 게시.
 
 ### Open questions / Gate
 H01~H04의 실측/결정 미완료. 실제 Toss/DART API 호출, 로컬 파일 조사, 구현, 테스트 및 OMP dispatch는 아직 수행하지 않았다. 이 문서는 사용자 검토 후 기술 계획/작업 목록의 기준으로 사용한다.
