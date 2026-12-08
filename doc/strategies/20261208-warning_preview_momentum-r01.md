@@ -8,12 +8,12 @@
 
 ## Phase 0: 공시/가격 PoC
 MCSVR에서 dart-fss/OpenDART I003(시장조치/안내)을 최근 완결 1개월(2026-11) 전 시장 대상으로 페이지 전체 조회. 제목 정규화 및 원문 사유 분류, KIND 동일 기간 목록과 공시별 대사(누락/추가/정정/시각), 과거 2020 표본 확인. 실제 API 키는 환경 변수/기존 보안 저장 방식 사용; Git 금지. DART가 날짜만 제공할 경우 정확한 발표시각을 조작하지 말고 precision=date 기록, 보수적 다음 세션 접근 가능 가정 명시. 누락 또는 원문 부족이면 KIND 공급자로 대체 검토, 데이터 소스 혼용/기간 단축 자동 금지.
-Toss 공식 API에서 표본 이벤트의 OHLCV 일봉 및 필요 시 분봉, 페이지네이션, 시간대, 종목 매핑, 조정 가격 여부, 거래정지/상폐 종목, 오래된 기간 조회 가능성 확인. 기존 stock.db 업데이트나 변경 금지. 본 레포 main에서 공통 Toss 구현 미확인; 이전 장중 연구 로컬 코드 존재 여부 확인 후 재사용 가능성 판단. PoC는 소량 표본/coverage 보고, 전 기간 수집이나 구현 착수 아님.
+Toss 공식 API에서 표본 이벤트의 OHLCV 일봉 및 필요 시 분봉, 페이지네이션, 시간대, 종목 매핑, 조정 가격 여부, 거래정지/상폐 종목, 오래된 기간 조회 가능성 확인. 기존 stock.db 업데이트나 변경 금지. 2026-12-08 GPT 확인: MCSVR 별도 worktree D:/Workspace/github/backtest-lab-intraday-r01, branch feat/kospi-intraday-lite-r01, commit 6cfb81b의 market_data/toss/{client,loader,reader,cli}.py와 테스트를 재사용 후보로 확정. main에는 미반영. 인증 및 삼성전자 2026-12-01/2020-02-01 before 각각 5개 일봉 조회 성공. 기존 client는 1d/1m 지원하나 IntradayBar에 역의존하며 loader는 1m 전용. 기존 cache root D:/WORKSPACE/DB/market-data. PoC는 소량 표본/coverage 보고, 전 기간 수집이나 구현 착수 아님.
 
 ## 최소 통합 범위
 | 구분 | 기능 | 현재 구조와 조화 |
 | --- | --- | --- |
-| 신규 | 공통 Toss 가격 provider | providers/toss.py 제안; long-form 종목별 OHLCV 및 coverage, 필요 시 기존 data.py dense 어댑터는 별도 |
+| 재사용·확장 | 공통 Toss 가격 provider | 기존 market_data/toss 경로 유지; transport 재사용, 전략 의존 제거, 일봉 캐시 확장 및 coverage 검증 |
 | 신규 | dart-fss 공시 provider | providers/dart.py 제안; API 구현 격리, source ID/title/date/time precision/raw body/URL |
 | 신규 | 외부 입력 캐시 및 event model/store | Parquet/DuckDB 제안; 기존 stock.db 및 Run DB와 분리, 로컬 경로/ignore 확정 필요 |
 | 신규 | Event Study | analysis/event_study.py 제안; 공급자와 무관한 이벤트/가격/달력 입력 및 horizon별 결과 |
@@ -43,7 +43,7 @@ runs/<strategy_id>/<revision>/<run_id>/ 아래 기존 ID 및 불변성 규칙 �
 ## SDD 보완 — 2026-12-08
 
 ### Objective / Assumptions
-목표는 r01의 재현 가능한 이벤트 성과 검증과 실제 재사용 가능한 공통 블록의 확보다. 2×2 분류 DP는 향후 투자 운용 구조이며 r01은 자금 배분 없는 EVENT 연구다. 최근 완결 1개월(2026-11) PoC 및 2020 표본을 우선한다. 이전 Toss 수집 코드, 인증 상태, API의 역사 데이터 범위와 DART 공시 커버리지는 미확인이다. KIND는 대조 기준이며 DART 실패 시 대체 후보이지 자동 fallback이 아니다. 세부 경로/라이브러리 버전 및 입력 보관 경로는 현행 checkout 확인 후 확정한다.
+목표는 r01의 재현 가능한 이벤트 성과 검증과 실제 재사용 가능한 공통 블록의 확보다. 2×2 분류 DP는 향후 투자 운용 구조이며 r01은 자금 배분 없는 EVENT 연구다. 최근 완결 1개월(2026-11) PoC 및 2020 표본을 우선한다. Toss 기존 코드와 인증, 삼성전자 2020/2026 일봉 표본은 확인 완료. 전 종목 역사 데이터 범위 및 DART 대상 공시 커버리지는 미확인이다. KIND는 대조 기준이며 DART 실패 시 대체 후보이지 자동 fallback이 아니다. 세부 경로/라이브러리 버전 및 입력 보관 경로는 현행 checkout 확인 후 확정한다.
 
 ### Capability map (기존 Phase 구분 유지)
 | Module ID | 책임 | 의존 |
@@ -90,4 +90,11 @@ Ask first: H01~H05, 데이터 소스/기간/가격 기준 변경, 의존성 추�
 Never: 기존 FULL baseline 변경, stock.db 쓰기/갱신, 기존 전략 강제 이전, YAML 객체 조립 엔진, 별도 범용 Runtime/포지션 lifecycle/전체 스크리너, 비밀 commit, 무단 데이터 소스 혼합, 결측값 삭제/보간으로 성공 위장, 무단 게시.
 
 ### Open questions / Gate
-H01~H04의 실측/결정 미완료. 실제 Toss/DART API 호출, 로컬 파일 조사, 구현, 테스트 및 OMP dispatch는 아직 수행하지 않았다. 이 문서는 사용자 검토 후 기술 계획/작업 목록의 기준으로 사용한다.
+H01/H02 인증 준비 완료(아래 증거). H03/H04 미확정. dart-fss 라이브러리 조회, KIND 대사, 신규 구현 및 OMP dispatch는 미수행. 이 문서는 사용자 검토 후 기술 계획/작업 목록의 기준으로 사용한다.
+
+### Pre-flight 실측 기록 (2026-12-08, GPT)
+- H01 PASS: Windows User scope TOSS_CLIENT_ID/TOSS_CLIENT_SECRET 존재, 기존 TossClient로 토큰 1회 발급 및 삼성전자 005930 1d unadjusted 5건씩 조회(before 2026-12-01 및 2020-02-01, KST), cursor 존재. before 경계 2026-12-01 당일 포함 관측: 날짜 범위를 명시적으로 필터링하고 페이지 경계 중복 테스트 필요. 기존 intraday worktree .venv에서 성공; main .venv는 pyarrow 미설치로 import 실패. 기존 환경 변경 없음.
+- H02 PASS: Windows User scope DART_API_KEY 존재, 직접 OpenDART list.json I003 2026-11-01~30 page_count=1 응답 status=000, total_count=498(대상 지정예고 수 아님). dart-fss 및 KIND 대사 미실행.
+- AgentDock 기존 Process scope에는 세 환경변수 미반영. Windows User scope에서 읽거나 자식 실행 환경에 비밀값을 내부적으로 주입. 출력/로그/명령 인자/manifest/commit에 키 값 금지. 기존 Toss credential helper 활용 가능; DART도 명시적 set_api_key 또는 프로세스 내부 환경 주입. 재시작/계정 설정 변경 불필요.
+- MCSVR main worktree HEAD aad5e3f, AGENTS.md, doc/specifications.md, full_archive/runner.py 및 test_runner.py에 기존 미커밋 변경 확인. 여러 기존 untracked archive 존재. 절대 reset/stash/clean/checkout 덮어쓰기 금지. 최신 origin/main 기반 새 worktree 사용. intraday branch 6cfb81b의 코드만 선택적으로 참조/통합, 전체 branch merge 금지(별도 승인). 기존 1m cache 및 archive 불변.
+- 상세 실행 계획 및 승인 대상: [OMP execution plan](20261208-warning_preview_momentum-r01-plan.md). 현재 실행 위임 전.
