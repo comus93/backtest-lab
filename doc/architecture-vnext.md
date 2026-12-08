@@ -28,7 +28,7 @@ Block은 검증된 실제 Python 함수/클래스/모듈로 독립 재사용 가
 ## 4. 프레임워크 경계
 기존 Strategy → Runtime → Portfolio, FFN, read-only Reporting, FULL baseline, Run ID/Revision/불변 archive는 보존한다. 외부 데이터 공급자와 이벤트 연구는 독립 모듈로 추가하고 기존 core에 API 의존성을 넣지 않는다. 이벤트 데이터와 가격 데이터는 provider-neutral 계약으로 분리. 공시 데이터와 공시 신호 해석은 별도 책임이다.
 신규 연구는 기존 실행/검증/게시 기능을 필요한 만큼 활용한다. 기존 Runtime은 dense price matrix, 즉시 체결, 결측 불허 등의 제한이 있다. 향후 동적 포지션 실행은 실제 요구가 확인될 때 설계한다. Event Study에 회계/FFN을 강제하지 않는다.
-Toss Provider는 기존 가격 전략 및 분봉 전략에도 재사용 가능한 공통 블록. dart-fss는 Disclosure Provider 구현체로 격리하고 KIND 대체 가능성을 유지한다. 외부 의존성은 선택적 extras를 검토한다.
+Toss Provider는 기존 가격 전략 및 분봉 전략에도 재사용 가능한 공통 블록이다. 공시 공급자는 KIND `krx-kind-data-api` 0.1.0 (commit `aa03c840b700e21de5cf185ea8cb45cb7c46ba80`)을 채택하고 DART는 보류한다. KIND 라이브러리는 공식 API가 아니라 HTTP/HTML 접근 라이브러리다. 외부 의존성은 선택적 extras와 독립 환경으로 격리한다.
 
 ## 5. 설계와 실행 책임
 GPT/사용자는 투자 가설, 자료원 및 접근권한, 전략/공통 모듈 경계, 연구 정책과 수용 기준을 확정한다. OMP Orchestrator는 승인된 범위에서 코드 조사, 상세 기술 계획, 구현, 테스트, 데이터 수집 및 Run 검증을 담당한다. 사용자 결정이 필요한 사항은 임의 대체하지 않는다. OMP Orchestrator는 rules.md의 Job Alert 규약을 참조한다.

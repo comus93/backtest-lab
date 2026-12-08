@@ -1,0 +1,50 @@
+# Discovery index only; Python implementations are imported directly.
+blocks:
+  - id: provider.price.toss
+    category: Provider
+    description: TOSS OHLCV and exchange calendar client.
+    module: backtest_lab.market_data.toss.client
+    callable: TossClient
+    status: verified
+    tests: tests/market_data/toss/test_client.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
+  - id: storage.price.toss
+    category: Storage
+    description: Incremental TOSS price cache with per-interval coverage and hashes.
+    module: backtest_lab.market_data.toss.loader
+    callable: TossIncrementalLoader
+    status: verified
+    tests: tests/market_data/toss/test_loader.py, tests/market_data/toss/test_daily.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
+  - id: provider.disclosure.kind
+    category: Provider
+    description: KIND HTTP/HTML disclosure client; full-period live collection remains deferred.
+    module: backtest_lab.market_data.kind.client
+    callable: KindClient
+    status: verified_offline
+    tests: tests/market_data/kind/test_client.py, tests/market_data/kind/test_transport.py, tests/market_data/kind/test_collection.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
+  - id: storage.disclosure.kind
+    category: Storage
+    description: Hash-verified atomic KIND snapshot storage.
+    module: backtest_lab.market_data.kind.cache
+    callable: SnapshotWriter
+    status: verified_offline
+    tests: tests/market_data/kind/test_cache.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
+  - id: analysis.event_study
+    category: Analysis
+    description: Provider-neutral exchange-session event study.
+    module: backtest_lab.analysis.event_study
+    callable: event_study
+    status: verified
+    tests: tests/analysis/test_event_study.py, tests/event_output/test_integration.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
+  - id: storage.event_output
+    category: Storage
+    description: Local immutable EVENT artifacts and verification.
+    module: backtest_lab.event_output
+    callable: save_event_result
+    status: verified
+    tests: tests/event_output/test_event_output.py, tests/event_output/test_integration.py
+    contract: doc/strategies/20261208-warning_preview_momentum-r01.md
