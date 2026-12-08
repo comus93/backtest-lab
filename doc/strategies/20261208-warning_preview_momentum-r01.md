@@ -1,6 +1,6 @@
 # Warning Preview Momentum r01 — 적용 설계
 2026-12-08 KST | Strategy ID: warning_preview_momentum | Revision: r01
-상태: 설계 및 데이터 확보 검증 대기. 구현, 실행, 게시, OMP 위임 승인 아님.
+상태: SDD 요구사항 갱신, 사용자 검토 대기. 아래 Phase 0~3은 실행 범위 후보이며 현재 구현/실행/게시/OMP 위임 승인 아님.
 상위 방향: [vNext](../architecture-vnext.md).
 
 ## 연구 질문
@@ -18,7 +18,7 @@ Toss 공식 API에서 표본 이벤트의 OHLCV 일봉 및 필요 시 분봉, �
 | 신규 | 외부 입력 캐시 및 event model/store | Parquet/DuckDB 제안; 기존 stock.db 및 Run DB와 분리, 로컬 경로/ignore 확정 필요 |
 | 신규 | Event Study | analysis/event_study.py 제안; 공급자와 무관한 이벤트/가격/달력 입력 및 horizon별 결과 |
 | 신규 | 전략별 공시 필터/분류 및 연구 runner | strategies/warning_preview_momentum/r01.py; 특별 규칙은 전략에 유지, 재사용 입증 전 공통 블록으로 승격하지 않음 |
-| 확장 | registry + revision YAML | 중앙 인덱스/정형 명세; Python import 직접 사용 |
+| 확장 | Strategy Block Store + revision YAML | 중앙 인덱스/정형 명세; Python import 직접 사용 |
 | 확장 | EVENT 산출물/검증/게시 어댑터 | 기존 Run Output Contract/Catalog가 LITE/FULL 전용이므로 별도 계약 승인 전 공식 등록/게시 금지 |
 | 기존 활용 | Run ID/Revision, provenance, 검증 형식, reporting primitives | 기존 경로/원칙 활용, 실제 helper 호환성 확인 |
 | 비적용 | core.Runtime, Portfolio, FFN, FULL writer/accounting validator | r01은 자금 배분/체결 회계 연구 아님 |
@@ -33,9 +33,61 @@ runs/<strategy_id>/<revision>/<run_id>/ 아래 기존 ID 및 불변성 규칙 �
 
 ## 구현 순서와 범위 제한
 0. dart-fss/Toss PoC 및 증거 보고
-1. 자료원 결정 후 최소 provider/cache/event schema와 Registry/Blockset 규약 확정
+1. 자료원 결정 후 최소 provider/cache/event schema와 Block Store/Blockset 규약 확정
 2. 독립 Event Study 및 테스트, r01 전략 명세/YAML 및 runner
 3. 고정 입력으로 r01 실행, 검증 및 결과 평가
 4. 필요 시 EVENT Catalog/Pages 통합 승인 및 검증
 5. 투자 타당성 입증 시 별도 포트폴리오 실행 연구
 범용 Composer, 신규 Runtime, 포지션 lifecycle, 전체 시장 스크리너, 기존 전략 이전, FULL baseline 변경은 금지. 실제 구현은 별도 사용자 승인 후 수행한다.
+
+## SDD 보완 — 2026-12-08
+
+### Objective / Assumptions
+목표는 r01의 재현 가능한 이벤트 성과 검증과 실제 재사용 가능한 공통 블록의 확보다. 2×2 분류 DP는 향후 투자 운용 구조이며 r01은 자금 배분 없는 EVENT 연구다. 최근 완결 1개월(2026-11) PoC 및 2020 표본을 우선한다. 이전 Toss 수집 코드, 인증 상태, API의 역사 데이터 범위와 DART 공시 커버리지는 미확인이다. KIND는 대조 기준이며 DART 실패 시 대체 후보이지 자동 fallback이 아니다. 세부 경로/라이브러리 버전 및 입력 보관 경로는 현행 checkout 확인 후 확정한다.
+
+### Capability map (기존 Phase 구분 유지)
+| Module ID | 책임 | 의존 |
+| --- | --- | --- |
+| disclosure-provider | dart-fss 검증, 공시 목록/원문 수집, 대사 | 인증 및 자료원 Gate |
+| price-provider | Toss 인증 확인 후 과거 OHLCV 수집, coverage | 인증 Gate |
+| input-storage | 증분 캐시, event/price 정규화, 고정 snapshot | disclosure-provider, price-provider |
+| event-study | 거래일 정렬, horizon 수익률/통계, 독립 fixture | input-storage |
+| event-output | EVENT 결과 형식/검증, 로컬 보고서 | event-study |
+| strategy-r01 | 가격 급등 공시 필터, Python 조합, blockset 명세, 실증 | 모든 위 모듈 |
+순서: Phase 0 두 Provider 소량 PoC → Phase 1 공급자·저장소·Store → Phase 2 Event Study·Output → Phase 3 r01 실행 → Phase 4 Catalog/Pages 별도 승인 → Phase 5 후속 포트폴리오 연구 별도 승인. 두 공급자의 PoC는 준비된 쪽부터 진행 가능하다. 기능별 작은 테스트 가능한 단위로 구현하며 새로운 SDD 문서 세트를 중복 생성하지 않는다. 세부 기술 계획과 작업 목록은 이 명세 승인 이후 작성한다.
+
+### GPT–사용자 사전 준비 / 결정 Gate (OMP 위임 대상과 분리)
+| ID | 책임자 | 작업 및 통과 증거 |
+| --- | --- | --- |
+| H01 | GPT + 사용자 | MCSVR의 기존 Toss API 세팅/공식 인증 방법과 기존 장중 수집 코드 위치 확인. 기존 비밀 저장 방식으로 인증 설정; 읽기 전용 OHLCV 호출 성공 및 비밀값 미노출 증거. 새 키 필요 시 사용자 발급/승인. |
+| H02 | GPT + 사용자 | OpenDART 키 존재/유효 여부 확인; 없으면 사용자 발급 후 보안 저장. 인증된 목록 호출 성공 여부만 기록. |
+| H03 | GPT + 사용자 | PoC 결과 검토, DART 채택 또는 KIND 대체, 자료 범위/누락 허용 정책, 시각 정밀도 및 가격 basis 확정. |
+| H04 | GPT + 사용자 | 외부 입력 캐시의 MCSVR 보관 위치·권한, EVENT 결과 저장 계약, 매도세/체결 가정 및 검증 기준 확정. |
+| H05 | GPT + 사용자 | 실증 결과 투자 타당성 해석, 공식 게시 또는 추가 portfolio backtest 승인. |
+GPT는 읽기 전용 점검 및 사용자 인증 준비를 맡고 OMP는 준비된 환경을 사용하는 기술 검증을 수행한다. 인증값은 채팅, Git, 로그, 알림에 기록하지 않는다. OMP는 인증을 재발급하거나 계정 설정을 임의 변경하지 않는다. 독립적인 작업은 계속하되 의존 Gate가 미충족인 작업만 block한다. OMP 질문은 구체적 선택지·근거·영향·추천을 포함한다. 연구 판단을 OMP가 대신 확정하지 않는다.
+
+### OMP 실행 범위 / Acceptance
+| Phase | OMP 실행 책임 | 수용 증거 및 Gate |
+| --- | --- | --- |
+| 0 | 기존 checkout/로컬 Toss 코드 조사, 인증 준비된 provider 소량 조회, DART I003 전체 페이지 및 KIND 공시별 대사, 과거 표본/가격 조회 | 건수·누락·정정·시간 정밀도·가격 coverage·제약 및 원본 locator; H03/H04 결정 전 대량 수집/공통 모듈 확장 금지 |
+| 1 | provider 경계 구현 및 테스트, 증분 캐시/이벤트 모델, 검증된 실제 구현만 Block Store에 등록 | 동일 구간 재조회 시 중복/불필요한 재수집 방지, 실패 범위 기록, 기존 loader 호환 테스트; 승인된 의존성만 추가 |
+| 2 | 공통 Event Study 및 EVENT 로컬 산출물, 테스트/검증 모듈 | 독립 기대값 fixture, 결측/정지/시점/복수 이벤트/관측 종료 및 비용 시나리오 검증, 입력 snapshot 재현, LITE/FULL 동작 불변 |
+| 3 | r01 전략 고유 필터/명세/YAML/runner 및 승인된 범위 실데이터 연구 | 공시 모집단→선정→가격 결합→horizon별 분석 건수 대사, 결과/coverage/manifest/verification/hash, 로컬 HTML 및 투자 판단용 요약 |
+| 4 | 필요 시 EVENT Catalog/Pages 어댑터 | 별도 사용자 승인 및 회귀 테스트 후에만 실행/게시 |
+| 5 | 후속 포트폴리오 연구 | r01 경제성 확인 및 별도 명세/승인 전 금지 |
+
+### Technical structure / Commands / Code style
+기존 Python >=3.11, pandas, pytest, uv 프로젝트 유지. dart-fss, Parquet 엔진, DuckDB는 필요성/호환 버전 확인 후 선택적 의존성으로 제안하고 승인받는다. 실제 구현 위치는 기존 최소 통합 표를 따른다. Store 탐색 파일은 blocks/store.yaml, 전략 정형 명세는 src/backtest_lab/strategies/warning_preview_momentum/r01.yaml 제안. 기존 revision Markdown을 유지한다. 비밀과 raw data는 Git 제외.
+MCSVR repo D:/Workspace/github/backtest-lab에서 기존 환경과 dirty 상태를 먼저 확인. 검증 명령은 현행 uv 환경 기준 `uv run --extra dev pytest -q`, 변경 범위 테스트는 실제 생성한 경로를 명시하여 `uv run --extra dev pytest -q tests/strategies/warning_preview_momentum` 등으로 실행(경로 생성 후). API 인증 PoC 및 r01 runner 명령은 아직 존재하지 않으므로 구현 계획 단계에서 정확한 CLI/환경 요구를 명세하고 검증한다. 명령 실패 시 우회하여 성공으로 기록하지 않는다.
+Python 함수/클래스 직접 import/call, snake_case, 명시적 typed input/output, 시간대와 가격 basis 보존. 예시(계약 스케치, 실제 구현 아님): `from backtest_lab.analysis.event_study import event_study`; 전략에서 명시적으로 함수 호출. YAML은 명세/사용 Block ID 기록이며 동적 객체 생성·연결을 하지 않는다. API 응답 경계 검증 및 pagination/timeout/retry는 provider 책임, 공시 판단은 전략 책임, 분석은 읽기 전용 snapshot 대상이다.
+
+### OMP Orchestrator 지침 및 Job Alert
+실행 승인 후 기존 Rules와 Job Alert 스킬을 먼저 직접 확인한다. 기존 GitHub issue→Telegram 알림 경로를 사용하고 프로젝트/ID 등록 등 별도 알림 시스템을 만들지 않는다. 완료, 실패, blocked, 사용자 승인/답변 필요 시에만 알림; 일상 진행/중간 성공 알림 금지. 실제 block 이유/사용자 결정 내용을 전용 구역에 포함, OMP root context 사용/잔여율 및 StepFun 공유 구독 잔여율을 기존 스킬 형식대로 표시(조회 불가 시 명시). 승인/답변은 기존 OMP pane에서 처리하고 알림 송신을 승인으로 간주하지 않는다. 전달 여부 확인, 실패 시 원인 보고; Rules/스킬 자체 변경 금지. Orchestrator가 하위 에이전트를 조율하고 최종 검증/알림 책임을 갖는다. 각 Phase 결과에는 변경 파일, 테스트 명령/결과, 데이터 증거, blocker, 다음 의존 Gate를 포함한다.
+
+### Boundaries
+Always: 최신 main/AGENTS/architecture-vnext/관련 명세와 실제 코드 확인; 기존 변경 보존; 영향 범위 테스트; 입력 및 결과 provenance 기록; Store 항목은 구현/테스트와 일치; 증거 없는 완료 금지.
+Ask first: H01~H05, 데이터 소스/기간/가격 기준 변경, 의존성 추가, 기존 Core/DB/Catalog/CI 계약 변경, 게시, 대량 수집, 연구 규칙 변경. OMP는 기술 세부 구현을 자율 결정하되 계약 변경은 GPT/사용자에게 반환한다.
+Never: 기존 FULL baseline 변경, stock.db 쓰기/갱신, 기존 전략 강제 이전, YAML 객체 조립 엔진, 별도 범용 Runtime/포지션 lifecycle/전체 스크리너, 비밀 commit, 무단 데이터 소스 혼합, 결측값 삭제/보간으로 성공 위장, 무단 게시/알림 시스템 변경.
+
+### Open questions / Gate
+H01~H04의 실측/결정 미완료. 실제 Toss/DART API 호출, 로컬 파일 조사, 구현, 테스트 및 OMP dispatch는 아직 수행하지 않았다. 이 문서는 사용자 검토 후 기술 계획/작업 목록의 기준으로 사용한다.
