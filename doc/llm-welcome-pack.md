@@ -1,6 +1,6 @@
 # Backtest-lab Welcome Pack — 신규 전략 연구용 GPT
 
-갱신: 2026-12-04 (KST)
+갱신: 2026-12-09 (KST)
 
 Repository: [comus93/backtest-lab](https://github.com/comus93/backtest-lab)
 
@@ -39,6 +39,8 @@ GPT와 사용자가 연구 질문, 투자 가설, 매매 규칙, 실험 조건, 
 Strategy → Runtime → Portfolio의 책임 경계를 유지한다. Strategy는 Portfolio를 직접 수정하지 않고, 거래비용 및 회계는 Runtime/Portfolio가 담당한다. FFN은 분석 도구이지 회계 엔진이 아니다. Reporting에서 전략·회계·성과를 재계산하지 않는다.
 
 Strategy는 자유로운 Python 코드다. 기존 StrategyContext의 현재 timestamp까지 history를 사용하며 미래 row를 노출하지 않는다. warm-up 데이터는 지표 계산에만 사용하고 해당 구간에는 실제 거래/성과를 발생시키지 않는다. 전략마다 DB 접속, 별도 Runtime, DSL, 상속 계층 또는 registry를 재구현하지 않는다.
+
+가격 마스터와 연구용 증분 가격 데이터의 관리 원칙은 LITE/FULL 공통 [DB 정의서 §2.1](database/specifications.md#21-마스터-가격-db와-연구용-증분-가격-데이터-2026-12-09-합의)을 따른다.
 
 ## 3. 실험 관리 모델: LITE / FULL
 
