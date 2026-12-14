@@ -1274,6 +1274,14 @@ def test_supplied_indicator_and_alternative_are_rendered_without_recompute(
         renderer for renderer in alternative_figure.renderers
         if renderer.glyph.__class__.__name__ == "Segment"
     )
+    from bokeh.models import HoverTool
+    hover = next(tool for tool in alternative_figure.tools if isinstance(tool, HoverTool)
+                 and tool.name == "optimized-alternative-hover:LINEBREAK_3")
+    assert hover.mode == "vline"
+    source = hover.renderers[0].data_source
+    _assert_hover_picker(hover, alternative_figure, "alternative:LINEBREAK_3", source)
+    assert list(source.data["date"]) == [int(d.value // 1_000_000) for d in DATES]
+    assert list(source.data["line_close"]) == list(alternate_frame.line_close)
     # A horizontal connector stores its single price on one shared column.
     assert connector.glyph.y0 == connector.glyph.y1
     assert connector.glyph.y1 in connector.data_source.data
@@ -2657,6 +2665,16 @@ def test_prepare_sma50_deviation_uses_recorded_replay_without_persisting_values(
     panel = _panel_named(layout, "optimized-panel-alternative-SMA50_DEVIATION")
     assert panel.yaxis.axis_label == "%"
     assert panel.x_range is _panel_named(layout, "optimized-panel-price").x_range
+    from bokeh.models import HoverTool
+    price_panel = _panel_named(layout, "optimized-panel-price")
+    for figure in (price_panel, panel):
+        assert figure.xaxis[0].ticker.desired_num_ticks >= 10
+        assert figure.xaxis[0].formatter.days == "%m/%d"
+    hover = next(tool for tool in panel.tools if isinstance(tool, HoverTool)
+                 and tool.name == "optimized-alternative-hover:SMA50_DEVIATION")
+    assert hover.mode == "vline"
+    _assert_hover_picker(hover, panel, "alternative:SMA50_DEVIATION",
+                         hover.renderers[0].data_source)
     line = next(
         renderer for renderer in panel.renderers
         if isinstance(renderer, GlyphRenderer) and renderer.name == "SMA50_DEVIATION:0"

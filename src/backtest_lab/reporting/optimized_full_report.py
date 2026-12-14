@@ -3325,16 +3325,19 @@ def _build_page(data: PageData):
             )
         )
 
-    def _hover_picker(panel: ChartComposer, kind: str) -> Any:
+    def _hover_picker(panel: ChartComposer, kind: str, source=series_source) -> Any:
         """One transparent full-height renderer per panel for the tooltip.
 
         Its glyph cells partition the shared date axis, so Bokeh selects a
         single row (the nearest archived trading date) without requiring the
         cursor to hit any plotted line.
         """
+        if "hover_left" not in source.data:
+            left, right = _nearest_date_cells(source.data["date"])
+            source.data.update(hover_left=left, hover_right=right)
         picker = panel.figure.quad(
             left="hover_left", right="hover_right",
-            top=1e12, bottom=-1e12, source=series_source,
+            top=1e12, bottom=-1e12, source=source,
             fill_alpha=0.0, line_alpha=0.0, visible=True,
             name=f"hover-picker:{kind}",
         )
@@ -3453,6 +3456,38 @@ def _build_page(data: PageData):
                 )
             )
             _share_horizontal_segment_y(renderers)
+        # Use the same date-cell picker as performance charts. A line reuses
+        # its own source; line break exposes the archived daily confirmed state,
+        # including dates where no new block formed.
+        if chart.chart_type == "line":
+            hover_source = renderers[0].data_source
+            fields = [(chart.label, "@value{0.0000}")]
+        else:
+            frame = chart.frame.loc[
+                chart.frame["line_close"].notna()
+                & chart.frame["line_open"].notna()
+                & chart.frame["direction"].notna()
+                & chart.frame["direction"].ne(0)
+            ]
+            hover_source = ColumnDataSource(dict(
+                date=[int(stamp.value // 1_000_000) for stamp in frame.index],
+                line_open=frame["line_open"].tolist(),
+                line_close=frame["line_close"].tolist(),
+                line_formed=frame["line_formed"].tolist(),
+            ), name=f"alternative-hover-source:{key}")
+            fields = [("Confirmed open", "@line_open{0.00}"),
+                      ("Confirmed close", "@line_close{0.00}"),
+                      ("New block", "@line_formed")]
+        composer.figure.tools = [tool for tool in composer.figure.tools
+                                 if not isinstance(tool, HoverTool)]
+        composer.figure.add_tools(HoverTool(
+            renderers=[_hover_picker(composer, f"alternative:{key}", hover_source)],
+            mode="vline", limit=1, point_policy="none",
+            tooltips=[("Date", "@date{%F}"), ("Layer", chart.label),
+                      ("Basis", chart.basis), *fields],
+            formatters={"@date": "datetime"},
+            name=f"optimized-alternative-hover:{key}",
+        ))
         # Actual execution markers reuse the one shared fill source: same date,
         # recorded fill price, case/glyph classification, and primary-only
         # visibility as the price panel.  No second fill ledger is serialised.

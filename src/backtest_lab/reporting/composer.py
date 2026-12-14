@@ -117,7 +117,7 @@ class ChartComposer:
 
     def __init__(self, title, x_range, *, unit, height=330, name=None, figure=None):
         from bokeh.plotting import figure as make_figure
-        from bokeh.models import DataRange1d, CrosshairTool
+        from bokeh.models import DataRange1d, CrosshairTool, DatetimeAxis
         self.unit = unit
         self.figure = figure if figure is not None else make_figure(
             title=title, height=height, sizing_mode="stretch_width",
@@ -131,6 +131,12 @@ class ChartComposer:
             raise ValueError("Composer requires a DataRange1d Y range")
         self.figure.window_axis = "x"
         self.figure.y_range.only_visible = True
+        # Keep adaptive calendar ticks, but allow weekly/day labels sooner
+        # when zooming the shared trading-date range.
+        for axis in self.figure.xaxis:
+            if isinstance(axis, DatetimeAxis):
+                axis.ticker.desired_num_ticks = 10
+                axis.formatter.days = "%m/%d"
         if figure is None:
             self.figure.add_tools(CrosshairTool(dimensions="height",line_alpha=.4))
             self.figure.grid.grid_line_alpha=.2
